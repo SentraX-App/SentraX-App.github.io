@@ -8,6 +8,127 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Add native shim to the website (Cloudflare redeploys by itself)
+        run: |
+          cat > native-shim.js <<'EOF'
+          /* native-shim.js: only does anything inside the Sentra-X Android app (Capacitor).
+             In a normal browser/PWA it exits immediately, so nothing changes there. */
+          (function () {
+            'use strict';
+            try {
+              var C = window.Capacitor;
+              if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return;
+              var LN = C.Plugins && C.Plugins.LocalNotifications;
+              window.__sxNative = true;
+
+              /* ---- WhatsApp: Android WebView cannot open intent:// links, use the app scheme ---- */
+              window.openWhatsApp = function (phone, message) {
+                var text = encodeURIComponent(message || '');
+                var webUrl = phone ? ('https://wa.me/' + phone + '?text=' + text) : ('https://wa.me/?text=' + text);
+                var appUrl = phone ? ('whatsapp://send?phone=' + phone + '&text=' + text) : ('whatsapp://send?text=' + text);
+                var left = false;
+                function onHide() { if (document.hidden) left = true; }
+                document.addEventListener('visibilitychange', onHide);
+                window.location.href = appUrl;
+                setTimeout(function () {
+                  document.removeEventListener('visibilitychange', onHide);
+                  if (!left && !document.hidden) window.open(webUrl, '_blank');
+                }, 1500);
+              };
+
+              if (!LN) return;
+
+              /* ---- Notifications: give the app the Notification API the WebView lacks ---- */
+              var perm = 'default';
+              function setPerm(r) {
+                var d = r && r.display;
+                perm = d === 'granted' ? 'granted' : (d === 'denied' ? 'denied' : 'default');
+                return perm;
+              }
+              function rid() { return Math.floor(Math.random() * 2000000000) + 1; }
+              function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return (Math.abs(h) % 2000000000) + 1; }
+
+              try { LN.createChannel({ id: 'meds', name: 'Medication reminders', description: 'Medicine time alerts', importance: 5, visibility: 1, vibration: true }); } catch (e) {}
+              LN.checkPermissions().then(setPerm).catch(function () {});
+
+              function notifyNow(title, opts) {
+                opts = opts || {};
+                LN.schedule({ notifications: [{ id: rid(), title: String(title || 'Sentra-X'), body: String(opts.body || ''), channelId: 'meds', smallIcon: 'ic_stat_sentrax', schedule: { at: new Date(Date.now() + 400) } }] }).catch(function () {});
+              }
+
+              if (typeof window.Notification === 'undefined') {
+                var N = function (title, opts) { notifyNow(title, opts); };
+                Object.defineProperty(N, 'permission', { get: function () { return perm; } });
+                N.requestPermission = function (cb) {
+                  return LN.requestPermissions().then(function (r) { setPerm(r); if (cb) cb(perm); return perm; })
+                    .catch(function () { return perm; });
+                };
+                window.Notification = N;
+              }
+              if (window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype) {
+                ServiceWorkerRegistration.prototype.showNotification = function (title, opts) { notifyNow(title, opts); return Promise.resolve(); };
+              }
+
+              /* ---- Scheduled medication reminders: work even when the app is closed ---- */
+              var lastSig = '';
+              function pad(n) { return (n < 10 ? '0' : '') + n; }
+              function syncReminders() {
+                if (perm !== 'granted') return;
+                var raw = localStorage.getItem('meds') || '[]';
+                var muted = localStorage.getItem('reminders-muted') === '1';
+                var today = new Date().toDateString();
+                var sig = (muted ? 'M' : 'U') + today + raw;
+                if (sig === lastSig) return;
+                lastSig = sig;
+                var meds = [];
+                try { meds = JSON.parse(raw) || []; } catch (e) {}
+                LN.getPending().then(function (p) {
+                  var old = (p && p.notifications || []).map(function (n) { return { id: n.id }; });
+                  return old.length ? LN.cancel({ notifications: old }) : null;
+                }).then(function () {
+                  if (muted) return;
+                  var list = [], now = new Date();
+                  meds.forEach(function (m) {
+                    if (!m || !m.time || !m.id) return;
+                    if (typeof window.isMedActive === 'function' && !window.isMedActive(m)) return;
+                    var parts = String(m.time).split(':');
+                    var hh = parseInt(parts[0], 10), mm = parseInt(parts[1], 10);
+                    if (isNaN(hh) || isNaN(mm)) return;
+                    var body = 'Time to take ' + m.name + ' (' + pad(hh) + ':' + pad(mm) + ')';
+                    var expiry = typeof window.getMedExpiry === 'function' ? window.getMedExpiry(m) : null;
+                    if (!expiry) {
+                      list.push({ id: hash(m.id + ':daily'), title: 'Sentra-X reminder', body: body, channelId: 'meds', smallIcon: 'ic_stat_sentrax', schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true } });
+                    } else {
+                      for (var d = 0; d < 30; d++) {
+                        var at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, hh, mm, 0);
+                        if (at <= now) continue;
+                        if (at > expiry) break;
+                        list.push({ id: hash(m.id + ':' + d), title: 'Sentra-X reminder', body: body, channelId: 'meds', smallIcon: 'ic_stat_sentrax', schedule: { at: at, allowWhileIdle: true } });
+                      }
+                    }
+                  });
+                  return list.length ? LN.schedule({ notifications: list.slice(0, 60) }) : null;
+                }).catch(function () { lastSig = ''; });
+              }
+              setTimeout(syncReminders, 3000);
+              setInterval(syncReminders, 15000);
+              document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(syncReminders, 500); });
+            } catch (e) { /* never break the app */ }
+          })();
+          EOF
+          if ! grep -q 'native-shim.js' index.html; then
+            sed -i 's#<script src="back-nav.js"></script>#<script src="back-nav.js"></script>\n  <script src="native-shim.js"></script>#' index.html
+          fi
+          grep -n 'native-shim.js' index.html
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add native-shim.js index.html
+            git commit -m "Add native-shim.js for the Android app"
+            git push
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -15,13 +136,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
       - name: Create Capacitor shell
         run: |
           mkdir shell && cd shell
           npm init -y
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
           mkdir www
-          echo '<!doctype html><meta name=viewport content="width=device-width"><body style="background:#0f172a;color:#fff;font-family:sans-serif;text-align:center;padding:40px">Loading Sentra-X…</body>' > www/index.html
+          echo '<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#fff"></body>' > www/index.html
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "app.sentrax.android",
@@ -31,34 +153,83 @@ jobs:
             "server": {
               "url": "https://sentra-x.app",
               "androidScheme": "https",
-              "allowNavigation": ["sentra-x.app", "*.sentra-x.app", "*.firebaseapp.com", "*.googleapis.com"]
+              "allowNavigation": ["sentra-x.app", "*.sentra-x.app", "*.firebaseapp.com", "*.googleapis.com", "*.paystack.com", "*.paystack.co"]
             },
-            "android": {
-              "backgroundColor": "#0f172a",
-              "allowMixedContent": false
-            }
+            "android": { "backgroundColor": "#0f172a", "allowMixedContent": false },
+            "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_sentrax", "iconColor": "#3b82f6" } }
           }
           EOF
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /></manifest>#' $M
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" /></manifest>#' $M
           sed -i 's#android:launchMode="singleTask"#android:launchMode="singleTask" android:screenOrientation="portrait"#' $M
-      - name: Use Sentra-X icon
+
+      - name: Apply logo, splash, bar colours
         continue-on-error: true
         run: |
-          cd shell/android/app/src/main/res
-          rm -rf mipmap-anydpi-v26
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; s=${d##*:}
-            for f in ic_launcher ic_launcher_round; do
-              convert "$GITHUB_WORKSPACE/icon-512.png" -resize ${s}x${s} mipmap-$n/$f.png
-            done
-          done
+          python3 -m venv /tmp/v
+          /tmp/v/bin/pip install -q pillow
+          cat > /tmp/patch_android.py <<'EOF'
+          import os, re, glob
+          from PIL import Image, ImageDraw
+
+          res = 'android/app/src/main/res'
+          src = Image.open(os.path.join(os.environ['GITHUB_WORKSPACE'], 'icon-512.png')).convert('RGB')
+
+          def fit(size, scale):
+              canvas = Image.new('RGB', (size, size), 'white')
+              s = int(size * scale)
+              canvas.paste(src.resize((s, s), Image.LANCZOS), ((size - s) // 2, (size - s) // 2))
+              return canvas
+
+          # launcher icons (adaptive foreground + legacy)
+          for d, k in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
+              p = '%s/mipmap-%s' % (res, d)
+              os.makedirs(p, exist_ok=True)
+              fit(int(108 * k), 0.78).save(p + '/ic_launcher_foreground.png')
+              fit(int(48 * k), 1.0).save(p + '/ic_launcher.png')
+              fit(int(48 * k), 1.0).save(p + '/ic_launcher_round.png')
+
+          # splash screens: white background + Sentra-X logo
+          for f in glob.glob(res + '/drawable*/splash.png'):
+              w, h = Image.open(f).size
+              c = Image.new('RGB', (w, h), 'white')
+              s = int(min(w, h) * 0.5)
+              c.paste(src.resize((s, s), Image.LANCZOS), ((w - s) // 2, (h - s) // 2))
+              c.save(f)
+
+          # notification small icon (white plus on transparent)
+          os.makedirs(res + '/drawable', exist_ok=True)
+          ic = Image.new('RGBA', (96, 96), (0, 0, 0, 0))
+          dr = ImageDraw.Draw(ic)
+          dr.rounded_rectangle((36, 10, 60, 86), 6, fill='white')
+          dr.rounded_rectangle((10, 36, 86, 60), 6, fill='white')
+          ic.save(res + '/drawable/ic_stat_sentrax.png')
+
+          # system bars: navy instead of black
+          sp = res + '/values/styles.xml'
+          x = open(sp).read()
+          items = ('<item name="android:background">#0f172a</item>'
+                   '<item name="android:windowBackground">#0f172a</item>'
+                   '<item name="android:statusBarColor">#0f172a</item>'
+                   '<item name="android:navigationBarColor">#0f172a</item>'
+                   '<item name="android:windowLightStatusBar">false</item>')
+          def fix(m):
+              body = re.sub(r'<item name="android:background">[^<]*</item>', '', m.group(2))
+              return m.group(1) + body + items + m.group(3)
+          x2 = re.sub(r'(<style name="AppTheme\.NoActionBar"[^>]*>)(.*?)(</style>)', fix, x, flags=re.S)
+          open(sp, 'w').write(x2)
+          print('styles patched:', x2 != x)
+          EOF
+          cd shell
+          /tmp/v/bin/python /tmp/patch_android.py
+
       - name: Build debug APK
         run: |
           cd shell/android
           chmod +x gradlew
           ./gradlew assembleDebug
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
