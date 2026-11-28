@@ -333,7 +333,7 @@
   var creators = [], creStats = {}, creBusy = false, lastStatsAt = 0;
   var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function randStr(n, chars) { var a = new Uint32Array(n), s = ''; (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < n; i++) s += chars[a[i] % chars.length]; return s; }
-  function linkFor(code) { return location.origin + '/?ref=' + code; }
+  function linkFor(code) { return location.origin + '/download.html?ref=' + code; }
   function reportFor(tok) { return location.origin + '/creator.html?t=' + tok; }
   function copyText(t, label) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast((label || 'Link') + ' copied.'); }).catch(function () { window.prompt('Copy this:', t); }); }
 
@@ -367,7 +367,7 @@
     creators.forEach(function (c) {
       var s = creStats[c.code], link = linkFor(c.code), pct = Number(c.commissionPct) || 0;
       h += '<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;"><div><b style="color:#f8fafc;font-size:16px;">' + esc(c.name) + '</b> <span class="chip">' + esc(c.code) + '</span>' + (c.active === false ? ' <span class="chip" style="background:rgba(248,113,113,0.2);color:#fca5a5;">paused</span>' : '') + '</div>' +
-        '<button class="ghost" data-a="toggle" data-code="' + esc(c.code) + '" style="padding:6px 12px;font-size:12.5px;">' + (c.active === false ? 'Resume' : 'Pause') + '</button></div>' +
+        '<div style="display:flex;gap:8px;"><button class="ghost" data-a="toggle" data-code="' + esc(c.code) + '" style="padding:6px 12px;font-size:12.5px;">' + (c.active === false ? 'Resume' : 'Pause') + '</button><button class="ghost" data-a="delete" data-code="' + esc(c.code) + '" style="padding:6px 12px;font-size:12.5px;color:#fca5a5;">Delete</button></div></div>' +
         '<div class="linkrow"><code>' + esc(link) + '</code><button class="ghost" data-a="copy" data-t="' + esc(link) + '" data-l="Link">Copy link</button></div>' +
         (s ? '<div class="stats"><div class="stat"><b>' + s.signups + '</b><span>Sign-ups</span></div><div class="stat"><b>' + s.installs + '</b><span>Installs</span></div><div class="stat"><b>' + s.paid + '</b><span>Paid plans</span></div><div class="stat"><b>' + s.renewals + '</b><span>Renewals</span></div></div>' +
           '<div style="margin-top:10px;font-size:13.5px;color:var(--mut);line-height:1.6;">Paid by their people (approved): <b style="color:#f8fafc;">' + fmt(s.revenue) + '</b>' + (pct ? ' \u00B7 ' + pct + '% share = <b style="color:#6ee7b7;">' + fmt(Math.round(s.revenue * pct / 100)) + '</b> (estimate)' : '') +
@@ -381,6 +381,7 @@
       var a = b.getAttribute('data-a');
       if (a === 'copy') copyText(b.getAttribute('data-t'), b.getAttribute('data-l'));
       else if (a === 'toggle') toggleCreator(b.getAttribute('data-code'));
+      else if (a === 'delete') deleteCreator(b.getAttribute('data-code'));
     }; });
   }
 
@@ -403,6 +404,20 @@
     var pausing = c.active !== false;
     if (pausing && !window.confirm('Pause ' + c.name + '\u2019s link? People who open it after this will not be credited to them. Everyone already credited stays credited.')) return;
     db.collection('creators').doc(code).update({ active: !pausing }).then(function () { toast(pausing ? 'Paused.' : 'Resumed.'); }).catch(function () { toast('Could not change that.'); });
+  }
+
+  function deleteCreator(code) {
+    var c = creators.filter(function (x) { return x.code === code; })[0]; if (!c) return;
+    var s = creStats[code] || {};
+    var note = 'Delete ' + c.name + '\u2019s link for good?\n\nTheir link stops working and their report page is removed.' +
+      (s.signups ? '\n\n' + s.signups + ' sign-ups and ' + (s.paid || 0) + ' paid plans are credited to them. Those records stay in the database, but this page will no longer show their totals.' : '') +
+      '\n\nThis cannot be undone. If you may need the link again, use Pause instead.';
+    if (!window.confirm(note)) return;
+    var typed = window.prompt('To confirm, type the code ' + code + ' below:');
+    if (!typed || typed.trim().toUpperCase() !== code) { toast('Not deleted.'); return; }
+    var jobs = [db.collection('creators').doc(code).delete()];
+    if (c.statsToken) jobs.push(db.collection('creatorStats').doc(c.statsToken).delete().catch(function () { /* report page is optional */ }));
+    Promise.all(jobs).then(function () { delete creStats[code]; toast('Deleted.'); }).catch(function () { toast('Could not delete that.'); });
   }
 
   function approve(ref, btn) {

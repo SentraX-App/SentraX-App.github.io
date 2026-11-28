@@ -58,7 +58,7 @@
         '<div class="stat"><b>' + (d.renewals || 0) + '</b><span>Renewals</span></div><div class="stat"><b>' + ((p.normal || 0) + (p.duo || 0) + (p.family || 0)) + '</b><span>First plans</span></div></div>' +
         '<div class="mut">First plans: Normal ' + (p.normal || 0) + ' \u00B7 Duo ' + (p.duo || 0) + ' \u00B7 Family ' + (p.family || 0) + '</div>' +
         '<div class="mut">Last updated ' + esc(d.updatedAt ? when(d.updatedAt) : 'not yet') + '. The Sentra-X team refreshes these totals regularly.</div></div>' +
-        '<div class="card"><h1 style="font-size:18px;">Your link</h1><p>Share this link. People must open it before they sign up for you to be credited. Your code is <b style="color:#f8fafc;">' + esc(d.code || '') + '</b>.</p>' +
+        '<div class="card"><h1 style="font-size:18px;">Your link</h1><p>Share this link. People must open it before they sign up for you to be credited. Followers using the Android app can also type your code in the Creator code box when they create their account. Your code is <b style="color:#f8fafc;">' + esc(d.code || '') + '</b>.</p>' +
         '<div class="linkrow"><code id="lk">' + esc(link) + '</code><button class="ghost" id="cp" type="button">Copy</button></div>' +
         '<p style="margin-top:12px;"><a class="btn" id="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent('Try Sentra-X for blood pressure, medicines and family care: ' + link) + '">Share on WhatsApp</a></p></div>' +
         '<div class="card"><p style="margin:0;">For privacy, this page shows totals only. It never shows who signed up.</p></div>';
