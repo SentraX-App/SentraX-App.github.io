@@ -1,0 +1,66 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Create Capacitor shell
+        run: |
+          mkdir shell && cd shell
+          npm init -y
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          mkdir www
+          echo '<!doctype html><meta name=viewport content="width=device-width"><body style="background:#0f172a;color:#fff;font-family:sans-serif;text-align:center;padding:40px">Loading Sentra-X…</body>' > www/index.html
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "app.sentrax.android",
+            "appName": "Sentra-X",
+            "webDir": "www",
+            "backgroundColor": "#0f172a",
+            "server": {
+              "url": "https://sentra-x.app",
+              "androidScheme": "https",
+              "allowNavigation": ["sentra-x.app", "*.sentra-x.app", "*.firebaseapp.com", "*.googleapis.com"]
+            },
+            "android": {
+              "backgroundColor": "#0f172a",
+              "allowMixedContent": false
+            }
+          }
+          EOF
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /></manifest>#' $M
+          sed -i 's#android:launchMode="singleTask"#android:launchMode="singleTask" android:screenOrientation="portrait"#' $M
+      - name: Use Sentra-X icon
+        continue-on-error: true
+        run: |
+          cd shell/android/app/src/main/res
+          rm -rf mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            n=${d%%:*}; s=${d##*:}
+            for f in ic_launcher ic_launcher_round; do
+              convert "$GITHUB_WORKSPACE/icon-512.png" -resize ${s}x${s} mipmap-$n/$f.png
+            done
+          done
+      - name: Build debug APK
+        run: |
+          cd shell/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Sentra-X APK ${{ github.run_number }}
+          files: shell/android/app/build/outputs/apk/debug/app-debug.apk
