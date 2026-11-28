@@ -163,7 +163,52 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" /></manifest>#' $M
           sed -i 's#android:launchMode="singleTask"#android:launchMode="singleTask" android:screenOrientation="portrait"#' $M
-
+      - name: Add offline retry page
+        run: |
+          cd shell
+          cp ../icon-512.png www/logo.png
+          cat > www/error.html <<'EOF'
+          <!doctype html>
+          <html><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <style>
+            html,body{margin:0;height:100%;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif}
+            .w{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;box-sizing:border-box}
+            img{width:96px;height:96px;border-radius:22px;margin-bottom:22px}
+            h2{margin:0 0 10px;font-size:22px}
+            p{margin:0;color:#94a3b8;font-size:15px;line-height:1.6;max-width:300px}
+            button{margin-top:26px;background:#3b82f6;color:#fff;border:0;border-radius:14px;padding:15px 38px;font-size:16px;font-weight:700}
+            #s{margin-top:18px;font-size:13px;color:#64748b}
+          </style></head>
+          <body><div class="w">
+            <img src="logo.png" alt="Sentra-X">
+            <h2>No connection</h2>
+            <p>Sentra-X needs internet to load. Check your signal or Wi-Fi. It will reconnect on its own.</p>
+            <button id="b">Try again</button>
+            <div id="s">Waiting for connection…</div>
+          </div>
+          <script>
+            var URL_ = 'https://sentra-x.app/';
+            var busy = false;
+            function go() { window.location.href = URL_; }
+            function check(manual) {
+              if (busy) return; busy = true;
+              var s = document.getElementById('s');
+              if (manual) s.textContent = 'Trying…';
+              var c = new AbortController();
+              var t = setTimeout(function () { c.abort(); }, 6000);
+              fetch(URL_ + 'manifest.json?_=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: c.signal })
+                .then(function () { clearTimeout(t); go(); })
+                .catch(function () { clearTimeout(t); busy = false; s.textContent = 'Still offline. Retrying…'; });
+            }
+            document.getElementById('b').onclick = function () { check(true); };
+            window.addEventListener('online', function () { check(false); });
+            setInterval(function () { check(false); }, 4000);
+          </script></body></html>
+          EOF
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json'));c.server.errorPath='error.html';fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2))"
+          cat capacitor.config.json
+          npx cap sync android
       - name: Apply logo, splash, bar colours
         continue-on-error: true
         run: |
