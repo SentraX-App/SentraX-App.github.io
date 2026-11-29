@@ -1,0 +1,72 @@
+name: Apply Fix Zip
+
+# How to use:
+#   1. Upload your zip into the "fixes" folder of this repo (for example fixes/fixes.zip).
+#   2. This workflow runs by itself when a zip lands there. You can also run it by hand
+#      from Actions > Apply Fix Zip > Run workflow.
+#   3. It unzips, copies the files over the site, deletes the zip and commits.
+#      Cloudflare then redeploys the website automatically.
+#
+# Note: GitHub does not let a workflow change files inside .github/ (including other
+# workflows). Those are skipped on purpose. Upload changes to .github/ by hand.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'fixes/*.zip'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-fix-zip
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip and apply
+        run: |
+          set -e
+          ZIP=$(ls -t fixes/*.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$ZIP" ]; then
+            echo "No zip found in the fixes folder. Upload one to fixes/ and run again."
+            exit 1
+          fi
+          echo "Using $ZIP"
+          rm -rf /tmp/unz && mkdir /tmp/unz
+          unzip -q "$ZIP" -d /tmp/unz
+          rm -rf /tmp/unz/__MACOSX
+
+          # If the zip holds one top-level folder (like SentraX-App.github.io-main), work inside it.
+          SRC=/tmp/unz
+          if [ "$(ls -A /tmp/unz | wc -l)" -eq 1 ]; then
+            ONLY="/tmp/unz/$(ls -A /tmp/unz)"
+            if [ -d "$ONLY" ]; then SRC="$ONLY"; fi
+          fi
+          echo "Applying files from: $SRC"
+
+          if [ -d "$SRC/.github" ]; then
+            echo "::warning::The zip contains a .github folder. It was skipped (workflows cannot be changed by a workflow). Upload those files by hand."
+          fi
+
+          rm -rf "$SRC/.git" "$SRC/.github" "$SRC/fixes"
+          cp -a "$SRC"/. ./
+          rm -f fixes/*.zip
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed. The site already matches the zip."
+          else
+            git commit -m "Apply fixes from zip"
+            git push
+            echo "Pushed. Cloudflare will redeploy shortly."
+          fi
