@@ -141,7 +141,7 @@ jobs:
         run: |
           mkdir shell && cd shell
           npm init -y
-          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
+          npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor-community/text-to-speech@6 @capacitor-community/speech-recognition@7
           mkdir www
           echo '<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#fff"></body>' > www/index.html
           cat > capacitor.config.json <<'EOF'
@@ -161,7 +161,7 @@ jobs:
           EOF
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" /></manifest>#' $M
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA" /><uses-permission android:name="android.permission.RECORD_AUDIO" /><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /><uses-permission android:name="android.permission.POST_NOTIFICATIONS" /><queries><intent><action android:name="android.speech.RecognitionService" /></intent><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries></manifest>#' $M
           sed -i 's#android:launchMode="singleTask"#android:launchMode="singleTask" android:screenOrientation="portrait"#' $M
       - name: Add offline retry page
         run: |
