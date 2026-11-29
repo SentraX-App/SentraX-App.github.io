@@ -221,8 +221,13 @@
     if (!infos.length) return { ok: false, reason: 'weak' };
     var ch = bestChannel(infos), f0 = ch.f0;
     if (ch.pi > 0.12) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    // Red and green both see the same pulse. If the other channel also shows a clear pulse at a clearly different rate, the signal is not a clean pulse.
+    for (var oi = 0; oi < infos.length; oi++) {
+      var oc = infos[oi];
+      if (oc !== ch && oc.snr >= 0.45 && plausible(oc) && Math.abs(oc.f0 - f0) * 60 > 10) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    }
     var relaxed = !!opts.relaxed;   // second, stricter-consensus chance for weaker signals (see script.js)
-    if (ch.snr < (relaxed ? 0.33 : 0.45) || ch.pi < 0.0004 || ch.pkRatio < (relaxed ? 7 : 10)) return { ok: false, reason: 'weak', snr: ch.snr };
+    if (ch.snr < (relaxed ? 0.42 : 0.5) || ch.pi < 0.0004 || ch.pkRatio < (relaxed ? 9 : 12)) return { ok: false, reason: 'weak', snr: ch.snr };
     // the two halves of the run must show the same pulse rate (a hand that moved or a finger that slipped changes it)
     var half = Math.floor(ch.filt.length / 2), fa = pulseFreq(powerSpectrum(ch.filt.slice(0, half), FS, 0.005), half / FS), fb = pulseFreq(powerSpectrum(ch.filt.slice(half), FS, 0.005), (ch.filt.length - half) / FS);
     if (Math.abs(fa - fb) * 60 > (opts.maxHalfDiff || 6)) return { ok: false, reason: 'unsteady', snr: ch.snr };
@@ -288,8 +293,8 @@
      list: [{bpm, weak, peaks}] oldest first. final=true is the last chance at the end of the scan (a little more tolerance).
      One failed or odd answer no longer throws everything away: the middle value of the agreeing majority is used. */
   function consensus(list, final) {
-    var L = list.slice(-6), need = final ? 4 : 4, tol = final ? 3 : 2;
-    if (L.length >= 4 && L.filter(function (x) { return x.weak; }).length > L.length / 2) need = 5;   // mostly weak answers: ask for more agreement
+    var L = list.slice(-6), need = final ? 4 : 5, tol = final ? 3 : 2;
+    if (L.length >= 4 && L.filter(function (x) { return x.weak; }).length > L.length / 2) need = 6;   // mostly weak answers: ask for more agreement
     if (L.length < need) return null;
     var m = median(L.map(function (x) { return x.bpm; }));
     var inl = L.filter(function (x) { return Math.abs(x.bpm - m) <= tol; });
@@ -322,19 +327,19 @@
   // A wrong "finger" here can never produce a wrong number: analyze() still demands a real, steady pulse before anything is shown.
   function fingerOn(s, torchOn, relaxed) {
     if (!s) return false;
-    var minR = torchOn ? (relaxed ? 55 : 70) : (relaxed ? 28 : 35);
+    var minR = torchOn ? (relaxed ? 55 : 70) : (relaxed ? 40 : 50);   // dim light gives a noisy pulse, so it is reported as too dark instead
     if (s.r < minR) return false;
     // With the flash lit, a pale or thin fingertip overexposes and looks less red, so more green and blue is allowed. Without a confirmed
     // flash, light has to pass through the tissue, which makes a real fingertip deep red, so the limits stay tight (skin-coloured tables fail).
-    var gMax = torchOn ? (relaxed ? 0.88 : 0.82) : (relaxed ? 0.68 : 0.62), bMax = torchOn ? (relaxed ? 0.78 : 0.72) : (relaxed ? 0.58 : 0.52);
+    var gMax = torchOn ? (relaxed ? 0.80 : 0.72) : (relaxed ? 0.66 : 0.60), bMax = torchOn ? (relaxed ? 0.70 : 0.64) : (relaxed ? 0.56 : 0.50);
     if (s.g > gMax * s.r || s.b > bMax * s.r) return false;
-    if (s.redFrac < (relaxed ? 0.6 : 0.7)) return false;
-    if (s.lumCv > (relaxed ? 0.5 : 0.5)) return false;   // never stricter than the start test
+    if (s.redFrac < (relaxed ? 0.7 : 0.8)) return false;
+    if (s.lumCv > (relaxed ? 0.4 : 0.35)) return false;   // a fingertip is even and blurry; a room or table has edges
     return true;
   }
   // Lens is covered by something very uniform and dark (a finger in a dim room with no flash): tell the person what to do.
-  function lensCoveredDark(s) {
-    return !!s && s.r < 28 && s.g < 28 && s.b < 28 && s.lumCv < 0.3;
+  function lensCoveredDark(s, torchOn) {
+    return !!s && s.r < (torchOn ? 70 : 50) && s.g < 45 && s.b < 45 && s.lumCv < 0.3;
   }
 
   function fpsOf(ts) { return ts.length > 1 ? (ts.length - 1) / ((ts[ts.length - 1] - ts[0]) / 1000) : 0; }
@@ -359,7 +364,7 @@
     // the pulse filter already removes it, and judging it here made good signals look bad.
     if (ch.burst > 9 || ch.ampCv > 0.5 || ch.pi > 0.06) return { good: false, checking: false, reason: 'motion', hint: 'Too much movement. Rest your hand and keep still.' };
     // Same bar as the final analysis (snr 0.45, peak 10), a little higher on the peak, so "Good signal" means the number will come.
-    if (ch.pi < 0.0005 || ch.snr < 0.5 || ch.pkRatio < 12) return { good: false, checking: false, reason: 'weak', hint: 'Pulse is faint. Press lightly and keep your fingertip flat on the lens.' };
+    if (ch.pi < 0.0005 || ch.snr < 0.55 || ch.pkRatio < 14) return { good: false, checking: false, reason: 'weak', hint: 'Pulse is faint. Press lightly and keep your fingertip flat on the lens.' };
     return { good: true, checking: false, reason: 'good', hint: 'Hold still.', snr: ch.snr };
   }
 
@@ -575,8 +580,8 @@ function hrOnFrame(st, t) {
   s.totalFrames++;
   s.lastRGB = Math.round(st.r) + '/' + Math.round(st.g) + '/' + Math.round(st.b);
   const torchLit = hrFlashOn && hrTorchConfirmed;
-  const on = SXHR.fingerOn(st, torchLit, false) || ((s.runStart !== null || s.candSince !== null || (!s.coveredSeen && elapsed >= 3000)) && SXHR.fingerOn(st, torchLit, true));
-  s.dark = !on && SXHR.lensCoveredDark(st);
+  const on = SXHR.fingerOn(st, torchLit, false) || ((s.runStart !== null || s.candSince !== null || (!s.coveredSeen && elapsed >= 3000 && st.lumCv < 0.3)) && SXHR.fingerOn(st, torchLit, true));
+  s.dark = !on && SXHR.lensCoveredDark(st, torchLit);
   if (on) {
     s.missSince = null;
     if (s.candSince === null) s.candSince = t;
@@ -616,7 +621,7 @@ function hrOnFrame(st, t) {
     const bar = document.getElementById('hr-bar-fill');
     if (s.runStart === null) {
       if (s.coveredSeen && !s.dark) hrShow('hr-wait', 'Finger lifted', 'Place it back on the lens and hold still.');
-      else if (s.dark) hrShow('hr-wait', 'Too dark', 'Move to a brighter place. If it stays dark, press a little lighter.');
+      else if (s.dark) hrShow('hr-wait', 'Too dark', 'Not enough light is reaching the camera. Move to a brighter place or turn the flash on, then press lightly.');
       else hrShow('hr-wait', 'Place your fingertip on the lens', 'Cover the back camera lens with your fingertip and press lightly. Use a well-lit place.');
       if (bar) bar.style.width = '0%';
     } else {
@@ -645,15 +650,15 @@ function hrOnFrame(st, t) {
     if (res && res.ok) { s.lastOk = t; s.results.push({ bpm: res.bpm, weak: weak, peaks: res.peaks }); if (s.results.length > 8) s.results.shift(); }
     if (run >= HR_TIGHT_MS) {
       const c = SXHR.consensus(s.results, false);
-      if (c) { finishHeartRateMeasure({ bpm: c.bpm, peaks: c.peaks, approx: c.approx }); return; }
+      if (c && !c.approx) { finishHeartRateMeasure({ bpm: c.bpm, peaks: c.peaks, approx: false }); return; }   // a mostly-weak signal never produces a number
     }
   }
 
   // ---- end conditions ----
   if (elapsed >= HR_MAX_MS) {
     const last = SXHR.consensus(s.results, true);
-    if (last) { finishHeartRateMeasure({ bpm: last.bpm, peaks: last.peaks, approx: true }); return; }
-    finishHeartRateMeasure(null); return;
+    if (last && !last.approx) { finishHeartRateMeasure({ bpm: last.bpm, peaks: last.peaks, approx: false }); return; }
+    finishHeartRateMeasure(null); return;   // no guesses: a weak signal ends with advice, not a number
   }
   if (s.runStart !== null && run >= HR_NOPULSE_MS && !s.everGood) { finishHeartRateMeasure(null); return; }   // covered but no pulse at all: stop instead of scanning to the end
   if (!s.coveredSeen && elapsed >= HR_NOFINGER_MS) finishHeartRateMeasure(null);   // no finger at all: say so now

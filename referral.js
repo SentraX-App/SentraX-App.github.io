@@ -46,7 +46,7 @@
       var rr = read(); count('apk-download' + (rr ? '/' + rr.code : ''), 'APK download tapped');
     });
   }
-  if (/download\.html$/.test(location.pathname)) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', downloadPage); else downloadPage(); }
+  if (/\/download(\.html)?\/?$/.test(location.pathname)) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', downloadPage); else downloadPage(); }
 
   /* ---- installed app: remember that it was installed ---- */
   function markInstalled() { if (!flag('sx_installed')) flag('sx_installed', String(Date.now())); }

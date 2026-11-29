@@ -121,13 +121,16 @@
     <div class="box">
       <h2 id="auth-heading">Welcome Back</h2>
       <p id="auth-subheading">Log in or create your Sentra-X account.</p>
-      <input type="email" id="auth-email" placeholder="Email address">
+      <label class="auth-lbl" for="auth-email">Email address</label>
+      <input type="email" id="auth-email" placeholder="Email address" autocomplete="email">
+      <label class="auth-lbl" for="auth-password">Password</label>
       <input type="password" id="auth-password" placeholder="Password">
-      <label id="auth-consent-row" style="display:none;align-items:flex-start;gap:8px;font-size:12.5px;color:#94a3b8;margin:10px 0;text-align:left;width:100%;box-sizing:border-box;">
-        <input type="checkbox" id="auth-consent" style="width:16px;height:16px;padding:0;margin:3px 0 0;flex-shrink:0;accent-color:#3b82f6;">
-        <span style="flex:1;">I am 18 or over (or a parent or guardian), and I consent to Sentra-X collecting and processing my health data as described in the <a href="privacy.html" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;">Privacy Policy</a>, in line with the Nigeria Data Protection Act.</span>
+      <div class="auth-hint" id="auth-pw-hint">Use at least 6 characters.</div>
+      <div id="auth-ref-row" style="display:none;width:100%;margin:6px 0 2px;text-align:left;box-sizing:border-box;"><label class="auth-lbl" for="auth-ref">Creator code <span style="font-weight:400;color:#64748b;">(optional)</span></label><input type="text" id="auth-ref" placeholder="Enter code if you have one" maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="auth-hint">Came from a creator's link? Their code is filled in for you.</div></div>
+      <label id="auth-consent-row" class="auth-consent" style="display:none;">
+        <input type="checkbox" id="auth-consent">
+        <span>I am 18 or over (or a parent or guardian), and I consent to Sentra-X collecting and processing my health data as described in the <a href="privacy.html" target="_blank" rel="noopener noreferrer" style="color:#60a5fa;">Privacy Policy</a>, in line with the Nigeria Data Protection Act.</span>
       </label>
-      <div id="auth-ref-row" style="display:none;width:100%;margin:6px 0 2px;text-align:left;box-sizing:border-box;"><input type="text" id="auth-ref" placeholder="Creator code (optional)" maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false"><div style="font-size:11.5px;color:#94a3b8;margin-top:4px;">Came from a creator's link? Their code is filled in for you. You can leave this empty.</div></div>
       <div class="error" id="auth-error"></div>
       <button id="auth-submit-btn" onclick="submitAuth()">Log In</button>
       <!-- Quick-unlock shortcuts — each only shown on a device that has

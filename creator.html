@@ -49,7 +49,7 @@
     firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
     firebase.firestore().collection('creatorStats').doc(tok).get().then(function (s) {
       if (!s.exists) { fail('We could not find this report. Ask the Sentra-X team to check your link.'); return; }
-      var d = s.data(), p = d.plans || {}, link = d.link || '';
+      var d = s.data(), p = d.plans || {}, link = String(d.link || '').replace('/download.html', '/download');
       root.innerHTML =
         '<div class="card"><div class="hi">Creator report</div><h1>' + esc(d.name || 'Creator') + '</h1><p>The people who joined Sentra-X through your link, and the plans they chose.</p>' +
         (d.active === false ? '<div class="paused">Your link is paused right now. People already credited to you stay credited.</div>' : '') +

@@ -333,7 +333,7 @@
   var creators = [], creStats = {}, creBusy = false, lastStatsAt = 0;
   var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function randStr(n, chars) { var a = new Uint32Array(n), s = ''; (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < n; i++) s += chars[a[i] % chars.length]; return s; }
-  function linkFor(code) { return location.origin + '/download.html?ref=' + code; }
+  function linkFor(code) { return location.origin + '/download?ref=' + code; }
   function reportFor(tok) { return location.origin + '/creator.html?t=' + tok; }
   function copyText(t, label) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast((label || 'Link') + ' copied.'); }).catch(function () { window.prompt('Copy this:', t); }); }
 

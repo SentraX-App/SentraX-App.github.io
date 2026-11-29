@@ -29,7 +29,7 @@
   .d-check input{width:22px;height:22px;margin-top:2px;flex:0 0 auto;}
   .d-stage{position:relative;border-radius:20px;overflow:hidden;background:#0b1120;border:1px solid rgba(255,255,255,.12);aspect-ratio:4/3;}
   .d-stage video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block;}
-  .d-ov{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none;}
+  .d-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;}
   .d-stage .nocam{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#94a3b8;font-size:14px;}
   .d-ring{position:absolute;right:12px;top:12px;width:52px;height:52px;border-radius:50%;border:4px solid #a78bfa;box-shadow:0 0 22px rgba(167,139,250,.7);animation:dpulse var(--beat,0.6s) ease-in-out infinite;}
   .d-time{position:absolute;left:12px;top:12px;background:rgba(2,6,23,.65);border-radius:12px;padding:6px 12px;font-size:22px;font-weight:800;color:#fff;}
@@ -234,21 +234,36 @@
   var TF_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
   var PD_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js';
   function loadScript(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.async = true; sc.onload = res; sc.onerror = function () { rej(new Error('load failed')); }; document.head.appendChild(sc); }); }
+  // The model files are fetched from TensorFlow Hub / Kaggle. Each address is tried in turn, so one blocked or moved address no longer
+  // breaks body tracking. WebGL is used when available; the slower CPU backend is the fallback.
+  var MODEL_URLS = [
+    null,   // the library default
+    'https://tfhub.dev/google/tfjs-model/movenet/singlepose/lightning/4',
+    'https://www.kaggle.com/models/google/movenet/tfJs/singlepose-lightning/4/model.json?tfjs-format=file',
+    'https://tfhub.dev/google/tfjs-model/movenet/singlepose/lightning/4/model.json?tfjs-format=file'
+  ];
+  function withTimeout(p, ms) { return new Promise(function (res, rej) { var t = setTimeout(function () { rej(new Error('timeout')); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); }); }
+  function pickBackend() {
+    return window.tf.setBackend('webgl').then(function (ok) { if (ok === false) throw new Error('no webgl'); }).catch(function () { return window.tf.setBackend('cpu'); }).then(function () { return window.tf.ready(); });
+  }
+  function makeDetector(i) {
+    if (i >= MODEL_URLS.length) return Promise.reject(new Error('no model'));
+    var m = window.poseDetection.SupportedModels.MoveNet, cfg = { modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING };
+    if (MODEL_URLS[i]) cfg.modelUrl = MODEL_URLS[i];
+    return withTimeout(window.poseDetection.createDetector(m, cfg), 25000).catch(function () { return makeDetector(i + 1); });
+  }
   function loadPose() {
     if (window.SQ_TEST_DETECTOR) { detector = { estimatePoses: function () { return Promise.resolve(window.SQ_TEST_DETECTOR()); } }; return Promise.resolve(true); }
-    return (window.tf ? Promise.resolve() : loadScript(TF_URL)).then(function () { return window.poseDetection ? null : loadScript(PD_URL); })
-      .then(function () { return window.tf.ready(); })
-      .then(function () {
-        var m = window.poseDetection.SupportedModels.MoveNet, cfg = { modelType: window.poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING };
-        return window.poseDetection.createDetector(m, cfg).catch(function () {
-          cfg.modelUrl = 'https://www.kaggle.com/models/google/movenet/tfJs/singlepose-lightning/4'; return window.poseDetection.createDetector(m, cfg);
-        });
-      }).then(function (d) { detector = d; return true; }).catch(function () { return false; });
+    if (detector) return Promise.resolve(true);
+    return withTimeout((window.tf ? Promise.resolve() : loadScript(TF_URL)).then(function () { return window.poseDetection ? null : loadScript(PD_URL); }), 30000)
+      .then(pickBackend)
+      .then(function () { return makeDetector(0); })
+      .then(function (d) { detector = d; return true; }).catch(function () { return false; });
   }
   var EDGES = [['left_shoulder', 'right_shoulder'], ['left_shoulder', 'left_elbow'], ['left_elbow', 'left_wrist'], ['right_shoulder', 'right_elbow'], ['right_elbow', 'right_wrist'], ['left_shoulder', 'left_hip'], ['right_shoulder', 'right_hip'], ['left_hip', 'right_hip'], ['left_hip', 'left_knee'], ['left_knee', 'left_ankle'], ['right_hip', 'right_knee'], ['right_knee', 'right_ankle']];
   function kp(p, n) { for (var i = 0; i < p.keypoints.length; i++) if (p.keypoints[i].name === n && p.keypoints[i].score > 0.3) return p.keypoints[i]; return null; }
   function drawPose(p) {
-    var w = vid.videoWidth || 320, h = vid.videoHeight || 240; if (ov.width !== w) { ov.width = w; ov.height = h; }
+    var w = vid.videoWidth || 320, h = vid.videoHeight || 240; if (ov.width !== w || ov.height !== h) { ov.width = w; ov.height = h; }
     ovx.clearRect(0, 0, w, h); ovx.lineWidth = 3; ovx.strokeStyle = 'rgba(167,139,250,.95)'; ovx.fillStyle = '#22d3ee';
     EDGES.forEach(function (e) { var a = kp(p, e[0]), b = kp(p, e[1]); if (a && b) { ovx.beginPath(); ovx.moveTo(a.x, a.y); ovx.lineTo(b.x, b.y); ovx.stroke(); } });
     p.keypoints.forEach(function (k) { if (k.score > 0.3) { ovx.beginPath(); ovx.arc(k.x, k.y, 4, 0, 6.283); ovx.fill(); } });
@@ -286,7 +301,7 @@
     $('fb').textContent = 'Loading body tracking (first time only)…';
     loadPose().then(function (ok) {
       if (id !== sessionId || $('s-play').hidden) return;
-      if (!ok) { $('fb').textContent = 'Body tracking could not load, so we are using movement coaching.'; return; }
+      if (!ok) { $('fb').textContent = 'Body tracking could not load (it needs internet the first time), so we are using movement coaching.'; return; }
       poseOn = true; poseHist = []; poseMsg = null; $('fb').textContent = 'Body tracking is on.'; poseLoop();
     });
   }

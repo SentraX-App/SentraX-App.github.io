@@ -33,9 +33,10 @@
     const switchBtn = document.querySelector('#auth-overlay .switch');
     const errorEl = document.getElementById('auth-error');
     if (errorEl) errorEl.textContent = '';
+    try { var ov = document.getElementById('auth-overlay'); if (ov) ov.classList.toggle('is-signup', authMode === 'signup'); } catch (_e) { /* cosmetic only */ }
     if (authMode === 'signup') {
       if (heading) heading.textContent = 'Create Account';
-      if (subheading) subheading.textContent = 'Set up your Sentra-X account.';
+      if (subheading) subheading.textContent = 'Create your free Sentra-X account in a minute.';
       if (consentRow) consentRow.style.display = 'flex';
       if (submitBtn) submitBtn.textContent = 'Sign Up';
       if (switchBtn) switchBtn.textContent = 'Already have an account? Log In';

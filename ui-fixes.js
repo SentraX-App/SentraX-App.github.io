@@ -43,7 +43,6 @@
 
     /* 3. Refresh: clears the app's saved copy and reloads, so new versions always arrive.
           Login and your data are not touched. Needs internet. Button in the top bar, or pull down from the top. */
-    var BUILD = '1';
     function toast(msg) {
       var d = document.getElementById('sx-toast2');
       if (!d) {
@@ -81,7 +80,7 @@
       if (!header || document.getElementById('sx-refresh-btn')) return;
       var b = document.createElement('button');
       b.id = 'sx-refresh-btn'; b.type = 'button'; b.className = 'sx-refresh-top';
-      b.setAttribute('aria-label', 'Refresh app'); b.title = 'Refresh (build ' + BUILD + ')';
+      b.setAttribute('aria-label', 'Refresh app');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
       b.addEventListener('click', hardRefresh);
       var help = document.getElementById('sx-help-btn');
@@ -112,13 +111,7 @@
       pulling = false; dist = 0;
     }, { passive: true });
 
-    /* small build number on the login screen, so you can see which version is running */
-    function addBuildLabel() {
-      var box = document.querySelector('#auth-overlay .box');
-      if (!box || document.getElementById('sx-build')) return;
-      var d = document.createElement('div'); d.id = 'sx-build'; d.textContent = 'Build ' + BUILD; box.appendChild(d);
-    }
-    function init() { addRefreshButton(); addBuildLabel(); }
+    function init() { /* no visible refresh button or build label on the home screens; reload lives on the offline error page */ }
     if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
   } catch (e) { /* never break the app */ }
 })();
