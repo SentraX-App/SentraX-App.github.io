@@ -37,7 +37,15 @@ jobs:
             echo "No zip found in the fixes folder. Upload one to fixes/ and run again."
             exit 1
           fi
-          echo "Using $ZIP"
+          echo "Using $ZIP ($(stat -c %s "$ZIP") bytes)"
+          if ! unzip -tq "$ZIP" > /dev/null 2>&1; then
+            echo "::error::$ZIP is not a complete zip file. The upload was probably cut off (large files often fail from a phone browser). Delete it, then upload a smaller zip again."
+            rm -f "$ZIP"
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A && git commit -m "Remove broken zip" && git push || true
+            exit 1
+          fi
           rm -rf /tmp/unz && mkdir /tmp/unz
           unzip -q "$ZIP" -d /tmp/unz
           rm -rf /tmp/unz/__MACOSX
