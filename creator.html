@@ -42,6 +42,15 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function when(ms) { return new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function peopleHtml(list) {
+    if (!list || !list.length) return '<p style="margin:0;color:#94a3b8;">No one has joined through your link yet.</p>';
+    var h = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13.5px;"><tr style="text-align:left;color:#94a3b8;"><th style="padding:6px 4px;">#</th><th style="padding:6px 4px;">Joined</th><th style="padding:6px 4px;">App</th><th style="padding:6px 4px;">Paid</th></tr>';
+    list.forEach(function (x, i) {
+      h += '<tr style="border-top:1px solid rgba(255,255,255,.08);"><td style="padding:7px 4px;">' + (list.length - i) + '</td><td style="padding:7px 4px;">' + esc(x.at ? new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-') + '</td>' +
+        '<td style="padding:7px 4px;color:' + (x.app ? '#86efac' : '#94a3b8') + ';">' + (x.app ? 'Downloaded' : 'Not yet') + '</td><td style="padding:7px 4px;color:' + (x.paid ? '#86efac' : '#94a3b8') + ';">' + (x.paid ? 'Yes' : 'No') + '</td></tr>';
+    });
+    return h + '</table></div>';
+  }
   var root = document.getElementById('root'), tok = (new URLSearchParams(location.search).get('t') || '').trim();
   function fail(msg) { root.innerHTML = '<div class="card err"><h1>Report not found</h1><p>' + esc(msg) + '</p></div>'; }
   if (!/^[a-z0-9]{20,40}$/.test(tok)) { fail('This link looks incomplete. Please open the full link you were sent.'); return; }
@@ -51,13 +60,13 @@
       if (!s.exists) { fail('We could not find this report. Ask the Sentra-X team to check your link.'); return; }
       var d = s.data(), p = d.plans || {}, link = String(d.link || '').replace('/download.html', '/download');
       root.innerHTML =
-        '<div class="card"><div class="hi">Creator report</div><h1>' + esc(d.name || 'Creator') + '</h1><p>The people who joined Sentra-X through your link, and the plans they chose.</p>' +
+        '<div class="card"><div class="hi">Creator report</div><h1>' + esc(d.name || 'Creator') + '</h1><p>The people who joined Sentra-X through your link, who downloaded the app, and who has paid.</p>' +
         (d.active === false ? '<div class="paused">Your link is paused right now. People already credited to you stay credited.</div>' : '') +
-        '<div class="grid"><div class="stat big"><b>' + (d.paid || 0) + '</b><span>People who bought a plan</span></div>' +
-        '<div class="stat"><b>' + (d.signups || 0) + '</b><span>Signed up</span></div><div class="stat"><b>' + (d.installs || 0) + '</b><span>Installed the app</span></div>' +
-        '<div class="stat"><b>' + (d.renewals || 0) + '</b><span>Renewals</span></div><div class="stat"><b>' + ((p.normal || 0) + (p.duo || 0) + (p.family || 0)) + '</b><span>First plans</span></div></div>' +
-        '<div class="mut">First plans: Normal ' + (p.normal || 0) + ' \u00B7 Duo ' + (p.duo || 0) + ' \u00B7 Family ' + (p.family || 0) + '</div>' +
+        '<div class="grid"><div class="stat big"><b>' + (d.paid || 0) + '</b><span>People who paid</span></div>' +
+        '<div class="stat"><b>' + (d.signups || 0) + '</b><span>Signed up</span></div><div class="stat"><b>' + (d.installs || 0) + '</b><span>Downloaded the app</span></div>' +
+        '<div class="stat"><b>' + (d.renewals || 0) + '</b><span>Paid again</span></div></div>' +
         '<div class="mut">Last updated ' + esc(d.updatedAt ? when(d.updatedAt) : 'not yet') + '. The Sentra-X team refreshes these totals regularly.</div></div>' +
+        '<div class="card"><h1 style="font-size:18px;">Your people</h1><p>Each row is one person who joined through your link. No names or contact details are shown.</p>' + peopleHtml(d.people) + '</div>' +
         '<div class="card"><h1 style="font-size:18px;">Your link</h1><p>Share this link. People must open it before they sign up for you to be credited. Followers using the Android app can also type your code in the Creator code box when they create their account. Your code is <b style="color:#f8fafc;">' + esc(d.code || '') + '</b>.</p>' +
         '<div class="linkrow"><code id="lk">' + esc(link) + '</code><button class="ghost" id="cp" type="button">Copy</button></div>' +
         '<p style="margin-top:12px;"><a class="btn" id="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' + encodeURIComponent('Try Sentra-X for blood pressure, medicines and family care: ' + link) + '">Share on WhatsApp</a></p></div>' +

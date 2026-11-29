@@ -240,7 +240,7 @@
     if (!threads.length) { el.innerHTML = '<div class="empty">No conversations yet. They will appear here when a patient sends a message.</div>'; return; }
     el.innerHTML = threads.map(function (t) {
       var nm = t.patientName || 'Patient';
-      return '<div class="thread' + (cur && cur.id === t.id ? ' on' : '') + '" data-id="' + esc(t.id) + '"><div class="av">' + esc(nm.charAt(0).toUpperCase()) + '</div><div class="tmain"><div class="tname">' + esc(nm) + ' <span class="chip">' + esc((PLANS[t.plan] || { name: t.plan || '' }).name) + '</span></div><div class="tprev">' + esc(t.lastMessage || '') + '</div></div><div class="tmeta">' + (t.lastAt ? dt(t.lastAt) : '') + '<br>' + (t.unreadDoctor ? '<span class="dot"></span>' : '') + '</div></div>';
+      return '<div class="thread' + (cur && cur.id === t.id ? ' on' : '') + '" data-id="' + esc(t.id) + '"><div class="av">' + esc(nm.charAt(0).toUpperCase()) + '</div><div class="tmain"><div class="tname">' + esc(nm) + ' ' + (me && me.admin ? '<span class="chip">' + esc((PLANS[t.plan] || { name: t.plan || '' }).name) + '</span>' : '') + '</div><div class="tprev">' + esc(t.lastMessage || '') + '</div></div><div class="tmeta">' + (t.lastAt ? dt(t.lastAt) : '') + '<br>' + (t.unreadDoctor ? '<span class="dot"></span>' : '') + '</div></div>';
     }).join('');
     el.querySelectorAll('.thread').forEach(function (n) { n.addEventListener('click', function () { openThread(n.getAttribute('data-id')); }); });
   }
@@ -251,7 +251,7 @@
     if (msgUnsub) { msgUnsub(); msgUnsub = null; }
     $('s-inbox').classList.add('open'); renderList();
     var pane = $('pane');
-    pane.innerHTML = '<div class="phead"><button class="ghost back" id="back">\u2039 Back</button><div><b>' + esc(t.patientName || 'Patient') + '</b><div style="font-size:12px;color:var(--mut)">' + esc((PLANS[t.plan] || { name: t.plan || '' }).name) + ' plan</div></div></div>' +
+    pane.innerHTML = '<div class="phead"><button class="ghost back" id="back">\u2039 Back</button><div><b>' + esc(t.patientName || 'Patient') + '</b><div style="font-size:12px;color:var(--mut)">' + (me && me.admin ? esc((PLANS[t.plan] || { name: t.plan || '' }).name) + ' plan' : '') + '</div></div></div>' +
       '<div class="sum" id="sum"></div><div class="msgs" id="msgs"></div>' +
       '<div class="comp"><div class="tools"><button class="ghost" id="snip">Add emergency advice</button></div><div class="row"><textarea id="rt" rows="1" maxlength="2000" placeholder="Reply to the patient\u2026"></textarea><button id="rs">Send</button></div></div>';
     $('back').onclick = function () { $('s-inbox').classList.remove('open'); cur = null; renderList(); if (msgUnsub) { msgUnsub(); msgUnsub = null; } };
@@ -349,12 +349,13 @@
     creBusy = true; lastStatsAt = Date.now();
     Promise.all(creators.map(function (c) {
       return Promise.all([db.collection('referrals').where('code', '==', c.code).get(), db.collection('conversions').where('code', '==', c.code).get()]).then(function (r) {
-        var st = { signups: r[0].size, installs: 0, paid: 0, renewals: 0, revenue: 0, plans: { normal: 0, duo: 0, family: 0 } };
-        r[0].forEach(function (d) { if (d.data().installedAt) st.installs++; });
-        r[1].forEach(function (d) { var x = d.data(); st.revenue += Number(x.amount) || 0; if (x.isFirst) { st.paid++; if (st.plans[x.plan] !== undefined) st.plans[x.plan]++; } else st.renewals++; });
+        var st = { signups: r[0].size, installs: 0, paid: 0, renewals: 0, revenue: 0, plans: { normal: 0, duo: 0, family: 0 }, people: [] }, paidUids = {};
+        r[1].forEach(function (d) { var x = d.data(); st.revenue += Number(x.amount) || 0; if (x.uid) paidUids[x.uid] = true; if (x.isFirst) { st.paid++; if (st.plans[x.plan] !== undefined) st.plans[x.plan]++; } else st.renewals++; });
+        r[0].forEach(function (d) { var x = d.data(); if (x.installedAt) st.installs++; st.people.push({ at: x.at || x.linkAt || 0, app: !!x.installedAt, paid: !!paidUids[d.id] }); });
+        st.people.sort(function (a, b) { return b.at - a.at; }); st.people = st.people.slice(0, 200);   // anonymous rows only: no name, email, plan or amount
         creStats[c.code] = st;
-        // The creator's own report page shows totals only: no names, no emails, no amounts.
-        if (c.statsToken) return db.collection('creatorStats').doc(c.statsToken).set({ name: c.name, code: c.code, link: linkFor(c.code), active: c.active !== false, signups: st.signups, installs: st.installs, paid: st.paid, renewals: st.renewals, plans: st.plans, updatedAt: Date.now() }).catch(function () { /* the report is optional */ });
+        // The creator's own report page shows totals and anonymous rows only: no names, no emails, no plans, no amounts, no share %.
+        if (c.statsToken) return db.collection('creatorStats').doc(c.statsToken).set({ name: c.name, code: c.code, link: linkFor(c.code), active: c.active !== false, signups: st.signups, installs: st.installs, paid: st.paid, renewals: st.renewals, people: st.people, updatedAt: Date.now() }).catch(function () { /* the report is optional */ });
       }).catch(function () { /* one creator failing must not stop the others */ });
     })).then(function () { creBusy = false; renderCre(); }, function () { creBusy = false; });
   }

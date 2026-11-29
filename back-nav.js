@@ -64,7 +64,10 @@
       { id: 'pp-scan-overlay', close: function (el) { if (window.SentraXPassportScan && window.SentraXPassportScan.close) window.SentraXPassportScan.close(); else hide(el); } },
       { id: 'ai-history-overlay', close: hide },
       { id: 'hr-pattern-alert', close: hide },
-      { id: 'care-sheet', close: hide }
+      { id: 'care-sheet', close: hide },
+      { id: 'quest-overlay', close: function (el) { var b = el.querySelector('#quest-close'); if (b) b.click(); else el.remove(); } },   // Move & Play games
+      { id: 'caregiver-patient-picker', close: hide },
+      { id: 'quick-unlock-enroll-overlay', close: function (el) { if (typeof window.dismissQuickUnlockEnroll === 'function') window.dismissQuickUnlockEnroll(); else hide(el); } }
     ];
     function popup(id) { for (var i = 0; i < POPUPS.length; i++) if (POPUPS[i].id === id) return POPUPS[i]; return null; }
     function shown(el) { return !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; }

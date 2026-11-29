@@ -87,29 +87,45 @@
       if (help && help.parentNode === header) header.insertBefore(b, help); else header.appendChild(b);
     }
 
-    /* pull down from the top of any page to refresh */
-    var startY = 0, dist = 0, pulling = false, ptr = null;
+    /* pull down from the top of the page to refresh.
+       It used to fire from almost any downward drag, including when scrolling back up inside a list or panel, and
+       it cleared the app's saved copy each time. Now it only counts when the drag starts near the top of the
+       screen, on the page itself (not inside a scrolling list or panel), is a long, deliberate, mostly straight
+       pull, and takes a moment (a quick flick never counts). */
+    var startY = 0, startX = 0, startT = 0, dist = 0, dx = 0, pulling = false, ptr = null;
+    var START_ZONE = 260, TRIGGER = 190;
     function ptrEl() { if (!ptr) { ptr = document.createElement('div'); ptr.id = 'sx-ptr'; document.body.appendChild(ptr); } return ptr; }
+    function inScroller(t) {
+      try {
+        for (var e = t; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+          var oy = getComputedStyle(e).overflowY;
+          if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 2) return true;
+        }
+      } catch (_e) { /* ignore */ }
+      return false;
+    }
     function skipTarget(t) {
-      return !!(t && t.closest && t.closest('input,textarea,select,#ai-chat-log,#sx-modal,#sx-help,#quest-overlay,#auth-overlay,#pin-screen-overlay,[id$="-overlay"]'));
+      return !!(t && t.closest && t.closest('input,textarea,select,video,canvas,iframe,#ai-chat-log,#sx-modal,#sx-help,#quest-overlay,#auth-overlay,#pin-screen-overlay,#article-reader-overlay,#care-sheet,#more-sheet,[id$="-overlay"]')) || inScroller(t);
     }
     document.addEventListener('touchstart', function (e) {
-      pulling = false; dist = 0;
+      pulling = false; dist = 0; dx = 0;
       if (e.touches.length !== 1 || (window.scrollY || document.documentElement.scrollTop) > 0 || skipTarget(e.target) || popupShowing()) return;
-      startY = e.touches[0].clientY; pulling = true;
+      if (e.touches[0].clientY > START_ZONE) return;
+      startY = e.touches[0].clientY; startX = e.touches[0].clientX; startT = Date.now(); pulling = true;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (!pulling) return;
-      dist = e.touches[0].clientY - startY;
-      if ((window.scrollY || document.documentElement.scrollTop) > 0) { pulling = false; ptrEl().style.display = 'none'; return; }
-      if (dist > 50) { var p = ptrEl(); p.textContent = dist > 120 ? 'Release to refresh' : 'Pull to refresh'; p.style.display = 'block'; }
+      dist = e.touches[0].clientY - startY; dx = Math.abs(e.touches[0].clientX - startX);
+      if ((window.scrollY || document.documentElement.scrollTop) > 0 || dist < -10 || dx > 60) { pulling = false; if (ptr) ptr.style.display = 'none'; return; }
+      if (dist > 70) { var p = ptrEl(); p.textContent = dist > TRIGGER ? 'Release to refresh' : 'Pull to refresh'; p.style.display = 'block'; }
       else if (ptr) ptr.style.display = 'none';
     }, { passive: true });
     document.addEventListener('touchend', function () {
       if (ptr) ptr.style.display = 'none';
-      if (pulling && dist > 120) hardRefresh();
-      pulling = false; dist = 0;
+      if (pulling && dist > TRIGGER && dx <= 60 && Date.now() - startT > 350) hardRefresh();
+      pulling = false; dist = 0; dx = 0;
     }, { passive: true });
+    document.addEventListener('touchcancel', function () { pulling = false; dist = 0; if (ptr) ptr.style.display = 'none'; }, { passive: true });
 
     function init() { /* no visible refresh button or build label on the home screens; reload lives on the offline error page */ }
     if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
