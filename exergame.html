@@ -73,7 +73,7 @@
 </style>
 </head>
 <body class="lib">
-  <div class="lib-bar"><a class="back" href="index.html">← Sentra-X app</a><img src="logo-header.png" alt="Sentra-X"></div>
+  <div class="lib-bar"><a class="back" href="/" onclick="if(history.length>1&&document.referrer&&document.referrer.indexOf(location.origin)===0){history.back();return false;}">← Back</a><img src="logo-header.png" alt="Sentra-X"></div>
 
   <main class="q-wrap">
 
@@ -256,7 +256,7 @@
       <div class="q-card">
         <p class="q-h">Next step for your health</p>
         <p class="q-sub">Track your blood pressure and medication, and keep family in the loop, in the Sentra-X app.</p>
-        <a class="q-btn go" href="index.html" style="text-align:center;text-decoration:none;box-sizing:border-box;">Open Sentra-X</a>
+        <a class="q-btn go" href="/" style="text-align:center;text-decoration:none;box-sizing:border-box;">Open Sentra-X</a>
       </div>
       <button class="q-btn alt" id="btn-share">Challenge my family on WhatsApp</button>
       <button class="q-btn alt" id="btn-home">Back to my quest</button>

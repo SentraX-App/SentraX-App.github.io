@@ -30,7 +30,7 @@
 </head>
 <body class="lib">
 
-  <div class="lib-bar"><a class="back" href="index.html">← Sentra-X app</a><img src="logo-header.png" alt="Sentra-X"></div>
+  <div class="lib-bar"><a class="back" href="/" onclick="if(history.length>1&&document.referrer&&document.referrer.indexOf(location.origin)===0){history.back();return false;}">← Back</a><img src="logo-header.png" alt="Sentra-X"></div>
 
   <div class="lib-hero"><h1>Health Library</h1><p>Free, plain-language articles on blood pressure, diabetes, medication, caregiving and emergencies. No account needed.</p></div>
   <div class="lib-chips" id="lib-chips"><button class="lib-chip" aria-pressed="true" data-cat="All">All (21)</button><button class="lib-chip" aria-pressed="false" data-cat="Hypertension">Hypertension</button><button class="lib-chip" aria-pressed="false" data-cat="Medication">Medication</button><button class="lib-chip" aria-pressed="false" data-cat="Emergency Prep">Emergency Prep</button><button class="lib-chip" aria-pressed="false" data-cat="Nutrition">Nutrition</button><button class="lib-chip" aria-pressed="false" data-cat="Diabetes">Diabetes</button><button class="lib-chip" aria-pressed="false" data-cat="Caregiving">Caregiving</button><button class="lib-chip" aria-pressed="false" data-cat="Lifestyle">Lifestyle</button><button class="lib-chip" aria-pressed="false" data-cat="Infectious Disease">Infectious Disease</button><button class="lib-chip" aria-pressed="false" data-cat="Maternal Health">Maternal Health</button><button class="lib-chip" aria-pressed="false" data-cat="First Aid">First Aid</button><button class="lib-chip" aria-pressed="false" data-cat="Elderly Care">Elderly Care</button></div>
@@ -80,7 +80,7 @@
 
   <div class="pub-cta">
     <p>Want to track your own vitals, medications, and get caregiver alerts?</p>
-    <a href="index.html">Open the Sentra-X app</a>
+    <a href="/">Open the Sentra-X app</a>
   </div>
 
   <!-- No Firebase / auth scripts on this page on purpose — this page has
