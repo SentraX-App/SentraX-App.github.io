@@ -81,7 +81,7 @@
       var b = document.createElement('button');
       b.id = 'sx-refresh-btn'; b.type = 'button'; b.className = 'sx-refresh-top';
       b.setAttribute('aria-label', 'Refresh app');
-      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="sx-refresh-lbl">Refresh</span>';
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
       b.addEventListener('click', hardRefresh);
       var help = document.getElementById('sx-help-btn');
       if (help && help.parentNode === header) header.insertBefore(b, help); else header.appendChild(b);
@@ -133,7 +133,7 @@
       try {
         if (!localStorage.getItem('sx-refresh-hint')) {
           localStorage.setItem('sx-refresh-hint', '1');
-          setTimeout(function () { toast('Tip: tap Refresh at the top, or pull down from the top of the screen, to update the app.'); }, 5000);
+          setTimeout(function () { toast('Tip: tap the round refresh button at the top, or pull down from the top of the screen, to update the app.'); }, 5000);
         }
       } catch (e) { /* ignore */ }
     }
