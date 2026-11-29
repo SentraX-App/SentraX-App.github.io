@@ -88,6 +88,32 @@
     function queueScan() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; try { scan(); } catch (_e) { /* ignore */ } }); }
     new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
 
+    /* ---------- More-menu tiles that open popups (Move & Play, PIN, App lock, Caregiver view...) ----------
+       These tiles used to close the menu (an asynchronous history step back) and open their popup in the same tap.
+       The two collided, so the popup could vanish at once or the app landed on whatever screen was behind it
+       (for example Family). Now the menu closes first and the tile's action runs only once history has settled. */
+    var moreEl = document.getElementById('more-sheet');
+    if (moreEl) moreEl.addEventListener('click', function (e) {
+      try {
+        var b = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!b || b.__sxRun || !moreEl.contains(b)) return;
+        var code = b.getAttribute('onclick') || '';
+        if (!code || /showScreen\(/.test(code) || !(history.state && history.state.moreSheet)) return;   // screens are handled by showScreen above
+        e.stopImmediatePropagation(); e.preventDefault();
+        var bd = document.getElementById('more-sheet-backdrop'), done = false;
+        moreEl.style.display = 'none'; if (bd) bd.style.display = 'none';
+        var fin = function () {
+          if (done) return; done = true; window.removeEventListener('popstate', onPop);
+          b.__sxRun = true;
+          try { if (typeof b.onclick === 'function') b.onclick.call(b, e); } catch (_e) { /* ignore */ } finally { b.__sxRun = false; }
+        };
+        var onPop = function () { setTimeout(fin, 0); };
+        window.addEventListener('popstate', onPop);
+        setTimeout(fin, 500);                                   // safety net if the step back never reports
+        history.back();
+      } catch (_e) { /* fall through: the tile runs as it did before */ }
+    }, true);
+
     /* ---------- the Back button itself ---------- */
     window.addEventListener('popstate', function (e) {
       var popped = lastState; lastState = e.state;

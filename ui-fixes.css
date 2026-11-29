@@ -87,3 +87,8 @@
   display: block !important; text-align: center; margin-top: 18px !important; padding: 10px 6px; font-size: 13px !important; color: #93c5fd !important;
 }
 #auth-overlay .error { text-align: center; min-height: 18px; }
+
+/* Refresh: a clear labelled button so nobody has to know the pull-down gesture */
+.sx-refresh-top { width: auto !important; min-width: 40px; padding: 0 14px 0 11px !important; border-radius: 999px !important; gap: 6px; font-size: 13px; font-weight: 700; line-height: 1; }
+.sx-refresh-top .sx-refresh-lbl { display: inline; }
+#sx-ptr { top: calc(72px + env(safe-area-inset-top, 0px)); font-size: 14px; padding: 10px 18px; }

@@ -27,9 +27,23 @@
   .d-seg button[aria-pressed="true"]{background:#6366f1;border-color:#6366f1;color:#fff;}
   .d-check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.55;color:#cbd5e1;margin:10px 0;}
   .d-check input{width:22px;height:22px;margin-top:2px;flex:0 0 auto;}
-  .d-stage{position:relative;border-radius:20px;overflow:hidden;background:#0b1120;border:1px solid rgba(255,255,255,.12);aspect-ratio:4/3;}
-  .d-stage video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block;}
-  .d-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;}
+  /* Camera view: portrait by default and sized to the real camera picture, so the whole body fits (nothing is cropped) */
+  .d-arena{position:relative;width:min(100%,max(220px,calc((100vh - 300px) * var(--cam-w,3) / var(--cam-h,4))));width:min(100%,max(220px,calc((100dvh - 300px) * var(--cam-w,3) / var(--cam-h,4))));margin:0 auto;}
+  .d-stage{position:relative;border-radius:20px;overflow:hidden;background:#0b1120;border:1px solid rgba(255,255,255,.12);aspect-ratio:var(--cam-w,3) / var(--cam-h,4);}
+  #s-play.has-dancer .d-arena #stage{aspect-ratio:var(--cam-w,3) / var(--cam-h,4);}
+  .d-stage video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);display:block;}
+  .d-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);pointer-events:none;}
+  /* Coach Sentra sits as a small window in the top-right corner of the camera view (the corners stay clear of the dancer) */
+  .d-arena #dance3d{position:absolute;top:8px;right:8px;width:34%;height:auto;aspect-ratio:1/1.1;margin:0;z-index:6;border-radius:16px;background:rgba(2,6,23,.55);box-shadow:0 4px 16px rgba(0,0,0,.45);}
+  .d-arena #dance3d .cap{display:none;}
+  .d-arena #dance3d .beats{left:6px;top:6px;gap:4px;}
+  .d-arena .d-time{left:10px;top:10px;font-size:20px;padding:4px 10px;z-index:5;}
+  .d-arena .d-ring{right:auto;left:10px;top:54px;width:30px;height:30px;border-width:3px;z-index:5;}
+  .d-arena .d-chip{left:10px;top:92px;transform:none;max-width:56%;overflow:hidden;text-overflow:ellipsis;z-index:5;}
+  .d-guide{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px 70px;pointer-events:none;text-align:center;}
+  .d-guide svg{width:46%;max-height:62%;opacity:.55;}
+  .d-guide span{margin-top:8px;font-size:13px;font-weight:700;color:#fff;background:rgba(2,6,23,.7);border-radius:12px;padding:6px 10px;}
+  .d-tip{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.35);color:#cffafe;font-size:13.5px;line-height:1.5;}
   .d-stage .nocam{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#94a3b8;font-size:14px;}
   .d-ring{position:absolute;right:12px;top:12px;width:52px;height:52px;border-radius:50%;border:4px solid #a78bfa;box-shadow:0 0 22px rgba(167,139,250,.7);animation:dpulse var(--beat,0.6s) ease-in-out infinite;}
   .d-time{position:absolute;left:12px;top:12px;background:rgba(2,6,23,.65);border-radius:12px;padding:6px 12px;font-size:22px;font-weight:800;color:#fff;}
@@ -54,7 +68,7 @@
 </style>
 </head>
 <body class="lib">
-<div class="lib-bar"><a class="back" href="exergame.html">← Sentra Quest</a><img src="logo-header.png" alt="Sentra-X"></div>
+<div class="lib-bar"><a class="back" href="exergame.html" id="d-back">← Sentra Quest</a><img src="logo-header.png" alt="Sentra-X"></div>
 <main class="d-wrap">
 
   <section id="s-safe" hidden>
@@ -86,6 +100,7 @@
       </div>
       <input type="file" id="mu-file" accept="audio/*" multiple hidden>
       <p class="d-sub" id="mu-msg" style="margin-top:6px;" role="status">Pick songs from your phone. They stay on your device. Using Spotify or YouTube Music? Untick the beat, start your music app first, then open this page.</p>
+      <p class="d-tip"><b>For best tracking:</b> prop your phone upright (portrait) at about hip height, step back about 2 m so your whole body fits the screen, and keep the light in front of you, not behind.</p>
       <button class="d-btn go" id="start">Start dancing</button>
       <p class="d-sub" id="setup-msg" style="margin-top:8px;" role="status"></p>
     </div>
@@ -94,12 +109,15 @@
   </section>
 
   <section id="s-play" hidden>
+    <div class="d-arena" id="arena">
     <div class="d-stage" id="stage">
       <video id="vid" playsinline muted></video>
       <canvas id="ov" class="d-ov"></canvas>
       <div class="nocam" id="nocam" hidden>Camera is off. Follow the coach and the beat.</div>
       <div class="d-chip" id="pose-chip" hidden></div><div class="d-time" id="p-time">0</div><div class="d-ring" id="ring"></div>
+      <div class="d-guide" id="guide" hidden><svg viewBox="0 0 100 220" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round" aria-hidden="true"><circle cx="50" cy="22" r="16"/><path d="M50 40v78M50 56L18 96M50 56l32 40M50 118L30 206M50 118l20 88"/></svg><span id="guide-t">Stand about 2 m back so your head and feet fit the outline</span></div>
       <div class="d-coach"><b id="p-move"></b><span id="p-tip"></span></div>
+    </div>
     </div>
     <div class="d-meters">
       <div class="d-meter"><small>Movement</small><div class="bar"><i id="m-e"></i></div></div>
@@ -129,6 +147,14 @@
 <script>
 (function () {
   'use strict';
+  /* inside the Sentra-X app (Move & Play): keep the games inside the app and send "Open Sentra-X" back to it */
+  try {
+    if (window.parent !== window && /[?&]embed=1/.test(location.search)) {
+      var bk = document.getElementById('d-back'); if (bk) bk.setAttribute('href', 'exergame.html?embed=1');
+      document.querySelectorAll('a[href="exergame.html"]').forEach(function (a) { a.setAttribute('href', 'exergame.html?embed=1'); });
+      document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a'); if (a && a.getAttribute('href') === '/') { e.preventDefault(); try { parent.postMessage({ type: 'sq-close' }, location.origin); } catch (x) {} } });
+    }
+  } catch (e) { /* ignore */ }
   var FAST = /[?&]fast=1/.test(location.search), KEY = 'sentra_dance_v1';
   var st = { safe: false, mode: 'stand', tempo: 'slow', cam: true, music: true, n: 0, best: 0, last: 0, sens: 1, pose: false };
   try { var r = localStorage.getItem(KEY); if (r) { var o = JSON.parse(r); for (var k in o) st[k] = o[k]; } } catch (e) {}
@@ -200,9 +226,27 @@
   var E = 0, R = 0, BAL = 0, eHist = [], regs = { l: 0, r: 0, t: 0, b: 0 }, FRAME_MS = 70, lastAn = 0;
   function startCam() {
     if (!st.cam || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(false);
-    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false })
+    var por = window.innerHeight >= window.innerWidth;
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: por ? 480 : 640 }, height: { ideal: por ? 640 : 480 } }, audio: false })
       .then(function (s) { stream = s; vid.srcObject = s; return vid.play().catch(function () {}); }).then(function () { camOn = true; return true; })
       .catch(function () { camOn = false; return false; });
+  }
+  var arena = $('arena');
+  function fitStage() { var w = vid.videoWidth, h = vid.videoHeight; if (arena && w > 0 && h > 0) { arena.style.setProperty('--cam-w', w); arena.style.setProperty('--cam-h', h); } }
+  vid.addEventListener('loadedmetadata', fitStage); vid.addEventListener('resize', fitStage);
+  var guideT = 0, okSince = 0;
+  function guideOn() { var g = $('guide'); if (!g) return; $('guide-t').textContent = st.mode === 'seat' ? 'Sit back so your head and knees fit the outline' : 'Stand about 2 m back so your head and feet fit the outline'; g.hidden = false; okSince = 0; clearTimeout(guideT); guideT = setTimeout(guideOff, 12000); }
+  function guideOff() { var g = $('guide'); if (g) g.hidden = true; clearTimeout(guideT); }
+  function frameCheck(p) {   // is the whole body in the picture?
+    var vw = vid.videoWidth || 320, vh = vid.videoHeight || 240;
+    var nose = kp(p, 'nose'), ls = kp(p, 'left_shoulder'), rs = kp(p, 'right_shoulder'), lh = kp(p, 'left_hip'), rh = kp(p, 'right_hip'), la = kp(p, 'left_ankle'), ra = kp(p, 'right_ankle'), lk = kp(p, 'left_knee'), rk = kp(p, 'right_knee');
+    if (!nose && !(ls && rs)) return { ok: false, msg: 'Move into view so your head shows' };
+    if (nose && nose.y < vh * 0.03) return { ok: false, msg: 'Tilt the phone up or step back: head is cut off' };
+    if (st.mode === 'seat') { if (!(lh || rh)) return { ok: false, msg: 'Move back so your hips show' }; if (!(lk || rk)) return { ok: false, msg: 'Move back so your knees show' }; }
+    else if (!(la || ra)) return { ok: false, msg: (lk || rk) ? 'Step back so your feet show' : 'Step back so your whole body shows' };
+    var cxm = ((nose || ls).x), off = Math.abs(cxm - vw / 2) / vw;
+    if (off > 0.3) return { ok: false, msg: 'Move to the middle of the picture' };
+    return { ok: true, msg: 'Full body in view' };
   }
   function stopCam() { camOn = false; try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} stream = null; vid.srcObject = null; prev = null; }
   function analyse(now) {
@@ -295,7 +339,7 @@
   function handlePose(p) {
     if (!p || !p.keypoints) { if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn'); return; }
     var seen = p.keypoints.filter(function (k) { return k.score > 0.3; }).length;
-    if (seen >= 5) { lastSeen = Date.now(); chip('Body tracking on', 'ok'); } else if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn');
+    if (seen >= 5) { lastSeen = Date.now(); var fc = frameCheck(p); chip(fc.ok ? 'Full body in view ✓' : fc.msg, fc.ok ? 'ok' : 'warn'); if (fc.ok) { if (!okSince) okSince = Date.now(); else if (Date.now() - okSince > 1500) guideOff(); } else okSince = 0; } else if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn');
     drawPose(p);
     var m = plan && plan[idx]; if (!m) return; var t = formTips(p, m.f);
     if (t === 'ok') poseMsg = { text: 'Great form! Nice and tall.', t: Date.now(), good: true }; else if (t) poseMsg = { text: t, t: Date.now() };
@@ -339,7 +383,7 @@
       $('setup-msg').textContent = '';
       $('nocam').hidden = ok; vid.style.display = ok ? '' : 'none';
       if (st.cam && !ok) $('nocam').textContent = 'Camera unavailable, so you will dance with the coach and the beat only.';
-      show('s-play'); startMusic(); startedAt = Date.now(); sessionId++; poseOn = false; runMove(); loop(); if (st.pose && ok) startPose(sessionId);
+      show('s-play'); fitStage(); if (ok) guideOn(); else guideOff(); startMusic(); startedAt = Date.now(); sessionId++; poseOn = false; runMove(); loop(); if (st.pose && ok) startPose(sessionId);
     });
   }
   function runMove() {
@@ -384,7 +428,7 @@
   }
   function finish(full) {
     chip('');
-    clearInterval(timer); cancelAnimationFrame(raf); stopMusic(); stopCam(); poseOn = false; sessionId++; try { ovx.clearRect(0, 0, ov.width, ov.height); } catch (e) {}
+    clearInterval(timer); cancelAnimationFrame(raf); guideOff(); stopMusic(); stopCam(); poseOn = false; sessionId++; try { ovx.clearRect(0, 0, ov.width, ov.height); } catch (e) {}
     var score = camOn === false && maxPts === 0 ? 0 : (maxPts ? Math.round(pts / maxPts * 100) : 0);
     var usedCam = maxPts > 0, mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
     if (FAST) mins = 1;

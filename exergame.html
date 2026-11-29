@@ -310,7 +310,7 @@
     var m = e.data; if (!m || m.type !== 'sq-load') return; var c = cleanCloud(m.data); if (!c) return;
     mergeCloud(c); try { renderHome(); } catch (x) {}
   });
-  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a'); if (EMBED && a && /^index\.html/.test(a.getAttribute('href') || '')) { e.preventDefault(); try { parent.postMessage({ type: 'sq-close' }, location.origin); } catch (x) {} } });
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a'); var h = a ? (a.getAttribute('href') || '') : ''; if (EMBED && a && /^(index\.html|\/)$/.test(h)) { e.preventDefault(); try { parent.postMessage({ type: 'sq-close' }, location.origin); } catch (x) {} } else if (EMBED && a && h === 'dance.html') { e.preventDefault(); location.href = 'dance.html?embed=1'; } });
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
