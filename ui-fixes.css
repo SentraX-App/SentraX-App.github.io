@@ -90,3 +90,6 @@
 
 /* Refresh: round icon button next to Help; the pull-down hint is a little larger */
 #sx-ptr { top: calc(72px + env(safe-area-inset-top, 0px)); font-size: 14px; padding: 10px 18px; }
+
+/* Refresh circle sits a comfortable, small gap from Help */
+.sx-refresh-top { margin: 0 -2px 0 auto !important; }
