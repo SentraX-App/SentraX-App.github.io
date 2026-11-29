@@ -196,6 +196,58 @@
     </div>
   </div>
 
+<!-- App lock (app-lock.js): PIN screen on every open, and after being away from the app for a short while. -->
+<style id="applock-css">
+#applock-overlay{position:fixed;inset:0;z-index:100001;display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;color:#fff;background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%);-webkit-user-select:none;user-select:none;font-family:-apple-system,Roboto,'Segoe UI',sans-serif;}
+#applock-overlay .al-box{width:100%;max-width:340px;text-align:center;}
+#applock-overlay .al-logo{width:60px;height:60px;border-radius:16px;margin:0 auto 14px;display:block;}
+#applock-overlay h2{margin:0 0 4px;font-size:22px;color:#fff;}
+#applock-overlay p{margin:0;color:#93c5fd;font-size:14px;}
+#applock-overlay #al-dots{display:flex;justify-content:center;gap:16px;margin:24px 0 8px;}
+#applock-overlay .al-dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(201,162,94,.55);background:transparent;transition:background .15s ease,transform .15s ease;}
+#applock-overlay .al-dot.on{background:#C9A25E;transform:scale(1.1);}
+#applock-overlay #al-dots.al-shake{animation:alShake .4s ease;}
+@keyframes alShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#applock-overlay #al-error{min-height:18px;margin:0 0 8px;color:#fca5a5;font-size:13px;}
+#applock-overlay #al-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:260px;margin:0 auto;}
+#applock-overlay .al-key{width:100%;min-height:0;aspect-ratio:1;border-radius:50%;border:0;background:rgba(255,255,255,.09);color:#fff;font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;margin:0;padding:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#applock-overlay .al-key:active{background:rgba(201,162,94,.35);transform:scale(.94);}
+#applock-overlay .al-key.al-del{font-size:18px;color:#fca5a5;}
+#applock-overlay.al-wait .al-key{opacity:.35;pointer-events:none;}
+#applock-overlay #al-emerg{display:inline-block;margin-top:22px;padding:11px 20px;border-radius:999px;border:1px solid rgba(248,113,113,.5);background:rgba(248,113,113,.14);color:#fecaca;font-size:14px;font-weight:700;text-decoration:none;}
+#applock-overlay #al-forgot{display:block;width:auto;min-height:0;margin:12px auto 0;padding:8px;border:0;border-radius:0;background:none;box-shadow:none;color:#93c5fd;font-size:14px;font-weight:500;cursor:pointer;}
+</style>
+<div id="applock-overlay" role="dialog" aria-modal="true" aria-labelledby="al-title" style="display:none;">
+  <div class="al-box">
+    <img class="al-logo" src="icon-192-1.png" alt="" width="60" height="60">
+    <h2 id="al-title">Sentra-X is locked</h2>
+    <p id="al-sub">Enter your PIN to open</p>
+    <div id="al-dots" aria-hidden="true"><span class="al-dot"></span><span class="al-dot"></span><span class="al-dot"></span><span class="al-dot"></span></div>
+    <div id="al-error" role="alert" aria-live="polite"></div>
+    <div id="al-keypad">
+      <button type="button" class="al-key" data-k="1">1</button><button type="button" class="al-key" data-k="2">2</button><button type="button" class="al-key" data-k="3">3</button><button type="button" class="al-key" data-k="4">4</button><button type="button" class="al-key" data-k="5">5</button><button type="button" class="al-key" data-k="6">6</button><button type="button" class="al-key" data-k="7">7</button><button type="button" class="al-key" data-k="8">8</button><button type="button" class="al-key" data-k="9">9</button>
+      <span></span>
+      <button type="button" class="al-key" data-k="0">0</button>
+      <button type="button" class="al-key al-del" data-k="del" aria-label="Delete">⌫</button>
+    </div>
+    <a id="al-emerg" href="tel:112">🚨 Emergency call</a>
+    <button type="button" id="al-forgot">Forgot PIN? Sign out</button>
+  </div>
+</div>
+<script>
+  // Cover the app straight away on every open/refresh when a PIN is set, so patient details never flash on screen.
+  // app-lock.js takes over right after the page has loaded (and removes this cover if it cannot start).
+  (function () {
+    try {
+      if (localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
+          localStorage.getItem('appLockOff') !== '1' && window.crypto && crypto.subtle) {
+        var o = document.getElementById('applock-overlay'); if (o) o.style.display = 'flex';
+      }
+    } catch (e) { /* no cover */ }
+  })();
+</script>
+<script src="app-lock.js" defer onerror="var o=document.getElementById('applock-overlay');if(o)o.style.display='none';"></script>
+
 <div id="rating-overlay">
     <div class="box">
       <h2>Rate Sentra-X</h2>
@@ -691,6 +743,7 @@
 
     <div class="more-label">Account &amp; community</div>
     <button onclick="closeMoreMenu();openQuickUnlockSettings()" id="nav-pin"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Set / Change PIN</button>
+    <button onclick="closeMoreMenu();sxToggleAppLock()" id="nav-applock"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="2"/><path d="M12 12v4"/></svg></span>App lock <span id="nav-applock-state" style="margin-left:auto;color:#94a3b8;font-weight:500;font-size:13px;"></span></button>
     <button onclick="openRatingOverlay()" id="nav-rate"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polygon points="12 3 14.8 9 21 9.7 16.4 14 17.7 20.5 12 17.3 6.3 20.5 7.6 14 3 9.7 9.2 9"/></svg></span>Rate Sentra-X</button>
     <button onclick="openWhatsAppCommunity()" id="nav-community"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.4.3 4 2.2 4 4.8"/></svg></span>Sentra-X Health Community</button>
     <button onclick="closeMoreMenu();switchToCaregiverView()" id="nav-caregiver-switch" style="display:none;"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/></svg></span>Switch to Caregiver View</button>

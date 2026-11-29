@@ -1,5 +1,5 @@
-const CACHE_NAME = 'sentrax-release-fix-20261129';
-const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal and try again.</p><button onclick="location.reload()">Retry</button></div></body></html>';
+const CACHE_NAME = 'sentrax-sw-redirect-fix-20261129b';
+const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
 
 const CORE_ASSETS = [
   './',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   'quest-sync.js',
   'med-final-warning.js',
   'dance.html',
+  'dance-3d.js',
   'articles-public.html',
   'library.css',
   'style.css',
@@ -20,6 +21,7 @@ const CORE_ASSETS = [
   'hr-scanner.js',
   'articles.js',
   'auth.js',
+  'app-lock.js',
   'ads.js',
   'rewards.js',
   'store.js',
@@ -41,6 +43,43 @@ const CORE_ASSETS = [
   'icon-512.png'
 ];
 
+// ---------------------------------------------------------------------
+// Why this block exists (the "Webpage not available / net::ERR_FAILED" screen):
+// the host answers /index.html with a redirect to /. fetch() follows that
+// redirect quietly, so the copy saved in the cache is flagged "redirected".
+// Browsers refuse to open a redirected response as a page, so the next time
+// the app opened it was served that saved copy and failed with ERR_FAILED, and
+// the phone's own error page has no Retry button. cleanResponse() re-wraps any
+// redirected response as a plain one, and navigations now always end in a real
+// page (cached copy, or the retry page), never in a network error.
+// ---------------------------------------------------------------------
+function cleanResponse(response) {
+  if (!response || !response.redirected) return Promise.resolve(response);
+  return response.blob().then(function (body) {
+    return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+  });
+}
+
+function offlinePage() {
+  return new Response(OFFLINE_FALLBACK, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+// The cache keys a page might have been saved under: /dance can be saved as
+// "dance" or "dance.html", the home page as "index.html" or "./".
+function pageKeys(url) {
+  const p = url.pathname.replace(/^\/+|\/+$/g, '');
+  if (!p || p === 'index.html') return ['index.html', './'];
+  const base = p.replace(/\.html$/, '');
+  const keys = [p, base + '.html', base];
+  return keys.filter(function (k, i) { return keys.indexOf(k) === i; });
+}
+
+function cachedPage(keys) {
+  return keys.reduce(function (chain, key) {
+    return chain.then(function (hit) { return hit || caches.match(key, { ignoreSearch: true }); });
+  }, Promise.resolve(null)).then(cleanResponse);
+}
+
 self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
@@ -48,7 +87,7 @@ self.addEventListener('install', function (event) {
       return Promise.all(
         CORE_ASSETS.map(function (url) {
           return fetch(url, { cache: 'reload' }).then(function (response) {
-            if (response && response.ok) return cache.put(url, response);
+            if (response && response.ok) return cleanResponse(response).then(function (clean) { return cache.put(url, clean); });
           }).catch(function () {});
         })
       );
@@ -187,10 +226,8 @@ self.addEventListener('fetch', function (event) {
 
   if (request.mode === 'navigate') {
     const url = new URL(request.url);
-    const isAppShell = url.pathname === '/' || url.pathname.endsWith('/index.html');
-    const isCaregiverPage = url.pathname.endsWith('/caregiver.html');
-    const isDownloadPage = url.pathname.endsWith('/download.html') || /\/download\/?$/.test(url.pathname);
-    const isPrivacyPage = url.pathname.endsWith('/privacy.html');
+    const keys = pageKeys(url);
+    const isAppShell = keys[0] === 'index.html';
     const cacheKey = isAppShell ? 'index.html' : (/\/download\/?$/.test(url.pathname) ? 'download.html' : url.pathname.replace(/^\//, ''));
 
     if (isAppShell) {
@@ -199,7 +236,7 @@ self.addEventListener('fetch', function (event) {
       // background for the next open. Trade-off: a fresh push may take one
       // extra app-open to actually appear on screen.
       event.respondWith(
-        caches.match(cacheKey, { ignoreSearch: true }).then(function (cached) {
+        cachedPage(keys).then(function (cached) {
           const networkFetch = fetch(request).then(function (response) {
             if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(function (cache) { cache.put(cacheKey, copy); }); }
             return response;
@@ -208,10 +245,10 @@ self.addEventListener('fetch', function (event) {
           // Keep the service worker alive until the background refresh
           // actually finishes, so the cache reliably gets updated even
           // after we've already responded from cache.
-          event.waitUntil(networkFetch);
+          try { event.waitUntil(networkFetch); } catch (e) { /* respondWith already keeps it alive */ }
 
-          return cached || networkFetch.then(function (r) { return r || new Response(OFFLINE_FALLBACK, { headers: { 'Content-Type': 'text/html' } }); });
-      })
+          return cached || networkFetch.then(function (r) { return r || offlinePage(); });
+        }).catch(function () { return offlinePage(); })
       );
       return;
     }
@@ -219,34 +256,15 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(
       fetch(request).then(function (response) {
         if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(function (cache) { cache.put(cacheKey, copy); }); }
+        // The host itself is struggling (5xx): prefer a saved copy if there is one.
+        if (response && response.status >= 500) return cachedPage(keys).then(function (cached) { return cached || response; });
         return response;
       }).catch(function () {
-        return caches.match(cacheKey, { ignoreSearch: true }).then(function (cached) {
-          if (cached) return cached;
-          // The app shell, caregiver page, download page, and privacy page
-          // are all static shells (download.html and privacy.html don't
-          // pull any live data at all), so serving the cached HTML is safe
-          // even when the network request itself fails — a brief mobile
-          // signal drop shouldn't dump the user onto the browser's raw
-          // "can't be reached" error page.
-          if (isCaregiverPage) {
-            return caches.match('caregiver.html', { ignoreSearch: true }).then(function (shell) {
-              return shell || new Response(OFFLINE_FALLBACK, { headers: { 'Content-Type': 'text/html' } });
-            });
-          }
-          if (isDownloadPage) {
-            return caches.match('download.html', { ignoreSearch: true }).then(function (shell) {
-              return shell || new Response(OFFLINE_FALLBACK, { headers: { 'Content-Type': 'text/html' } });
-            });
-          }
-          if (isPrivacyPage) {
-            return caches.match('privacy.html', { ignoreSearch: true }).then(function (shell) {
-              return shell || new Response(OFFLINE_FALLBACK, { headers: { 'Content-Type': 'text/html' } });
-            });
-          }
-          return Response.error();
-        });
-      })
+        // Network failed. Any page we have saved is served (a brief signal drop
+        // shouldn't dump the user onto the browser's raw "can't be reached"
+        // page); otherwise show the retry page. Never a bare network error.
+        return cachedPage(keys).then(function (cached) { return cached || offlinePage(); });
+      }).catch(function () { return offlinePage(); })
     );
     return;
   }

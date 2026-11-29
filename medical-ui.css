@@ -388,6 +388,7 @@ nav button.active .icon svg { stroke-width: 2.1; }
 #nav-rewards .icon { --g1: #eab308; --g2: var(--g-amber-2); }
 #nav-quest .icon { --g1: var(--g-green-1); --g2: var(--g-green-2); }
 #nav-pin .icon { --g1: var(--g-slate-1); --g2: var(--g-slate-2); }
+#nav-applock .icon { --g1: var(--g-slate-1); --g2: var(--g-slate-2); }
 #nav-rate .icon { --g1: #fbbf24; --g2: var(--g-amber-1); }
 #nav-community .icon { --g1: #25d366; --g2: #128c7e; }
 #nav-caregiver-switch .icon, #staff-admin-link .icon { --g1: var(--g-teal-1); --g2: var(--g-cyan-2); }

@@ -48,6 +48,8 @@
   .d-stat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:12px 6px;text-align:center;}
   .d-stat b{display:block;font-size:24px;color:#fff;}.d-stat span{font-size:11.5px;color:#94a3b8;text-transform:uppercase;}
   .d-toggle{display:flex;align-items:center;gap:10px;font-size:14px;color:#cbd5e1;margin:8px 0;}.d-toggle input{width:20px;height:20px;}
+  .d-chip{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(2,6,23,.65);border-radius:99px;padding:4px 10px;font-size:11.5px;font-weight:700;color:#cbd5e1;white-space:nowrap;}
+  .d-chip.ok{color:#86efac;}.d-chip.warn{color:#fcd34d;}
   [hidden]{display:none !important;}
 </style>
 </head>
@@ -76,7 +78,7 @@
       <div class="d-seg" id="seg-mode"><button data-v="stand" aria-pressed="true">Standing groove</button><button data-v="seat" aria-pressed="false">Seated flow</button></div>
       <div class="d-seg" id="seg-tempo"><button data-v="slow" aria-pressed="true">Easy tempo</button><button data-v="med" aria-pressed="false">Lively tempo</button></div>
       <label class="d-toggle"><input type="checkbox" id="o-cam" checked> Use camera for live coaching</label>
-      <label class="d-toggle"><input type="checkbox" id="o-pose"> Body tracking (beta): joint-by-joint form tips. Downloads about 10 MB the first time.</label>
+      <label class="d-toggle"><input type="checkbox" id="o-pose"> Body tracking: joint-by-joint form tips, running quietly in the background. Downloads about 10 MB the first time.</label>
       <label class="d-toggle"><input type="checkbox" id="o-music" checked> Play beat music</label>
       <div class="d-row" style="margin-top:6px;">
         <button class="d-btn alt" id="mu-pick" style="margin:0;font-size:14px;padding:12px;">Use my music</button>
@@ -96,7 +98,7 @@
       <video id="vid" playsinline muted></video>
       <canvas id="ov" class="d-ov"></canvas>
       <div class="nocam" id="nocam" hidden>Camera is off. Follow the coach and the beat.</div>
-      <div class="d-time" id="p-time">0</div><div class="d-ring" id="ring"></div>
+      <div class="d-chip" id="pose-chip" hidden></div><div class="d-time" id="p-time">0</div><div class="d-ring" id="ring"></div>
       <div class="d-coach"><b id="p-move"></b><span id="p-tip"></span></div>
     </div>
     <div class="d-meters">
@@ -123,12 +125,14 @@
 </main>
 
 <canvas id="cv" width="64" height="48" hidden></canvas>
+<script src="dance-3d.js" defer></script>
 <script>
 (function () {
   'use strict';
   var FAST = /[?&]fast=1/.test(location.search), KEY = 'sentra_dance_v1';
   var st = { safe: false, mode: 'stand', tempo: 'slow', cam: true, music: true, n: 0, best: 0, last: 0, sens: 1, pose: false };
   try { var r = localStorage.getItem(KEY); if (r) { var o = JSON.parse(r); for (var k in o) st[k] = o[k]; } } catch (e) {}
+  if (!st.poseAuto) { st.pose = true; st.poseAuto = 1; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }   // body tracking now starts by itself; untick it in setup to turn it off
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function $(id) { return document.getElementById(id); }
   function show(id) { ['s-safe', 's-setup', 's-play', 's-done'].forEach(function (s) { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
@@ -231,9 +235,11 @@
 
   /* ---------- optional body tracking (beta): MoveNet via TensorFlow.js ---------- */
   var poseOn = false, detector = null, poseBusy = false, poseHist = [], poseMsg = null, sessionId = 0, ov = $('ov'), ovx = ov.getContext('2d');
-  var TF_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
-  var PD_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js';
-  function loadScript(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.async = true; sc.onload = res; sc.onerror = function () { rej(new Error('load failed')); }; document.head.appendChild(sc); }); }
+  var TF_URLS = ['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js', 'https://fastly.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js', 'https://unpkg.com/@tensorflow/tfjs@4.22.0/dist/tf.min.js'];
+  var PD_URLS = ['https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js', 'https://fastly.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js', 'https://unpkg.com/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js'];
+  function loadOne(src) { return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = src; sc.async = true; sc.onload = res; sc.onerror = function () { try { sc.parentNode.removeChild(sc); } catch (e) {} rej(new Error('load failed')); }; document.head.appendChild(sc); }); }
+  // tries each address in turn, so one blocked host no longer stops body tracking
+  function loadScript(srcs) { srcs = [].concat(srcs); return srcs.reduce(function (p, src) { return p.catch(function () { return loadOne(src); }); }, Promise.reject(new Error('start'))); }
   // The model files are fetched from TensorFlow Hub / Kaggle. Each address is tried in turn, so one blocked or moved address no longer
   // breaks body tracking. WebGL is used when available; the slower CPU backend is the fallback.
   var MODEL_URLS = [
@@ -255,7 +261,7 @@
   function loadPose() {
     if (window.SQ_TEST_DETECTOR) { detector = { estimatePoses: function () { return Promise.resolve(window.SQ_TEST_DETECTOR()); } }; return Promise.resolve(true); }
     if (detector) return Promise.resolve(true);
-    return withTimeout((window.tf ? Promise.resolve() : loadScript(TF_URL)).then(function () { return window.poseDetection ? null : loadScript(PD_URL); }), 30000)
+    return withTimeout((window.tf ? Promise.resolve() : loadScript(TF_URLS)).then(function () { return window.poseDetection ? null : loadScript(PD_URLS); }), 30000)
       .then(pickBackend)
       .then(function () { return makeDetector(0); })
       .then(function (d) { detector = d; return true; }).catch(function () { return false; });
@@ -284,25 +290,36 @@
     if (focus === 'legs' && st.mode === 'stand' && mKnee < 9 && mKnee > 0.65) return 'Lift your knees higher.';
     return 'ok';
   }
+  function chip(txt, cls) { var c = $('pose-chip'); if (!c) return; if (!txt) { c.hidden = true; return; } c.hidden = false; c.textContent = txt; c.className = 'd-chip' + (cls ? ' ' + cls : ''); }
+  var lastSeen = 0;
   function handlePose(p) {
-    if (!p || !p.keypoints) return; drawPose(p);
+    if (!p || !p.keypoints) { if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn'); return; }
+    var seen = p.keypoints.filter(function (k) { return k.score > 0.3; }).length;
+    if (seen >= 5) { lastSeen = Date.now(); chip('Body tracking on', 'ok'); } else if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn');
+    drawPose(p);
     var m = plan && plan[idx]; if (!m) return; var t = formTips(p, m.f);
     if (t === 'ok') poseMsg = { text: 'Great form! Nice and tall.', t: Date.now(), good: true }; else if (t) poseMsg = { text: t, t: Date.now() };
   }
-  function poseLoop() {
-    if (!poseOn || $('s-play').hidden) return;
+  var poseDelay = 90;
+  function poseLoop(id) {
+    if (id !== sessionId || !poseOn || $('s-play').hidden) return;     // an old loop from an earlier session stops here
     if (!paused && !poseBusy && detector && camOn && vid.readyState >= 2) {
-      poseBusy = true;
-      detector.estimatePoses(vid).then(function (r) { poseBusy = false; handlePose(r && r[0]); }).catch(function () { poseBusy = false; });
+      poseBusy = true; var t0 = Date.now();
+      detector.estimatePoses(vid).then(function (r) { poseBusy = false; poseDelay = Math.max(90, Math.min(400, (Date.now() - t0) * 1.4)); handlePose(r && r[0]); }).catch(function () { poseBusy = false; });
     }
-    setTimeout(poseLoop, 90);
+    setTimeout(function () { poseLoop(id); }, poseDelay);              // slower phones get a longer gap so the dancer stays smooth
   }
-  function startPose(id) {
-    $('fb').textContent = 'Loading body tracking (first time only)…';
+  function startPose(id, tries) {
+    tries = tries || 0;
+    chip('Body tracking loading…');
     loadPose().then(function (ok) {
       if (id !== sessionId || $('s-play').hidden) return;
-      if (!ok) { $('fb').textContent = 'Body tracking could not load (it needs internet the first time), so we are using movement coaching.'; return; }
-      poseOn = true; poseHist = []; poseMsg = null; $('fb').textContent = 'Body tracking is on.'; poseLoop();
+      if (!ok) {
+        if (tries < 2) { setTimeout(function () { if (id === sessionId) startPose(id, tries + 1); }, 15000); chip('Body tracking: retrying…', 'warn'); }   // quietly try again while you dance
+        else { chip('Body tracking off (needs internet once)', 'warn'); }
+        return;
+      }
+      poseOn = true; poseHist = []; poseMsg = null; lastSeen = Date.now(); poseDelay = 90; chip('Body tracking on', 'ok'); poseLoop(id);
     });
   }
 
@@ -366,6 +383,7 @@
     $('fb').textContent = msg; lastCoach = now;
   }
   function finish(full) {
+    chip('');
     clearInterval(timer); cancelAnimationFrame(raf); stopMusic(); stopCam(); poseOn = false; sessionId++; try { ovx.clearRect(0, 0, ov.width, ov.height); } catch (e) {}
     var score = camOn === false && maxPts === 0 ? 0 : (maxPts ? Math.round(pts / maxPts * 100) : 0);
     var usedCam = maxPts > 0, mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
