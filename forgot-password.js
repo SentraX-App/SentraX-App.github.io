@@ -7,14 +7,13 @@
       var btn = document.getElementById('auth-submit-btn');
       if (!btn || document.getElementById('auth-forgot-btn')) return;
       var box = btn.parentNode;
-      var sw = box.querySelector('button.switch');
+      var sw = box.querySelector('button.switch'); /* the real Sign Up / Log In toggle: never reuse its class */
       var link = document.createElement('button');
       link.id = 'auth-forgot-btn';
       link.type = 'button';
-      link.className = 'switch';
+      link.className = 'auth-forgot';
       link.textContent = 'Forgot password?';
-      link.style.marginTop = '10px';
-      box.insertBefore(link, sw || null);
+            box.insertBefore(link, sw || null);
 
       var heading = document.getElementById('auth-heading');
       function syncVisible() {

@@ -1,10 +1,10 @@
 /* ui-fixes.css: layout repairs and tidying. Loaded after medical-ui.css. */
 
 /* Health score: the "How it is worked out" text sits in its own full-width row under the ring, not beside it */
-.card.home-hero { flex-wrap: wrap; }
+.card.home-hero { flex-wrap: wrap !important; }
 .home-hero .score-card { flex: 1 1 190px; min-width: 0; }
 .home-hero .score-text { min-width: 0; }
-.home-hero > .sx-panel { flex: 1 1 100%; width: 100%; order: 10; margin-top: 12px; }
+.home-hero > .sx-panel { flex: 1 1 100% !important; width: 100% !important; max-width: 100% !important; order: 10 !important; margin-top: 12px; position: static !important; }
 .sx-panel ul { padding-left: 18px; }
 .sx-panel li { margin: 0 0 4px; }
 
@@ -13,7 +13,7 @@
 .card p, .card li, .card span, .card div { min-width: 0; }
 
 /* Health Assistant: no big empty gap, the chat grows with the conversation */
-.ai-card { height: auto; min-height: 0; }
+.ai-card { height: auto !important; min-height: 0 !important; }
 #ai-chat-log { flex: none !important; min-height: 140px; max-height: 52vh; }
 
 /* Tighter vertical rhythm */
@@ -22,3 +22,18 @@
 .sx-greet-sub { margin-bottom: 2px; }
 .card h3 { margin-bottom: 10px; }
 .screen > .card { margin-bottom: 12px; }
+
+/* Login: Forgot password looks like the other link, and the Sign Up / Log In toggle is always visible */
+#auth-overlay button.auth-forgot { background: none; color: #93c5fd; font-weight: 500; box-shadow: none; margin-top: 6px; padding: 8px; width: 100%; }
+#auth-overlay button.switch { display: block !important; }
+#sx-build { margin-top: 14px; font-size: 11px; color: #475569; text-align: center; }
+
+/* Refresh button in the top bar, next to Help */
+.sx-refresh-top { flex: 0 0 auto !important; width: 40px !important; height: 40px !important; margin: 0 8px 0 auto !important; padding: 0 !important;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50% !important; border: 1px solid #bcd3f2 !important;
+  background: linear-gradient(180deg, #f2f7ff, #e0ecff) !important; color: #1d4ed8 !important; box-shadow: none !important; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sx-refresh-top svg { width: 19px; height: 19px; }
+.sx-refresh-top.spin svg { animation: sxspin .8s linear infinite; }
+@keyframes sxspin { to { transform: rotate(360deg); } }
+#sx-ptr { position: fixed; left: 50%; transform: translateX(-50%); top: 72px; z-index: 100000; background: #0f172a; color: #f1f5f9;
+  border: 1px solid rgba(147,197,253,.35); padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; display: none; }
