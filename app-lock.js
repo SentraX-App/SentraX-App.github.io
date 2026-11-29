@@ -151,7 +151,7 @@
     /* ---------- More menu: turn the lock on or off ---------- */
     function updateLabel() {
       var s = $('nav-applock-state'); if (!s) return;
-      s.textContent = !pinIsSet() ? 'needs a PIN' : (store('appLockOff') === '1' ? 'off' : 'on');
+      s.textContent = !pinIsSet() ? ': no PIN' : (store('appLockOff') === '1' ? ': off' : ': on');
     }
     window.sxToggleAppLock = function () {
       if (!pinIsSet()) {
