@@ -8,7 +8,6 @@
      by itself and needs no internet, so it also works offline and if Firebase is slow to load.
    - Signed out? There is nothing to protect, so the lock steps aside and the normal login screen shows.
    - "Forgot PIN? Sign out" is the way back in: sign out, log in with email and password, set a new PIN.
-   - Emergency call stays reachable from the lock screen.
    - More > App lock can turn it off, but only after entering the PIN.
 
    Honest limit: this is a screen lock for a phone that is picked up, not encryption of the data stored in the browser. */
@@ -91,7 +90,6 @@
       $('al-title').textContent = off ? 'Turn off app lock' : 'Sentra-X is locked';
       $('al-sub').textContent = off ? 'Enter your PIN to confirm' : 'Enter your PIN to open';
       $('al-forgot').textContent = off ? 'Cancel' : 'Forgot PIN? Sign out';
-      $('al-emerg').style.display = off ? 'none' : '';
       say(''); buf = ''; busy = false; drawDots(); startWaitIfAny();
     }
 
@@ -136,11 +134,6 @@
       if (!b || !this.contains(b)) return;
       var k = b.getAttribute('data-k');
       if (k === 'del') back(); else if (k) press(k);
-    });
-
-    $('al-emerg').addEventListener('click', function (e) {
-      // Same call the SOS screens use (Bayelsa line in Bayelsa, 112 elsewhere); the plain tel: link is the fallback.
-      try { if (typeof window.callEmergency === 'function') { e.preventDefault(); window.callEmergency(); } } catch (err) { /* link still works */ }
     });
 
     $('al-forgot').addEventListener('click', function () {
