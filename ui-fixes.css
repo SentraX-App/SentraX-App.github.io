@@ -49,3 +49,41 @@
 #auth-overlay .auth-consent input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 2px 0 0; flex-shrink: 0; accent-color: #3b82f6; }
 #auth-overlay .auth-consent span { flex: 1; }
 #auth-overlay.is-signup #auth-submit-btn { margin-top: 10px; }
+
+/* ---- Login / sign-up: one clean glass card, with Forgot password and Sign Up as matching card buttons ---- */
+#auth-overlay .box {
+  background: linear-gradient(180deg, rgba(20,44,78,.78), rgba(11,22,40,.82));
+  border: 1px solid rgba(147,197,253,.20);
+  border-radius: 24px;
+  padding: 26px 20px 22px;
+  box-shadow: 0 20px 55px rgba(0,0,0,.50), inset 0 1px 0 rgba(255,255,255,.07);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-sizing: border-box;
+}
+#auth-overlay h2 { font-size: 26px; letter-spacing: -.2px; margin-bottom: 6px; }
+#auth-overlay p#auth-subheading { margin-bottom: 14px; }
+#auth-overlay input[type="email"], #auth-overlay input[type="password"], #auth-overlay input[type="text"] {
+  border-radius: 14px; padding: 15px 16px; font-size: 16px; margin: 6px 0;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+}
+#auth-overlay #auth-submit-btn {
+  border-radius: 14px; font-weight: 700; font-size: 16px; margin-top: 14px; min-height: 52px;
+  box-shadow: 0 8px 22px rgba(37,99,235,.40);
+}
+#auth-overlay button.auth-forgot {
+  display: block; width: 100%; box-sizing: border-box; min-height: 50px; margin: 12px 0 0; padding: 13px 16px;
+  background: rgba(59,130,246,.12); color: #bfdbfe; font-weight: 600; font-size: 15px;
+  border: 1px solid rgba(147,197,253,.38); border-radius: 14px; box-shadow: none;
+}
+#auth-overlay button.auth-forgot:active { background: rgba(59,130,246,.24); }
+#auth-overlay button.auth-forgot:disabled { opacity: .6; }
+#auth-overlay button.switch {
+  display: block !important; width: 100%; box-sizing: border-box; min-height: 50px; margin: 10px 0 0; padding: 13px 16px;
+  background: rgba(255,255,255,.05); color: #e2e8f0; font-weight: 600; font-size: 15px;
+  border: 1px solid rgba(255,255,255,.16); border-radius: 14px; box-shadow: none;
+}
+#auth-overlay button.switch:active { background: rgba(255,255,255,.12); }
+#auth-overlay .box > a[href="articles-public.html"] {
+  display: block !important; text-align: center; margin-top: 18px !important; padding: 10px 6px; font-size: 13px !important; color: #93c5fd !important;
+}
+#auth-overlay .error { text-align: center; min-height: 18px; }

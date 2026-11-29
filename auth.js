@@ -99,23 +99,25 @@
       });
   };
 
-  firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE).then(function () {
-    // setPersistence(NONE) only governs how a FUTURE sign-in gets stored —
-    // it does nothing to a session that was already saved before this line
-    // ever ran (e.g. by an older version of the app, before this setting
-    // existed, or by the browser's own default behavior). Any such session
-    // would otherwise still be found and auto-signed-in on every load,
-    // completely bypassing the login screen — including with no internet,
-    // since reading an already-saved session needs no network round trip
-    // at all. Signing it out here, once, the moment NONE is actually
-    // confirmed, guarantees the login screen always shows first, exactly
-    // as intended for a device other family members may also use.
-    if (firebase.auth().currentUser) {
-      return firebase.auth().signOut();
-    }
-  }).catch(function (err) {
-    console.error('Sentra-X: could not enforce NONE persistence:', err.message);
-  });
+  // SESSION KEEPING (this was the cause of "kicked back to the login page for no reason").
+  // Persistence used to be NONE: the sign-in lived only in memory, so ANY page reload threw the person back to the
+  // login screen. Reloads happen on their own in normal use: Android reclaiming the app's memory while it sits in the
+  // background, the automatic update reload in sw-update.js, pull-down-to-refresh, the Refresh button, and the offline
+  // retry page. Now:
+  //   - Android app (Capacitor): LOCAL, the person stays signed in until they tap Sign Out. It is their own phone's app.
+  //   - Browser / installed web app: SESSION, which survives reloads and background/foreground switches but still
+  //     asks for a fresh login after the tab or app is fully closed (good for a shared family phone).
+  // The old code also signed out any saved session on every start; that is removed, otherwise it would undo the above.
+  (function () {
+    var isApp = false;
+    try { isApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()); } catch (_e) { isApp = false; }
+    var mode = isApp ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION;
+    firebase.auth().setPersistence(mode).catch(function (err) {
+      console.error('Sentra-X: could not set sign-in persistence:', err.message);
+      // fall back to session storage so a reload still does not log the person out
+      try { return firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_e) { /* give up quietly */ }
+    });
+  })();
 
   // ======================================================================
   // Quick Unlock — fingerprint/face (WebAuthn) and PIN, as two independent
@@ -392,7 +394,9 @@
     const pinBtn = document.getElementById('auth-pin-btn');
     const pinEnrolled = localStorage.getItem('pinEnrolledOnThisDevice') === 'true';
     if (pinBtn) pinBtn.style.display = pinEnrolled ? 'block' : 'none';
-    if (pinEnrolled) window.openPinUnlock();
+    // The PIN keypad is no longer opened here at page load: a saved session may be restored a moment later, and the
+    // keypad would then cover an app the person is already signed in to. It is opened from the auth-state callback
+    // below, only when Firebase confirms nobody is signed in.
   }
   // document.addEventListener('DOMContentLoaded', ...) alone was the bug —
   // if auth.js finishes loading after that event already fired (common
@@ -491,10 +495,13 @@
     });
   };
 
+  let firstAuthEvent = true;
   firebase.auth().onAuthStateChanged(function(user) {
+    const wasFirstEvent = firstAuthEvent; firstAuthEvent = false;
     if (user) {
       console.log('Sentra-X: auth state -> logged in as', user.email);
       window.hideAuthScreen();
+      try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && pinScreenMode === 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
 
       // Check whether this account is a linked caregiver before loading the
       // normal patient flow. Existing patients simply won't have any of
@@ -590,6 +597,8 @@
       window.showAuthScreen();
       const onboarding = document.getElementById('onboarding-overlay');
       if (onboarding) onboarding.style.display = 'none';
+      // First check after opening the app and nobody is signed in: offer the PIN keypad if this device has one.
+      if (wasFirstEvent && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(); } catch (_e) { /* ignore */ } }
     }
   });
 })();

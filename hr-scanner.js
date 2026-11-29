@@ -184,12 +184,22 @@
     for (var i = 0; i < v.length; i++) if (v[i] >= 254.5) clip++;
     return clip <= 0.6 * v.length;
   }
-  function plausible(ch) { return !!ch && ch.pi >= 0.0004 && ch.f0 > LO + 0.08 && ch.f0 < HI - 0.15; }
+  function plausible(ch) { return !!ch && ch.pi >= 0.0008 && ch.f0 > LO + 0.08 && ch.f0 < HI - 0.15; }
   function bestChannel(list) {
     var ok = list.filter(plausible);
     var pool = ok.length ? ok : list;
     pool.sort(function (a, b) { return (b.name === 'r' ? 0.03 : 0) + b.snr - ((a.name === 'r' ? 0.03 : 0) + a.snr); });   // red is the steadier channel on a flash-lit fingertip: it wins close calls
     return pool[0];
+  }
+
+  // Pearson correlation of two equally long signals (used to check that red and green see the SAME pulse).
+  function corr(a, b) {
+    var n = Math.min(a.length, b.length), ma = 0, mb = 0, i;
+    if (n < 10) return 0;
+    for (i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    var sab = 0, saa = 0, sbb = 0;
+    for (i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+    return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0;
   }
 
   function fpsOf(ts) { return ts.length > 1 ? (ts.length - 1) / ((ts[ts.length - 1] - ts[0]) / 1000) : 0; }
@@ -221,13 +231,21 @@
     if (!infos.length) return { ok: false, reason: 'weak' };
     var ch = bestChannel(infos), f0 = ch.f0;
     if (ch.pi > 0.12) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    // A real fingertip pulse shows up in BOTH red and green at the same moments, so their filtered signals move together.
+    // Camera noise, auto-exposure swings and light flicker hit each channel on its own and do not. When both channels are
+    // usable and both carry a signal, they must agree; otherwise the number is rejected (this was the source of the
+    // false 54 / 56 / 58 readings: a slow wobble in one channel looked like a calm pulse).
+    if (infos.length === 2 && infos[0].pi >= 0.0006 && infos[1].pi >= 0.0004) {
+      var cc = Math.abs(corr(infos[0].filt, infos[1].filt));
+      if (cc < 0.45) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    }
     // Red and green both see the same pulse. If the other channel also shows a clear pulse at a clearly different rate, the signal is not a clean pulse.
     for (var oi = 0; oi < infos.length; oi++) {
       var oc = infos[oi];
       if (oc !== ch && oc.snr >= 0.45 && plausible(oc) && Math.abs(oc.f0 - f0) * 60 > 10) return { ok: false, reason: 'unsteady', snr: ch.snr };
     }
     var relaxed = !!opts.relaxed;   // second, stricter-consensus chance for weaker signals (see script.js)
-    if (ch.snr < (relaxed ? 0.42 : 0.5) || ch.pi < 0.0004 || ch.pkRatio < (relaxed ? 9 : 12)) return { ok: false, reason: 'weak', snr: ch.snr };
+    if (ch.snr < (relaxed ? 0.45 : 0.55) || ch.pi < 0.0008 || ch.pkRatio < (relaxed ? 11 : 14)) return { ok: false, reason: 'weak', snr: ch.snr };
     // the two halves of the run must show the same pulse rate (a hand that moved or a finger that slipped changes it)
     var half = Math.floor(ch.filt.length / 2), fa = pulseFreq(powerSpectrum(ch.filt.slice(0, half), FS, 0.005), half / FS), fb = pulseFreq(powerSpectrum(ch.filt.slice(half), FS, 0.005), (ch.filt.length - half) / FS);
     if (Math.abs(fa - fb) * 60 > (opts.maxHalfDiff || 6)) return { ok: false, reason: 'unsteady', snr: ch.snr };
@@ -256,6 +274,7 @@
     var ibi = []; for (i = 1; i < pk.length; i++) ibi.push(pk[i] - pk[i - 1]);
     var m = median(ibi), idx = [0];
     for (i = 1; i < pk.length; i++) idx.push(idx[i - 1] + Math.max(1, Math.round(ibi[i - 1] / m)));
+    var irregular = false, ampSpread = 0;
     var keep = pk.map(function () { return true; });
     for (var pass = 0; pass < 3; pass++) {
       var xs = [], ys = [];
@@ -268,7 +287,19 @@
       if (!changed) break;
     }
     var kept = []; for (i = 0; i < pk.length; i++) if (keep[i]) kept.push(i);
-    if (kept.length < 8 || kept.length < 0.6 * pk.length) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    if (kept.length < 8 || kept.length < 0.75 * pk.length) return { ok: false, reason: 'unsteady', snr: ch.snr };
+    // Beats of a real pulse arrive at an even pace and have similar height. Noise peaks wander on both counts.
+    (function () {
+      var rx = [], ry = [], k, ka = [];
+      for (k = 0; k < kept.length; k++) { rx.push(idx[kept[k]]); ry.push(pk[kept[k]]); ka.push(x[Math.round(pk[kept[k]] * FS)] || 0); }
+      var mx2 = mean(rx), my2 = mean(ry), sxx2 = 0, sxy2 = 0;
+      for (k = 0; k < rx.length; k++) { sxx2 += (rx[k] - mx2) * (rx[k] - mx2); sxy2 += (rx[k] - mx2) * (ry[k] - my2); }
+      var sl2 = sxx2 > 0 ? sxy2 / sxx2 : m, ic2 = my2 - sl2 * mx2, res = [];
+      for (k = 0; k < rx.length; k++) res.push((ry[k] - (ic2 + sl2 * rx[k])) / m);
+      irregular = sd(res) > 0.12;
+      var amean = mean(ka); ampSpread = amean > 0 ? sd(ka) / amean : 9;
+    })();
+    if (irregular || ampSpread > 0.7) return { ok: false, reason: 'unsteady', snr: ch.snr };
     var a = kept[0], z = kept[kept.length - 1], beats = idx[z] - idx[a], dur = pk[z] - pk[a];
     if (beats < 7 || dur < 8) return { ok: false, reason: 'unsteady', snr: ch.snr };
     var lx = [], ly = []; for (i = 0; i < kept.length; i++) { lx.push(idx[kept[i]]); ly.push(pk[kept[i]]); }
@@ -285,7 +316,10 @@
     // A pulse under 50 bpm is rare, while slow swings from finger pressure or a moving hand sit at 40-45 bpm and look like a very
     // slow pulse. Real recordings showed such a swing accepted as "40 bpm" (signal quality 0.64; genuine slow pulses score about 0.9),
     // so a reading under 50 bpm is only shown when the signal is very clean.
-    if (bpm < 50 && ch.snr < 0.8) return { ok: false, reason: 'weak', snr: ch.snr };
+    // Same idea for readings in the low 50s and 60s: a calm-looking number that is really a slow wobble or exposure drift.
+    // They are shown only when the signal is clearly clean, and never from the relaxed (weaker) second pass.
+    if (bpm < 50 && ch.snr < 0.85) return { ok: false, reason: 'weak', snr: ch.snr };
+    if (bpm < 64 && (relaxed || ch.snr < 0.75 || ch.pkRatio < 20 || ch.pi < 0.0015 || infos.length < 2)) return { ok: false, reason: 'weak', snr: ch.snr };
     return { ok: true, bpm: bpm, peaks: kept.map(function (j) { return Math.round((t0s + pk[j]) * 1000); }), beats: beats, snr: ch.snr, channel: ch.name, method: method, seconds: dur, bpmBeats: bpmTime };
   }
 
@@ -362,9 +396,9 @@
     var ch = bestChannel(cands);
     // Movement = sudden spikes or a pulse that keeps changing strength. Slow drift from breathing or finger pressure is NOT movement:
     // the pulse filter already removes it, and judging it here made good signals look bad.
-    if (ch.burst > 9 || ch.ampCv > 0.5 || ch.pi > 0.06) return { good: false, checking: false, reason: 'motion', hint: 'Too much movement. Rest your hand and keep still.' };
+    if (ch.burst > 8 || ch.ampCv > 0.45 || ch.pi > 0.06) return { good: false, checking: false, reason: 'motion', hint: 'Too much movement. Rest your hand and keep still.' };
     // Same bar as the final analysis (snr 0.45, peak 10), a little higher on the peak, so "Good signal" means the number will come.
-    if (ch.pi < 0.0005 || ch.snr < 0.55 || ch.pkRatio < 14) return { good: false, checking: false, reason: 'weak', hint: 'Pulse is faint. Press lightly and keep your fingertip flat on the lens.' };
+    if (ch.pi < 0.0010 || ch.snr < 0.6 || ch.pkRatio < 16) return { good: false, checking: false, reason: 'weak', hint: 'Pulse is faint. Press lightly and keep your fingertip flat on the lens.' };
     return { good: true, checking: false, reason: 'good', hint: 'Hold still.', snr: ch.snr };
   }
 

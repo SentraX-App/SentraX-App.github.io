@@ -490,13 +490,95 @@
     return slice;
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // BUILT-IN HEALTH ARTICLES (offline-proof fallback)
+  // The online MedlinePlus library comes from a separate Cloudflare Worker. When that Worker is down, blocked,
+  // slow or returns nothing, this screen used to show only "Health library isn't available right now". These
+  // are the articles that ship with the site itself (the /articles/ folder), so the Health Articles screen
+  // always has something to read. Tapping a card opens it in the same in-app reader (fetched from the site).
+  // ---------------------------------------------------------------------------------------------
+  const LOCAL_ARTICLES = [
+    [{"slug": "blood-pressure-stages", "tag": "Hypertension", "title": "Understanding Blood Pressure Stages — and What Actually Changes at Each One", "excerpt": "A single high blood pressure reading rarely means much on its own — blood pressure naturally shifts throughout the day with stress, activity,…", "mins": "4 min read"}, {"slug": "medication-adherence", "tag": "Medication", "title": "Why Medication Adherence Quietly Fails — and What Actually Helps", "excerpt": "Most people don't stop taking prescribed medication because they decide to — they stop because life gets in the way of a system that was never built…", "mins": "4 min read"}, {"slug": "first-60-seconds-health-emergency", "tag": "Emergency Prep", "title": "What to Actually Do in the First 60 Seconds of a Health Emergency", "excerpt": "In a real emergency, the first minute is almost never spent on treatment — it's spent on communication: figuring out who to call, finding the number,…", "mins": "4 min read"}, {"slug": "measure-blood-pressure-at-home", "tag": "Hypertension", "title": "How to Measure Your Blood Pressure at Home the Right Way", "excerpt": "Home readings are only useful if they are taken consistently. Sit quietly for five minutes first, with your back supported, feet flat on the floor…", "mins": "4 min read"}, {"slug": "salt-potassium-blood-pressure", "tag": "Nutrition", "title": "Salt, Potassium and Blood Pressure: Small Changes That Add Up", "excerpt": "Sodium makes the body hold on to water, which increases the volume of blood in your vessels and the pressure on their walls. Most of the sodium…", "mins": "3 min read"}, {"slug": "living-with-diabetes-routine", "tag": "Diabetes", "title": "Living With Diabetes: Building a Routine You Can Actually Keep", "excerpt": "Managing diabetes is mostly about steady habits rather than dramatic effort. Regular meals with a sensible portion of carbohydrate, vegetables and…", "mins": "4 min read"}, {"slug": "stroke-be-fast-checklist", "tag": "Emergency Prep", "title": "Recognising a Stroke Fast: The BE-FAST Checklist", "excerpt": "A stroke happens when blood flow to part of the brain is blocked or a vessel bleeds, and every minute of delay means more brain cells lost. The…", "mins": "4 min read"}, {"slug": "caring-for-parent-chronic-condition", "tag": "Caregiving", "title": "Caring for a Parent With a Chronic Condition Without Burning Out", "excerpt": "Caregivers often put their own needs last, and exhaustion can build quietly. Start by being clear about what your parent needs: medication reminders,…", "mins": "3 min read"}, {"slug": "questions-new-medicine", "tag": "Medication", "title": "Questions to Ask Your Doctor or Pharmacist About a New Medicine", "excerpt": "Many medication problems begin with questions that were never asked. When a new medicine is prescribed, ask what it is for and how soon you should…", "mins": "3 min read"}, {"slug": "sleep-stress-heart", "tag": "Lifestyle", "title": "Sleep, Stress and Your Heart", "excerpt": "Blood pressure normally dips during sleep. When sleep is short or broken, that nightly rest for the heart is reduced, and long-term poor sleep is…", "mins": "4 min read"}, {"slug": "low-salt-nigerian-cooking", "tag": "Nutrition", "title": "Cooking Low-Salt Nigerian Meals Without Losing the Flavour", "excerpt": "Many Nigerian dishes get much of their sodium from seasoning cubes, salted fish, crayfish stock, canned tomato paste and processed meats, not only…", "mins": "2 min read"}, {"slug": "diabetes-friendly-nigerian-plate", "tag": "Diabetes", "title": "Building a Diabetes-Friendly Plate With Nigerian Foods", "excerpt": "You do not have to give up your own food to manage diabetes. What matters most is the size of the starchy portion and what goes next to it. A helpful…", "mins": "2 min read"}, {"slug": "malaria-symptoms-prevention", "tag": "Infectious Disease", "title": "Malaria: Symptoms, When to Go to Hospital, and Prevention", "excerpt": "Malaria is spread by the bite of infected female Anopheles mosquitoes and remains a major cause of illness in Nigeria. Typical symptoms include…", "mins": "3 min read"}, {"slug": "pre-eclampsia-warning-signs", "tag": "Maternal Health", "title": "Pre-eclampsia: Warning Signs Every Pregnant Woman and Family Should Know", "excerpt": "Pre-eclampsia is a pregnancy condition in which blood pressure rises, usually after the 20th week, often with protein in the urine or signs that…", "mins": "3 min read"}, {"slug": "fasting-and-chronic-medication", "tag": "Medication", "title": "Fasting and Chronic Medication: Talk to Your Doctor Before You Start", "excerpt": "Many people fast for religious reasons during Ramadan, Lent or at other times of the year. If you take daily medicine for high blood pressure,…", "mins": "3 min read"}, {"slug": "home-first-aid-basics", "tag": "First Aid", "title": "Home First Aid Basics: Burns, Seizures and Choking", "excerpt": "Burns: Move away from the heat source and cool the burn under cool running water for about 20 minutes. Remove rings or tight items near the area…", "mins": "2 min read"}, {"slug": "preventing-falls-older-relatives", "tag": "Elderly Care", "title": "Preventing Falls and Medication Mix-ups for Older Relatives at Home", "excerpt": "Falls are among the most common causes of serious injury in older adults, and they are often preventable. Walk through the home looking for hazards:…", "mins": "2 min read"}, {"slug": "read-share-blood-pressure-log", "tag": "Hypertension", "title": "How to Read and Share Your Blood Pressure Log With Your Doctor", "excerpt": "A blood pressure log is more useful than any single reading, because it shows your doctor what happens in everyday life instead of only during a…", "mins": "2 min read"}, {"slug": "high-blood-pressure-complications", "tag": "Hypertension", "title": "High Blood Pressure Complications: What It Can Do to Your Heart, Brain, Kidneys and Eyes", "excerpt": "High blood pressure is often called a silent condition because it can cause damage for years without obvious symptoms. The force of blood pushing…", "mins": "3 min read"}, {"slug": "caregiver-alerts-explained", "tag": "Caregiving", "title": "How Caregiver Alerts Work: Keeping Family in the Loop Without Constant Phone Calls", "excerpt": "When someone you love lives with high blood pressure or diabetes, worry often turns into repeated phone calls: Did you take your tablet? What was…", "mins": "2 min read"}, {"slug": "diabetes-complications-checkups", "tag": "Diabetes", "title": "Diabetes Complications: Why Regular Check-ups Matter Even When You Feel Fine", "excerpt": "Over many years, blood sugar that stays above target can harm small and large blood vessels and nerves. Because the early changes are usually…", "mins": "4 min read"}]
+  ];
+  const LOCAL_COVER_TAG = { 'Nutrition': 'Diet', 'Lifestyle': 'Sleep', 'Elderly Care': 'Caregiving', 'Emergency Prep': 'Hypertension', 'First Aid': 'Hypertension', 'Infectious Disease': 'Activity', 'Maternal Health': 'Wellness' };
+  const LOCAL_COVER_ICON = { 'Hypertension': '❤️', 'Diabetes': '🩸', 'Medication': '💊', 'Nutrition': '🥗', 'Lifestyle': '😴', 'Caregiving': '🤝', 'Elderly Care': '👵', 'Emergency Prep': '🚑', 'First Aid': '🩹', 'Infectious Disease': '🦟', 'Maternal Health': '🤰' };
+
+  function escapeHtml(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function renderLocalLibrary(container, withNote) {
+    if (!container) return;
+    const list = dailyShuffledCopy(LOCAL_ARTICLES);
+    let html = '<div class="articles-header" style="padding:16px 18px;margin-bottom:12px;"><h3 style="font-size:15px;">🏥 Health Library</h3><p>' +
+      (withNote ? 'Guides written by the Sentra-X editorial team. The online library is not reachable right now, so these are shown instead.' : 'Guides written by the Sentra-X editorial team.') + '</p></div>';
+    list.forEach(function (a, i) {
+      const cover = LOCAL_COVER_TAG[a.tag] || a.tag;
+      const altClass = i % 2 === 1 ? ' art-card-alt' : '';
+      html += '<div class="art-card' + altClass + '" onclick="SentraXArticles.openLocal(\'' + a.slug + '\')">' +
+        '<div class="art-cover' + (i % 2 === 1 ? ' art-cover-alt' : '') + '" data-tag="' + escapeHtml(cover) + '"><span class="art-tag">' + escapeHtml(a.tag) + '</span>' + (LOCAL_COVER_ICON[a.tag] || '📖') + '</div>' +
+        '<div class="art-body"><h4>' + escapeHtml(a.title) + '</h4>' +
+        '<p class="art-excerpt">' + escapeHtml(truncate(a.excerpt, 110)) + '</p>' +
+        '<div class="art-readmore">' + escapeHtml(a.mins) + ' · Read more →</div></div></div>';
+      if (window.SentraXAds && (i + 1) % 4 === 0 && i < list.length - 1) html += SentraXAds.slotHtml();
+    });
+    container.innerHTML = html;
+    if (window.SentraXAds) SentraXAds.init(container);
+  }
+
+  function openLocalArticle(slug) {
+    const meta = LOCAL_ARTICLES.filter(function (a) { return a.slug === slug; })[0];
+    if (!meta) return;
+    let overlay = document.getElementById('article-reader-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'article-reader-overlay';
+      document.body.appendChild(overlay);
+    }
+    const cover = LOCAL_COVER_TAG[meta.tag] || meta.tag;
+    function show(bodyHtml) {
+      overlay.innerHTML =
+        '<button class="art-reader-back" onclick="SentraXArticles.close()">←</button>' +
+        '<div class="art-cover art-reader-cover" data-tag="' + escapeHtml(cover) + '" style="height:140px;"><span class="art-reader-tag">' + escapeHtml(meta.tag) + '</span>' + (LOCAL_COVER_ICON[meta.tag] || '📖') + '</div>' +
+        '<div class="art-reader-body"><h2>' + escapeHtml(meta.title) + '</h2>' + bodyHtml +
+        '<div class="art-reader-footnote">By the Sentra-X Forte Limited editorial team. General health information, not medical advice. Talk to your doctor or pharmacist about anything specific to you.</div>' +
+        (window.SentraXAds ? SentraXAds.slotHtml('sx-ad-inline') : '') + '</div>';
+      // links to other built-in articles open in this same reader instead of leaving the app screen
+      Array.prototype.forEach.call(overlay.querySelectorAll('.art-reader-body a[href]'), function (link) {
+        const m = (link.getAttribute('href') || '').match(/\/articles\/([a-z0-9-]+)\.html/);
+        if (m) link.addEventListener('click', function (ev) { ev.preventDefault(); openLocalArticle(m[1]); });
+        else { link.setAttribute('target', '_blank'); link.setAttribute('rel', 'noopener noreferrer'); }
+      });
+      if (!articleHistoryPushed) { history.pushState({ sxArticleOverlay: true }, ''); articleHistoryPushed = true; }
+      overlay.style.display = 'block';
+      overlay.scrollTop = 0;
+      if (window.SentraXAds) SentraXAds.init(overlay);
+      startReadTracking('local-' + slug);
+    }
+    show('<p style="color:#94a3b8;">Loading…</p>');
+    fetchWithTimeout('articles/' + slug + '.html', 10000)
+      .then(function (res) { if (!res.ok) throw new Error('bad status ' + res.status); return res.text(); })
+      .then(function (text) {
+        const doc = new DOMParser().parseFromString(text, 'text/html');
+        const parts = ['.lib-body', '.lib-take', '.lib-faq'].map(function (sel) {
+          const el = doc.querySelector(sel);
+          return el ? '<div class="local-art-part">' + el.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, '') + '</div>' : '';
+        }).join('');
+        if (!parts.trim()) throw new Error('empty article');
+        show(parts);
+      })
+      .catch(function () {
+        // could not load it inside the app: open the normal page instead
+        window.location.href = 'articles/' + slug + '.html';
+      });
+  }
+
   function loadMedLibrary() {
     const container = document.getElementById('med-library-section');
-    if (!container || !MEDLIB_WORKER_URL) return;
+    if (!container) return;
+    if (!MEDLIB_WORKER_URL) { renderLocalLibrary(container, false); return; }
 
     fetchMedLibrary()
       .then(function (data) {
-        if (!data || !data.items || !data.items.length) { container.innerHTML = ''; return; }
+        if (!data || !data.items || !data.items.length) { renderLocalLibrary(container, true); return; }
         const shuffledItems = dailyFeaturedSlice(data.items);
         medLibraryById = {};
         medLibraryPhotoById = {};
@@ -572,7 +654,8 @@
         if (window.SentraXAds) SentraXAds.init(container);
       })
       .catch(function () {
-        container.innerHTML = '<p style="font-size:12px;color:#64748b;text-align:center;padding:12px;">Health library isn\'t available right now — check your connection and reopen this page to try again.</p>';
+        // Online library unreachable: show the built-in articles so the screen is never empty.
+        renderLocalLibrary(container, true);
       });
   }
 
@@ -608,7 +691,7 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.SentraXArticles = { render: renderArticles, openLive: openLiveArticle, openMedLib: openMedLibArticle, close: closeArticle };
+    window.SentraXArticles = { render: renderArticles, openLive: openLiveArticle, openMedLib: openMedLibArticle, openLocal: openLocalArticle, close: closeArticle };
   }
 
   if (typeof module !== 'undefined' && module.exports) {
