@@ -209,6 +209,46 @@ jobs:
           node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json'));c.server.errorPath='error.html';fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2))"
           cat capacitor.config.json
           npx cap sync android
+      - name: Show retry page on any load failure
+        run: |
+          cd shell
+          D=android/app/src/main/java/app/sentrax/android
+          mkdir -p $D
+          cat > $D/MainActivity.java <<'EOF'
+          package app.sentrax.android;
+
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
+          import com.getcapacitor.BridgeWebViewClient;
+
+          public class MainActivity extends BridgeActivity {
+            private boolean installed = false;
+
+            @Override
+            public void onStart() {
+              super.onStart();
+              if (installed) return;
+              try {
+                WebView wv = getBridge().getWebView();
+                wv.setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                  @Override
+                  public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                    if (request != null && request.isForMainFrame()) {
+                      view.loadUrl("file:///android_asset/public/error.html");
+                      return;
+                    }
+                    super.onReceivedError(view, request, error);
+                  }
+                });
+                installed = true;
+              } catch (Exception e) { /* keep default behaviour */ }
+            }
+          }
+          EOF
+          cat $D/MainActivity.java | head -5
+          npx cap sync android
       - name: Apply logo, splash, bar colours
         continue-on-error: true
         run: |
@@ -275,8 +315,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Name the APK for the download page
+        run: cp shell/android/app/build/outputs/apk/debug/app-debug.apk shell/android/app/build/outputs/apk/debug/Sentra-X.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: Sentra-X APK ${{ github.run_number }}
-          files: shell/android/app/build/outputs/apk/debug/app-debug.apk
+          files: shell/android/app/build/outputs/apk/debug/Sentra-X.apk
+          make_latest: true
