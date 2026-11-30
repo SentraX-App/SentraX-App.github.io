@@ -1,0 +1,32 @@
+name: Create Sentra-X signing key (run once)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  make-key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Make the key and show it encrypted
+        env:
+          PASS: ${{ secrets.SENTRAX_KEY_PASSPHRASE }}
+        run: |
+          set -e
+          if [ ${#PASS} -lt 16 ]; then
+            echo "::error::First add a secret named SENTRAX_KEY_PASSPHRASE with at least 16 characters (a long phrase you can remember)."
+            exit 1
+          fi
+          keytool -genkeypair -keystore /tmp/sentrax.jks -alias sentrax -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Sentra-X, O=Sentra-X, C=NG"
+          ENC=$(openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in /tmp/sentrax.jks | base64 -w0)
+          {
+            echo "## Your encrypted signing key"
+            echo "Copy the text in the box below into a new repo secret named **SENTRAX_KEYSTORE_ENC**."
+            echo '```'
+            echo "$ENC"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Done. Open the run summary (top of this page) and copy the encrypted key."

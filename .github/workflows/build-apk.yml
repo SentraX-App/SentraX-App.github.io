@@ -329,17 +329,36 @@ jobs:
           cd shell
           /tmp/v/bin/python /tmp/patch_android.py
 
-      - name: Build debug APK
+      - name: Build APK (signed with your permanent key when it is set up)
+        env:
+          KS_ENC: ${{ secrets.SENTRAX_KEYSTORE_ENC }}
+          PASS: ${{ secrets.SENTRAX_KEY_PASSPHRASE }}
+          RUN: ${{ github.run_number }}
         run: |
+          set -e
           cd shell/android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          mkdir -p ../out
+          if [ -n "$KS_ENC" ] && [ -n "$PASS" ]; then
+            echo "Signing with the permanent Sentra-X key: this APK installs over the old app."
+            echo "$KS_ENC" | base64 -d | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PASS -out /tmp/sentrax.jks
+            sed -i "s/versionCode [0-9]*/versionCode $((100 + RUN))/; s/versionName \".*\"/versionName \"1.0.$RUN\"/" app/build.gradle
+            ./gradlew assembleRelease
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            OUT=app/build/outputs/apk/release
+            "$BT/zipalign" -p -f 4 $OUT/app-release-unsigned.apk $OUT/aligned.apk
+            "$BT/apksigner" sign --ks /tmp/sentrax.jks --ks-pass env:PASS --ks-key-alias sentrax --key-pass env:PASS --out ../out/Sentra-X.apk $OUT/aligned.apk
+            "$BT/apksigner" verify ../out/Sentra-X.apk
+            rm -f /tmp/sentrax.jks
+          else
+            echo "::warning::Permanent signing key not set up yet, so this is a debug build (users must uninstall the old app first)."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../out/Sentra-X.apk
+          fi
 
-      - name: Name the APK for the download page
-        run: cp shell/android/app/build/outputs/apk/debug/app-debug.apk shell/android/app/build/outputs/apk/debug/Sentra-X.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: Sentra-X APK ${{ github.run_number }}
-          files: shell/android/app/build/outputs/apk/debug/Sentra-X.apk
+          files: shell/out/Sentra-X.apk
           make_latest: true
