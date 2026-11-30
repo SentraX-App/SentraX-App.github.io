@@ -129,6 +129,7 @@
 
     function init() {
       addRefreshButton();
+      try { var pr = document.createElement('script'); pr.src = 'passport-records.js'; pr.defer = true; document.head.appendChild(pr); } catch (e) { /* ignore */ }
       /* one-time hint so people learn the refresh button and the pull-down gesture */
       try {
         if (!localStorage.getItem('sx-refresh-hint')) {

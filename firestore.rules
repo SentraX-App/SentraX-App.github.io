@@ -285,5 +285,38 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // Health Records (Medical Passport add-on).
+    // The owner always has access. A linked caregiver can READ only while the patient has switched sharing on for them
+    // (recordShareUids) AND they are still linked (caregiverUids). Removing a caregiver or switching sharing off ends access at once.
+    function recordsSharedWith(ownerUid) {
+      return request.auth != null
+             && request.auth.uid in get(/databases/$(database)/documents/users/$(ownerUid)).data.get('recordShareUids', [])
+             && request.auth.uid in get(/databases/$(database)/documents/users/$(ownerUid)).data.get('caregiverUids', []);
+    }
+    match /users/{userId}/passportRecords/{recId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || recordsSharedWith(userId));
+      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+                            && request.resource.data.id == recId
+                            && request.resource.data.title is string
+                            && request.resource.data.title.size() > 0
+                            && request.resource.data.title.size() <= 120;
+    }
+    // Activity history on shared records. Only the owner can read it. The patient logs consent changes; a caregiver the
+    // patient has shared with logs their own views. Entries cannot be edited or deleted. This history records activity
+    // that goes through the Sentra-X apps; it is not a tamper-proof server audit trail.
+    match /users/{userId}/accessLog/{logId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null
+                    && (request.auth.uid == userId || recordsSharedWith(userId))
+                    && request.resource.data.keys().hasOnly(['viewerUid', 'role', 'action', 'at'])
+                    && request.resource.data.viewerUid == request.auth.uid
+                    && request.resource.data.role in ['patient', 'caregiver']
+                    && request.resource.data.action is string
+                    && request.resource.data.action.size() <= 80
+                    && request.resource.data.at is number;
+      allow update, delete: if false;
+    }
   }
 }

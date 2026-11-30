@@ -179,6 +179,11 @@
       <div id="cg-med-history"><div class="empty">No medication history yet</div></div>
     </div>
 
+    <div class="card">
+      <h3>Shared Health Records</h3>
+      <div id="cg-records"><div class="empty">Checking…</div></div>
+    </div>
+
     <button class="btn-ghost" onclick="cgLogOut()">Sign Out</button>
     <div class="last-sync" id="cg-last-sync"></div>
   </div>
@@ -427,11 +432,47 @@ const consentEl = document.getElementById('cg-join-consent');
       .finally(function () { window.__cgPhotoProofPending = false; });
   };
 
+  // Health records the patient has chosen to share with this caregiver. Read-only. If the patient has not shared them,
+  // the database refuses the read and we simply say so. Each time a patient's records are opened, one activity entry is
+  // added to that patient's history (once per patient per visit).
+  const cgLoggedViews = {};
+  function cgLoadRecords(patientUid) {
+    const box = document.getElementById('cg-records'); if (!box) return;
+    const say = function (t) { box.textContent = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = t; box.appendChild(d); };
+    say('Checking…');
+    const me = firebase.auth().currentUser; if (!me) { say('Sign in again to see shared records.'); return; }
+    const TYPES = { diagnosis: 'Diagnosis', prescription: 'Prescription', lab: 'Lab result', imaging: 'Imaging report', visit: 'Hospital visit', allergy: 'Allergy', other: 'Other' };
+    firebase.firestore().collection('users').doc(patientUid).collection('passportRecords').get().then(function (snap) {
+      if (cgCurrentPatientUid !== patientUid) return;
+      const recs = []; snap.forEach(function (d) { recs.push(d.data()); });
+      if (!recs.length) { say('No health records have been added yet.'); return; }
+      recs.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')) || (y.created || 0) - (x.created || 0); });
+      box.textContent = '';
+      recs.forEach(function (r) {
+        const row = document.createElement('div'); row.style.cssText = 'padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.08);';
+        const t = document.createElement('div'); t.style.cssText = 'font-weight:700;color:#e2e8f0;word-break:break-word;'; t.textContent = r.title || 'Record';
+        const m = document.createElement('div'); m.style.cssText = 'font-size:12px;color:#93c5fd;margin-top:2px;'; m.textContent = [TYPES[r.type] || 'Record', r.date, r.facility].filter(Boolean).join(' · ') + ' · Patient-entered';
+        row.appendChild(t); row.appendChild(m);
+        if (r.notes) { const n = document.createElement('div'); n.style.cssText = 'font-size:13px;color:#cbd5e1;margin-top:4px;word-break:break-word;'; n.textContent = r.notes; row.appendChild(n); }
+        box.appendChild(row);
+      });
+      if (!cgLoggedViews[patientUid]) {
+        cgLoggedViews[patientUid] = true;
+        firebase.firestore().collection('users').doc(patientUid).collection('accessLog')
+          .add({ viewerUid: me.uid, role: 'caregiver', action: 'viewed your shared records', at: Date.now() }).catch(function () { /* best effort */ });
+      }
+    }).catch(function (e) {
+      if (cgCurrentPatientUid !== patientUid) return;
+      say(e && e.code === 'permission-denied' ? 'This patient has not shared their health records with you.' : 'Could not load health records right now.');
+    });
+  }
+
   function cgSwitchPatient(patientUid) {
     cgCurrentPatientUid = patientUid;
     if (cgUnsub) { cgUnsub(); cgUnsub = null; }
     cgResetDashboard();
     showView('dashboard-view');
+    cgLoadRecords(patientUid);
     cgUnsub = firebase.firestore().collection('users').doc(patientUid)
       .onSnapshot(function (doc) {
         if (doc.exists) renderDashboard(doc.data());
