@@ -102,3 +102,23 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(syncReminders, 500); });
   } catch (e) { /* never break the app */ }
 })();
+
+/* Android Back button: step back inside the app (popups, screens) instead of closing it.
+   Needs the @capacitor/app plugin in the APK; without it this does nothing and the older behaviour stays. */
+(function () {
+  'use strict';
+  try {
+    var C = window.Capacitor;
+    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return;
+    var A = C.Plugins && C.Plugins.App;
+    if (!A || typeof A.addListener !== 'function') return;
+    var last = 0;
+    A.addListener('backButton', function () {
+      try { if (typeof window.__sxHandleBack === 'function' && window.__sxHandleBack()) return; } catch (e) { /* fall through */ }
+      var now = Date.now();
+      if (now - last < 2500) { try { A.exitApp(); } catch (e) { /* ignore */ } return; }
+      last = now;
+      if (typeof window.__sxBackHint === 'function') window.__sxBackHint('Press Back again to exit');
+    });
+  } catch (e) { /* never break the app */ }
+})();

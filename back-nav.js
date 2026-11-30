@@ -132,5 +132,56 @@
         }
       } catch (_e) { restoring = false; }
     });
+
+    /* ---------- safety net: Back never drops you out of the app from inside a screen ----------
+       The app keeps a "home" entry under the current page. If Back ever lands on the very bottom (for example after
+       the page reloaded on a screen), a screen is taken back to Home instead of leaving the app, and on Home the
+       first Back shows a hint so the app is not closed by accident; pressing Back again inside 3 seconds leaves. */
+    var guardTimer = 0;
+    function pushGuard() { try { nativePush({ sxGuard: true }, ''); lastState = { sxGuard: true }; } catch (_e) { /* ignore */ } }
+    function hint(msg) {
+      var t = document.getElementById('sx-back-hint');
+      if (!t) {
+        t = document.createElement('div'); t.id = 'sx-back-hint'; t.setAttribute('role', 'status');
+        t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:#0f2238;color:#fff;border:1px solid rgba(255,255,255,.25);padding:11px 18px;border-radius:999px;font:600 14px system-ui,sans-serif;z-index:2147483000;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:opacity .25s;pointer-events:none';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg; t.style.opacity = '1';
+      setTimeout(function () { t.style.opacity = '0'; }, 2600);
+    }
+    if (!history.state) { try { nativeReplace({ sxBase: true }, ''); lastState = { sxBase: true }; pushGuard(); } catch (_e) { /* ignore */ } }
+    window.addEventListener('popstate', function (e) {
+      try {
+        if (!(e.state && e.state.sxBase)) return;
+        clearTimeout(guardTimer);
+        var sheet = document.getElementById('more-sheet');
+        if (activeScreen() !== 'vitals') {                      // inside a screen: go Home, stay in the app
+          stack = []; restoring = true;
+          try { window.showScreen('vitals'); } finally { restoring = false; }
+          pushGuard(); return;
+        }
+        if (openOverlays.length || (sheet && sheet.style.display === 'block')) { pushGuard(); return; }   // a popup is still open: keep the app
+        hint('Press Back again to exit');                       // idle on Home: the next Back press leaves the app
+        guardTimer = setTimeout(function () { if (history.state && history.state.sxBase) pushGuard(); }, 3000);
+      } catch (_e) { /* ignore */ }
+    });
+
+    /* ---------- used by the Android app's Back button (native-shim.js) ----------
+       Returns true when Back was used inside the app (popup closed, screen left); false means "already on Home". */
+    window.__sxBackHint = hint;
+    window.__sxHandleBack = function () {
+      try {
+        var st = history.state, sheet = document.getElementById('more-sheet');
+        if (st && (st.sxOverlay || st.sxScreen || ownsEntry(st))) { history.back(); return true; }
+        if (openOverlays.length) {
+          var id = openOverlays[openOverlays.length - 1], pp = popup(id), el = document.getElementById(id);
+          openOverlays = openOverlays.filter(function (x) { return x !== id; });
+          if (pp && el) { pp.close(el); return true; }
+        }
+        if (sheet && sheet.style.display === 'block') { sheet.style.display = 'none'; var bd = document.getElementById('more-sheet-backdrop'); if (bd) bd.style.display = 'none'; return true; }
+        if (activeScreen() !== 'vitals') { stack = []; restoring = true; try { window.showScreen('vitals'); } finally { restoring = false; } return true; }
+      } catch (_e) { /* ignore */ }
+      return false;
+    };
   } catch (_e) { /* if anything fails the app simply keeps its old behaviour */ }
 })();
