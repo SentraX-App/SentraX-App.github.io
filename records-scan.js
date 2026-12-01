@@ -15,7 +15,7 @@
 
   // Paste the URL of the deployed "sentrax-records-scan" Worker here (see workers/records-scan/README.md).
   // Leave it empty and the button still works: the photo is attached and the person types the details.
-  var RECORD_SCAN_URL = '';
+  var RECORD_SCAN_URL = 'https://sentrax-records-scan.alecedoh1994.workers.dev';
 
   var PHOTO_KEY = 'passportRecordPhotos', MAX_PHOTOS = 6;
   var SEND_PX = 1280, KEEP_PX = 800;            // smaller photos cost less to read and leave room on the phone
