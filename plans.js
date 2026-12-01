@@ -614,5 +614,8 @@
   wrapAi();
   var scanTries = 0, scanWrap = setInterval(function () { if (wrapScan() || ++scanTries > 40) clearInterval(scanWrap); }, 250);
 
-  window.SXCare = { open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st };
+  window.SXCare = { open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st,
+    scanAllowed: function () { return !(limited() && scansLeft() <= 0); },
+    scanLimitSheet: function () { showSheet('scan'); },
+    scanUsed: function () { if (limited()) { var u = usage(); u.scans++; saveUsage(u); } try { refreshMeters(); } catch (_e) { /* cosmetic */ } } };
 })();

@@ -3,10 +3,13 @@
    - Every record is labelled "Patient-entered". Hospital-verified records need a real hospital connection, which is not built yet.
    - Saved on this phone first, then copied to the user's own account (users/{uid}/passportRecords, owner-only) when the rule is live.
    - Patients choose which linked caregivers may see their records (enforced by Firestore rules), and can see recent activity.
+   - Scan or upload a report: records-scan.js (loaded from here). Switch only that off with: localStorage.setItem('sx-flag-recscan','off')
+   - Tidier Passport layout: passport-tidy.js (loaded from here). Switch only that off with: localStorage.setItem('sx-flag-tidy','off')
    - Switch off any time with: localStorage.setItem('sx-flag-records','off')  (nothing else in the app depends on this file). */
 (function () {
   'use strict';
   if (window.__sxRecords) return; window.__sxRecords = true;
+  try { if (!window.__sxTidyLoaded && localStorage.getItem('sx-flag-tidy') !== 'off') { var td = document.createElement('script'); td.src = 'passport-tidy.js'; td.defer = true; document.head.appendChild(td); } } catch (e) { /* ignore */ }
   try { if (localStorage.getItem('sx-flag-records') === 'off') return; } catch (e) { /* ignore */ }
 
   var KEY = 'passportRecords', MAX = 200;
@@ -84,7 +87,7 @@
         r.notes ? el('div', { style: 'font-size:13px;color:#cbd5e1;margin-top:4px;word-break:break-word;', text: r.notes }) : null,
         el('span', { style: 'display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:#fcd34d;border:1px solid rgba(252,211,77,.45);border-radius:99px;padding:2px 8px;', text: 'Patient-entered' })
       ]);
-      listEl.appendChild(el('div', { style: 'display:flex;align-items:flex-start;padding:12px;margin-top:8px;border:1px solid rgba(148,163,184,.25);border-radius:14px;background:rgba(15,23,42,.45);' }, [cb, body, del]));
+      listEl.appendChild(el('div', { 'data-rid': r.id, style: 'display:flex;align-items:flex-start;padding:12px;margin-top:8px;border:1px solid rgba(148,163,184,.25);border-radius:14px;background:rgba(15,23,42,.45);' }, [cb, body, del]));
     });
   }
 
@@ -97,6 +100,21 @@
     f.title.value = ''; f.date.value = ''; f.facility.value = ''; f.notes.value = ''; render();
   }
 
+
+  /* ---------- hook for records-scan.js (scan or upload a report) ----------
+     Adds one record through the SAME save path as the manual form (local copy first, then the owner-only account copy). */
+  function addRecord(f) {
+    f = f || {};
+    var title = String(f.title || '').trim();
+    if (!title) return { ok: false, reason: 'title' };
+    var recs = load(); if (recs.length >= MAX) return { ok: false, reason: 'limit' };
+    var type = LABEL[f.type] ? f.type : 'other';
+    var rec = { id: newId(), type: type, title: title.slice(0, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(f.date || '') ? f.date : '', facility: String(f.facility || '').trim().slice(0, 120), notes: String(f.notes || '').trim().slice(0, 400), source: 'patient', created: Date.now() };
+    if (f.scanned) rec.scanned = true;
+    recs.unshift(rec); save(recs); pushRemote(rec); render();
+    return { ok: true, id: rec.id };
+  }
+  window.sxRecords = { addRecord: addRecord, say: say, ids: function () { return load().map(function (r) { return r.id; }); }, types: TYPES.slice() };
 
   /* ---------- sharing with caregivers + activity history ---------- */
   function userRef() { var id = uid(); try { return id ? firebase.firestore().collection('users').doc(id) : null; } catch (e) { return null; } }
@@ -154,6 +172,16 @@
     }).catch(function () { renderHistory([]); });
   }
 
+  /* Cost control (free Firestore plan): the account copy, sharing list and activity list are read only while the Passport
+     screen is open, and at most once every 10 minutes. Actions the person takes (switching sharing, saving) still update at once. */
+  var lastSync = 0;
+  function screenActive() { var s = document.getElementById('passport-screen'); return !!(s && (' ' + s.className + ' ').indexOf(' active ') !== -1); }
+  function refreshRemote(force) {
+    if (!uid()) return;
+    if (!force && (!screenActive() || Date.now() - lastSync < 600000)) return;
+    lastSync = Date.now(); pull(); loadSharing(); loadHistory();
+  }
+
   function build() {
     var screen = document.getElementById('passport-screen'); if (!screen || document.getElementById('sx-records-card')) return;
     var lab = function (t) { return el('label', { style: 'font-size:12px;color:#93c5fd;', text: t }); };
@@ -181,12 +209,14 @@
     ]);
     var first = screen.querySelector('.card');
     if (first && first.nextSibling) screen.insertBefore(host, first.nextSibling); else screen.appendChild(host);
-    render(); pull(); loadSharing(); loadHistory();
+    render(); refreshRemote(false);
+    try { new MutationObserver(function () { refreshRemote(false); }).observe(screen, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* ignore */ }
   }
 
   function start() {
     build();
-    try { if (window.firebase && firebase.auth) firebase.auth().onAuthStateChanged(function (u) { if (u) { pull(); loadSharing(); loadHistory(); } }); } catch (e) { /* ignore */ }
+    try { if (!window.__sxRecScanLoaded && localStorage.getItem('sx-flag-recscan') !== 'off') { var sc = document.createElement('script'); sc.src = 'records-scan.js'; sc.defer = true; document.head.appendChild(sc); } } catch (e) { /* ignore */ }
+    try { if (window.firebase && firebase.auth) firebase.auth().onAuthStateChanged(function (u) { if (u) { refreshRemote(false); } }); } catch (e) { /* ignore */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
