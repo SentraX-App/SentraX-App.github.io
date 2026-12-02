@@ -131,7 +131,7 @@
   function registerView() {
     $('view').innerHTML = '<div class="card"><h3>Register your organisation</h3><p class="mut">Registration is reviewed by the Sentra-X team against your licence. Nothing goes live and no records are shared until you are verified.</p>' +
       '<select id="r-type"><option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('') + '</select>' +
-      '<input id="r-name" placeholder="Organisation name" maxlength="120"><input id="r-reg" placeholder="Licence or registration number" maxlength="60"><input id="r-regr" placeholder="Regulator (for example MDCN, state health ministry, MLSCN, NHIA)" maxlength="80">' +
+      '<input id="r-name" placeholder="Organisation name" maxlength="120"><input id="r-reg" placeholder="Licence or registration number" maxlength="60"><input id="r-regr" placeholder="Regulator (for example MDCN, PCN, state health ministry, MLSCN, NHIA)" maxlength="80">' +
       '<input id="r-state" placeholder="State" maxlength="40"><input id="r-addr" placeholder="Address" maxlength="200"><input id="r-cn" placeholder="Contact person" maxlength="80"><input id="r-ph" type="tel" placeholder="Phone" maxlength="30">' +
       '<button id="r-go">Submit for verification</button><div class="err" id="r-err"></div></div>';
     $('r-go').onclick = function () {

@@ -339,7 +339,7 @@ service cloud.firestore {
                     && request.resource.data.keys().hasOnly(['name', 'type', 'regNo', 'regulator', 'state', 'address', 'phone', 'contactName', 'contactEmail', 'ownerUid', 'status', 'at'])
                     && request.resource.data.ownerUid == request.auth.uid
                     && request.resource.data.status == 'pending'
-                    && request.resource.data.type in ['hospital', 'clinic', 'lab', 'hmo', 'workplace', 'gov']
+                    && request.resource.data.type in ['hospital', 'clinic', 'lab', 'hmo', 'pharmacy', 'workplace', 'gov']
                     && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
                     && request.resource.data.regNo is string && request.resource.data.regNo.size() >= 3 && request.resource.data.regNo.size() <= 60
                     && getAfter(/databases/$(database)/documents/partnerOrgs/$(orgId)/members/$(request.auth.uid)).data.role == 'owner';
@@ -377,7 +377,7 @@ service cloud.firestore {
         allow create: if pMgr(orgId) && pVerified(orgId)
                       && request.resource.data.keys().hasOnly(['plan', 'billing', 'members', 'by', 'at', 'status'])
                       && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid
-                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'enterprise']
+                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'pharmacy_starter', 'pharmacy_plus', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'enterprise']
                       && request.resource.data.billing in ['monthly', 'annual'];   // pilot status is decided by a Sentra-X admin, never by the partner
         allow update: if isAdmin();
       }
@@ -424,7 +424,7 @@ service cloud.firestore {
                     && request.resource.data.contact is string && request.resource.data.contact.size() <= 80
                     && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
                     && request.resource.data.message is string && request.resource.data.message.size() <= 800
-                    && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo', 'workplace', 'gov'];
+                    && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo', 'pharmacy', 'workplace', 'gov'];
       allow read, update: if isAdmin();
       allow delete: if false;
     }
