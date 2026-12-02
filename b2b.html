@@ -45,6 +45,7 @@
   <h2 id="pricing">Pricing</h2>
   <p class="sub">Proposed pricing in Naira, before VAT. Pay for 10 months and get 12 on annual billing. Final terms are confirmed in writing before anything is charged.</p>
   <div id="plans"></div>
+  <div class="card" id="pilot" style="border-color:rgba(52,211,153,.4);margin-top:22px"></div>
   <p class="note" id="smsnote"></p>
   <h2>One-time integration fees</h2>
   <div class="card"><table><thead><tr><th>Service</th><th>From</th><th>Notes</th></tr></thead><tbody id="impl"></tbody></table></div>
@@ -78,10 +79,11 @@
   ];
   $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
   function planCard(p) { return '<div class="card"><h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : fmt(p.price)) + '<small>' + esc(p.unit) + '</small></div><p>' + esc(p.note) + '</p></div>'; }
-  $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'hmo'].map(function (t) {
+  $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'hmo', 'workplace'].map(function (t) {
     var ps = Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return p.seg === t; });
     return '<h3 style="margin:26px 0 2px;font-size:18px">' + esc(C.types[t]) + '</h3><p class="sub" style="margin-bottom:10px">' + esc(C.typeBlurb[t]) + '</p><div class="grid">' + ps.map(planCard).join('') + '</div>';
-  }).join('') + '<h3 style="margin:26px 0 10px;font-size:18px">Larger groups</h3><div class="grid">' + planCard(C.plans.enterprise) + '</div>';
+  }).join('') + '<h3 style="margin:26px 0 2px;font-size:18px">Larger groups and government</h3><p class="sub" style="margin-bottom:10px">' + esc(C.typeBlurb.gov) + '</p><div class="grid">' + planCard(C.plans.enterprise) + '</div>';
+  $('pilot').innerHTML = '<h3>Founding partner pilot</h3><p>The first ' + C.pilot.slots + ' organisations to join pay ' + C.pilot.discountPct + '% less for the first ' + C.pilot.days + ' days, with standard onboarding waived. In return we agree a named pilot with you: clear goals, a review at the end, and honest results. Pharmacies: our pharmacy network is coming next. Tell us below to be among the first.</p>';
   $('smsnote').textContent = 'Text messages (SMS) beyond a plan\u2019s monthly bundle are billed at ' + fmt(C.smsOverage) + ' each. Email, WhatsApp and in-app alerts are not charged per message.';
   $('impl').innerHTML = C.implementation.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + (r.from ? fmt(r.from) : 'Included') + '</td><td>' + esc(r.note) + '</td></tr>'; }).join('');
   $('l-type').innerHTML = '<option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('');
