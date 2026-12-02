@@ -318,5 +318,115 @@ service cloud.firestore {
                     && request.resource.data.at is number;
       allow update, delete: if false;
     }
+
+    // ====================================================================
+    // B2B partner portal (hospitals, clinics, labs, HMOs) - ADDED. Nothing above this block was changed.
+    // Partners have NO rule that reads /users, /passportRecords or any patient data. Patient-consented record sharing is a
+    // separate, later step. Sentra-X admins are also kept away from patient data by these rules; they only manage organisations.
+    // ====================================================================
+    function verifiedEmail() { return signedIn() && request.auth.token.email_verified == true; }
+    function pRole(org) {
+      return signedIn() && exists(/databases/$(database)/documents/partnerOrgs/$(org)/members/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/partnerOrgs/$(org)/members/$(request.auth.uid)).data.role : '';
+    }
+    function pMember(org) { return pRole(org) != ''; }
+    function pMgr(org) { return pRole(org) in ['owner', 'admin']; }
+    function pVerified(org) { return get(/databases/$(database)/documents/partnerOrgs/$(org)).data.status == 'verified'; }
+
+    match /partnerOrgs/{orgId} {
+      allow read: if pMember(orgId) || isAdmin();
+      allow create: if verifiedEmail()
+                    && request.resource.data.keys().hasOnly(['name', 'type', 'regNo', 'regulator', 'state', 'address', 'phone', 'contactName', 'contactEmail', 'ownerUid', 'status', 'at'])
+                    && request.resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.status == 'pending'
+                    && request.resource.data.type in ['hospital', 'clinic', 'lab', 'hmo']
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
+                    && request.resource.data.regNo is string && request.resource.data.regNo.size() >= 3 && request.resource.data.regNo.size() <= 60
+                    && getAfter(/databases/$(database)/documents/partnerOrgs/$(orgId)/members/$(request.auth.uid)).data.role == 'owner';
+      // Managers may edit contact details only. Name, licence number, type, status and plan cannot be self-edited after registration.
+      allow update: if isAdmin()
+                    || (pMgr(orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['address', 'state', 'phone', 'contactName', 'contactEmail']));
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if pMember(orgId) || isAdmin();
+        allow create: if signedIn() && request.auth.uid == uid
+                      && request.resource.data.keys().hasOnly(['uid', 'role', 'email', 'name', 'at'])
+                      && request.resource.data.uid == uid
+                      && ((request.resource.data.role == 'owner' && !exists(/databases/$(database)/documents/partnerOrgs/$(orgId))
+                           && getAfter(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.ownerUid == uid)
+                          || (verifiedEmail()
+                              && exists(/databases/$(database)/documents/partnerInvites/$(request.auth.token.email))
+                              && get(/databases/$(database)/documents/partnerInvites/$(request.auth.token.email)).data.orgId == orgId
+                              && get(/databases/$(database)/documents/partnerInvites/$(request.auth.token.email)).data.role == request.resource.data.role));
+        allow update: if false;
+        allow delete: if (pMgr(orgId) || request.auth.uid == uid) && resource.data.role != 'owner';
+      }
+      match /integrations/{id} {
+        allow read: if pMember(orgId) || isAdmin();
+        allow create: if pMgr(orgId) && pVerified(orgId)
+                      && request.resource.data.keys().hasOnly(['kind', 'baseUrl', 'note', 'status', 'by', 'at'])
+                      && request.resource.data.status == 'requested' && request.resource.data.by == request.auth.uid
+                      && request.resource.data.kind in ['fhir', 'hl7', 'api', 'csv', 'manual']
+                      && request.resource.data.baseUrl.size() <= 300 && request.resource.data.note.size() <= 800;
+        allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote']);
+        allow delete: if pMgr(orgId) && resource.data.status == 'requested';
+      }
+      match /planRequests/{id} {
+        allow read: if pMember(orgId) || isAdmin();
+        allow create: if pMgr(orgId) && pVerified(orgId)
+                      && request.resource.data.keys().hasOnly(['plan', 'billing', 'members', 'by', 'at', 'status'])
+                      && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid
+                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'hmo_starter', 'hmo_growth', 'enterprise']
+                      && request.resource.data.billing in ['monthly', 'annual'];
+        allow update: if isAdmin();
+      }
+      // Subscription and invoices. Only a Sentra-X admin can write; nothing is charged by the app itself.
+      match /billing/{id} {
+        allow read: if pRole(orgId) in ['owner', 'admin', 'billing'] || isAdmin();
+        allow write: if isAdmin();
+      }
+      // Append-only activity trail for the organisation.
+      match /audit/{id} {
+        allow read: if pMgr(orgId) || isAdmin();
+        allow create: if (pMember(orgId) || isAdmin())
+                      && request.resource.data.keys().hasOnly(['uid', 'action', 'at'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.action is string && request.resource.data.action.size() <= 120;
+        allow update, delete: if false;
+      }
+    }
+
+    // Pointer from a signed-in person to their organisation, so the portal can find it. Membership is still checked on the member record.
+    match /partnerUsers/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid
+                    && request.resource.data.keys().hasOnly(['orgId', 'role'])
+                    && getAfter(/databases/$(database)/documents/partnerOrgs/$(request.resource.data.orgId)/members/$(uid)).data.role == request.resource.data.role;
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    // Staff invitations, keyed by the invited email address (lower case). Only that verified email can read it.
+    match /partnerInvites/{email} {
+      allow read: if (verifiedEmail() && request.auth.token.email == email) || (signedIn() && pMgr(resource.data.orgId)) || isAdmin();
+      allow create: if pMgr(request.resource.data.orgId) && pVerified(request.resource.data.orgId)
+                    && request.resource.data.keys().hasOnly(['orgId', 'orgName', 'role', 'by', 'at'])
+                    && request.resource.data.role in ['admin', 'staff', 'billing'] && request.resource.data.by == request.auth.uid;
+      allow update: if false;
+      allow delete: if (verifiedEmail() && request.auth.token.email == email) || (signedIn() && pMgr(resource.data.orgId));
+    }
+    // "Talk to us" form on b2b.html. Anyone can submit once (validated); only an admin can read it.
+    match /b2bLeads/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['org', 'type', 'contact', 'email', 'phone', 'message', 'at', 'status'])
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.org is string && request.resource.data.org.size() >= 2 && request.resource.data.org.size() <= 120
+                    && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                    && request.resource.data.contact is string && request.resource.data.contact.size() <= 80
+                    && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+                    && request.resource.data.message is string && request.resource.data.message.size() <= 800
+                    && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo'];
+      allow read, update: if isAdmin();
+      allow delete: if false;
+    }
   }
 }

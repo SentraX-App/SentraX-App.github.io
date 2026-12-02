@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f172a">
+<title>Sentra-X Partner Portal</title>
+<link rel="icon" href="icon-192-1.png">
+<style>
+  :root { --panel:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.10); --txt:#e5e7eb; --mut:#94a3b8; --blue:#3b82f6; --blue2:#93c5fd; --green:#34d399; --red:#f87171; --amber:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; font-family:-apple-system,'Segoe UI',Arial,sans-serif; color:var(--txt); background:radial-gradient(circle at 20% 0%,#1e3a8a 0%,#0f172a 45%,#0b1220 100%) fixed; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:12px; padding:10px 16px; font-weight:700; color:#fff; background:linear-gradient(135deg,#3b82f6,#2563eb); }
+  button.ghost { background:rgba(59,130,246,0.15); color:var(--blue2); } button.ok { background:linear-gradient(135deg,#34d399,#059669); } button.bad { background:rgba(248,113,113,0.15); color:#fca5a5; } button:disabled { opacity:.55; cursor:default; }
+  input, select, textarea { width:100%; font:inherit; font-size:16px; color:#f1f5f9; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:11px 14px; margin:5px 0; } select option { color:#0f172a; }
+  :focus-visible { outline:2px solid var(--blue2); outline-offset:2px; }
+  .center { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .box { width:100%; max-width:440px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:24px; backdrop-filter:blur(14px); }
+  .box h1 { margin:0 0 4px; font-size:21px; } .box p, .mut { color:var(--mut); font-size:14px; line-height:1.5; } .box button { width:100%; margin-top:8px; }
+  .err { min-height:18px; font-size:13.5px; color:#fca5a5; margin-top:6px; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:rgba(15,23,42,0.7); border-bottom:1px solid var(--line); } header img { height:26px; }
+  header .who { margin-left:auto; text-align:right; font-size:13px; color:var(--mut); line-height:1.3; } header .who b { display:block; color:#f8fafc; font-size:14px; }
+  .tabs { display:flex; gap:6px; padding:10px 16px 0; overflow-x:auto; } .tab { background:transparent; color:var(--mut); border-radius:10px 10px 0 0; white-space:nowrap; } .tab.on { color:#fff; background:rgba(255,255,255,0.08); }
+  main { max-width:860px; margin:0 auto; padding:14px 16px 40px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; } .card h3 { margin:0 0 10px; font-size:15px; color:var(--blue2); }
+  .row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--line); } .row:last-child { border-bottom:0; } .row small { display:block; color:var(--mut); }
+  .chip { font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:999px; background:rgba(96,165,250,0.18); color:#bfdbfe; } .chip.g { background:rgba(52,211,153,.18); color:#6ee7b7; } .chip.a { background:rgba(251,191,36,.18); color:#fde68a; } .chip.r { background:rgba(248,113,113,.18); color:#fca5a5; }
+  .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; } .plans .card { margin:0; }
+  .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#0f172a; border:1px solid var(--line); padding:11px 16px; border-radius:12px; font-size:14px; display:none; z-index:50; max-width:90%; }
+  .warn { color:var(--amber); font-size:13.5px; }
+</style>
+</head>
+<body>
+<div id="auth" class="center"><form class="box" id="login">
+  <img src="logo-header.png" alt="Sentra-X" style="height:34px;margin-bottom:12px">
+  <h1 id="a-title">Partner sign in</h1><p>For hospitals, clinics, laboratories and HMOs. Patients use the main Sentra-X app.</p>
+  <input id="em" type="email" placeholder="Work email" autocomplete="username" required>
+  <input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" required>
+  <button type="submit" id="go">Sign in</button>
+  <button type="button" class="ghost" id="swap">Create a partner account</button>
+  <button type="button" class="ghost" id="forgot">Forgot password</button>
+  <div class="err" id="err" role="alert"></div></form></div>
+<div id="app" style="display:none">
+  <header><img src="logo-header.png" alt="Sentra-X"><div class="who"><b id="who-n"></b><span id="who-r"></span></div><button class="ghost" id="out" style="padding:8px 12px">Sign out</button></header>
+  <div class="tabs" id="tabs"></div><main id="view"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="b2b-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+  firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
+  var auth = firebase.auth(), db = firebase.firestore(), C = window.SX_B2B;
+  var S = { u: null, admin: false, org: null, orgId: null, role: '', tab: 'overview', invite: null, data: {} };
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return C.currency + Number(n).toLocaleString('en-NG'); }
+  function dd(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function toast(t) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 3500); }
+  function show(id) { $('auth').style.display = id === 'auth' ? 'flex' : 'none'; $('app').style.display = id === 'app' ? 'block' : 'none'; }
+  function chip(st) { var c = st === 'verified' || st === 'active' || st === 'live' || st === 'paid' ? 'g' : (st === 'rejected' || st === 'suspended' ? 'r' : 'a'); return '<span class="chip ' + c + '">' + esc(st) + '</span>'; }
+  function audit(orgId, action) { return db.collection('partnerOrgs').doc(orgId).collection('audit').add({ uid: S.u.uid, action: String(action).slice(0, 120), at: Date.now() }).catch(function () {}); }
+  function msgOf(e) { var c = e && e.code; return c === 'permission-denied' ? 'Not allowed. Your organisation may not be verified yet, or your role does not permit this.' : (c === 'auth/email-already-in-use' ? 'That email already has an account. Sign in instead.' : (c === 'auth/weak-password' ? 'Choose a password of at least 8 characters.' : (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' ? 'Email or password is not correct.' : (c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes.' : 'Something went wrong. Please try again.')))); }
+
+  /* ---- sign in / sign up ---- */
+  var signup = false;
+  $('swap').onclick = function () { signup = !signup; $('a-title').textContent = signup ? 'Create partner account' : 'Partner sign in'; $('go').textContent = signup ? 'Create account' : 'Sign in'; $('swap').textContent = signup ? 'I already have an account' : 'Create a partner account'; $('err').textContent = ''; };
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
+    var em = $('em').value.trim(), pw = $('pw').value;
+    var p = signup ? auth.createUserWithEmailAndPassword(em, pw).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(em, pw);
+    p.catch(function (x) { $('err').textContent = msgOf(x); }).then(function () { $('go').disabled = false; });
+  });
+  $('forgot').onclick = function () { var em = $('em').value.trim(); if (!em) { $('err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(em).then(function () { toast('Reset link sent. Check your email.'); }).catch(function () { toast('Could not send the reset link.'); }); };
+  $('out').onclick = function () { auth.signOut(); };
+  auth.onAuthStateChanged(function (u) { S = { u: u, admin: false, org: null, orgId: null, role: '', tab: 'overview', invite: null, data: {} }; if (!u) { show('auth'); return; } boot(); });
+
+  /* ---- find role and organisation ---- */
+  function boot() {
+    show('app'); var v = $('view'); $('tabs').innerHTML = '';
+    if (!S.u.emailVerified) {
+      v.innerHTML = '<div class="card"><h3>Verify your email</h3><p class="mut">We sent a link to <b>' + esc(S.u.email) + '</b>. Verification is required before you can register or join an organisation.</p><button id="rv">I have verified</button> <button class="ghost" id="rs">Resend link</button></div>';
+      $('rv').onclick = function () { S.u.reload().then(function () { return S.u.getIdToken(true); }).then(boot); };
+      $('rs').onclick = function () { S.u.sendEmailVerification().then(function () { toast('Link sent.'); }).catch(function () { toast('Please wait a minute and try again.'); }); };
+      $('who-n').textContent = S.u.email; $('who-r').textContent = ''; return;
+    }
+    var q = [db.collection('admins').doc(S.u.uid).get().catch(function () { return null; }), db.collection('partnerUsers').doc(S.u.uid).get().catch(function () { return null; }), db.collection('partnerInvites').doc(S.u.email.toLowerCase()).get().catch(function () { return null; })];
+    Promise.all(q).then(function (r) {
+      S.admin = !!(r[0] && r[0].exists); S.invite = r[2] && r[2].exists ? r[2].data() : null;
+      var orgId = r[1] && r[1].exists ? r[1].data().orgId : null;
+      if (!orgId) return null;
+      return Promise.all([db.collection('partnerOrgs').doc(orgId).get(), db.collection('partnerOrgs').doc(orgId).collection('members').doc(S.u.uid).get()]).then(function (m) {
+        if (m[0].exists && m[1].exists) { S.orgId = orgId; S.org = m[0].data(); S.role = m[1].data().role; } return null; }).catch(function () { return null; });
+    }).then(function () {
+      $('who-n').textContent = S.org ? S.org.name : S.u.email; $('who-r').textContent = [S.role ? C.roles[S.role] : '', S.admin ? 'Sentra-X admin' : ''].filter(Boolean).join(' \u00B7 ');
+      if (!S.org && !S.admin) { return S.invite ? inviteView() : registerView(); }
+      var tabs = S.org ? [['overview', 'Overview'], ['team', 'Team'], ['integrations', 'Integrations'], ['billing', 'Plans & billing'], ['activity', 'Activity']] : [];
+      if (S.admin) tabs.push(['review', 'Review']);
+      $('tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+      document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-t')); }; });
+      go(S.org ? 'overview' : 'review');
+    });
+  }
+  function go(t) { S.tab = t; document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); }); ({ overview: overview, team: team, integrations: integrations, billing: billing, activity: activity, review: review })[t](); }
+  function isMgr() { return S.role === 'owner' || S.role === 'admin'; }
+
+  /* ---- register / accept invite ---- */
+  function registerView() {
+    $('view').innerHTML = '<div class="card"><h3>Register your organisation</h3><p class="mut">Registration is reviewed by the Sentra-X team against your licence. Nothing goes live and no records are shared until you are verified.</p>' +
+      '<select id="r-type"><option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('') + '</select>' +
+      '<input id="r-name" placeholder="Organisation name" maxlength="120"><input id="r-reg" placeholder="Licence or registration number" maxlength="60"><input id="r-regr" placeholder="Regulator (for example MDCN, state health ministry, MLSCN, NHIA)" maxlength="80">' +
+      '<input id="r-state" placeholder="State" maxlength="40"><input id="r-addr" placeholder="Address" maxlength="200"><input id="r-cn" placeholder="Contact person" maxlength="80"><input id="r-ph" type="tel" placeholder="Phone" maxlength="30">' +
+      '<button id="r-go">Submit for verification</button><div class="err" id="r-err"></div></div>';
+    $('r-go').onclick = function () {
+      var d = { name: $('r-name').value.trim(), type: $('r-type').value, regNo: $('r-reg').value.trim(), regulator: $('r-regr').value.trim(), state: $('r-state').value.trim(), address: $('r-addr').value.trim(), phone: $('r-ph').value.trim(), contactName: $('r-cn').value.trim(), contactEmail: S.u.email.toLowerCase(), ownerUid: S.u.uid, status: 'pending', at: Date.now() };
+      if (!d.type || d.name.length < 2 || d.regNo.length < 3) { $('r-err').textContent = 'Choose a type and enter the name and licence number.'; return; }
+      $('r-go').disabled = true; var ref = db.collection('partnerOrgs').doc(), b = db.batch();
+      b.set(ref, d); b.set(ref.collection('members').doc(S.u.uid), { uid: S.u.uid, role: 'owner', email: S.u.email.toLowerCase(), name: d.contactName, at: Date.now() }); b.set(db.collection('partnerUsers').doc(S.u.uid), { orgId: ref.id, role: 'owner' });
+      b.commit().then(function () { audit(ref.id, 'Organisation registered'); boot(); }).catch(function (e) { $('r-go').disabled = false; $('r-err').textContent = msgOf(e); });
+    };
+  }
+  function inviteView() {
+    $('view').innerHTML = '<div class="card"><h3>You have been invited</h3><p class="mut">Join <b>' + esc(S.invite.orgName) + '</b> as <b>' + esc(C.roles[S.invite.role] || S.invite.role) + '</b>.</p><button id="ia">Accept invitation</button> <button class="ghost" id="ix">Register a different organisation</button></div>';
+    $('ix').onclick = function () { S.invite = null; registerView(); };
+    $('ia').onclick = function () {
+      var i = S.invite, b = db.batch(); b.set(db.collection('partnerOrgs').doc(i.orgId).collection('members').doc(S.u.uid), { uid: S.u.uid, role: i.role, email: S.u.email.toLowerCase(), name: '', at: Date.now() });
+      b.set(db.collection('partnerUsers').doc(S.u.uid), { orgId: i.orgId, role: i.role });
+      b.commit().then(function () { db.collection('partnerInvites').doc(S.u.email.toLowerCase()).delete().catch(function () {}); audit(i.orgId, 'Joined as ' + i.role); boot(); }).catch(function (e) { toast(msgOf(e)); });
+    };
+  }
+
+  /* ---- tabs ---- */
+  function overview() {
+    var o = S.org, steps = [['Registered', true], ['Licence verified by Sentra-X', o.status === 'verified'], ['Plan active', S.data.subActive], ['Integration live', S.data.intLive]];
+    $('view').innerHTML = '<div class="card"><h3>' + esc(o.name) + '</h3><div class="row"><span>Status</span>' + chip(o.status) + '</div><div class="row"><span>Type</span><span>' + esc(C.types[o.type] || o.type) + '</span></div><div class="row"><span>Licence number</span><span>' + esc(o.regNo) + '</span></div>' +
+      (o.status === 'pending' ? '<p class="warn">Awaiting verification. Plans and integrations unlock once the Sentra-X team has checked your licence.</p>' : '') + (o.status === 'suspended' || o.status === 'rejected' ? '<p class="warn">This organisation is ' + esc(o.status) + '. Contact Sentra-X support.</p>' : '') + '</div>' +
+      '<div class="card"><h3>Progress</h3><div id="steps">' + steps.map(function (s) { return '<div class="row"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="chip g">done</span>' : '<span class="chip a">not yet</span>') + '</div>'; }).join('') + '</div></div>' +
+      '<div class="card"><h3>What this portal does not do</h3><p class="mut">It does not give your organisation access to any patient record. Records are shared only when a patient chooses to, and that sharing step is not switched on yet.</p></div>';
+    var oref = db.collection('partnerOrgs').doc(S.orgId);
+    Promise.all([oref.collection('billing').doc('subscription').get().catch(function () { return null; }), oref.collection('integrations').where('status', '==', 'live').limit(1).get().catch(function () { return null; })]).then(function (r) {
+      S.data.subActive = !!(r[0] && r[0].exists && r[0].data().status === 'active'); S.data.intLive = !!(r[1] && !r[1].empty); if (S.tab === 'overview') { var s2 = [['Registered', true], ['Licence verified by Sentra-X', o.status === 'verified'], ['Plan active', S.data.subActive], ['Integration live', S.data.intLive]]; $('steps').innerHTML = s2.map(function (s) { return '<div class="row"><span>' + esc(s[0]) + '</span>' + (s[1] ? '<span class="chip g">done</span>' : '<span class="chip a">not yet</span>') + '</div>'; }).join(''); } });
+  }
+  function team() {
+    var oref = db.collection('partnerOrgs').doc(S.orgId);
+    $('view').innerHTML = '<div class="card"><h3>Team</h3><div id="tm">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Invite a colleague</h3><input id="i-em" type="email" placeholder="Colleague\u2019s work email"><select id="i-role"><option value="staff">Staff</option><option value="billing">Billing</option><option value="admin">Admin</option></select><button id="i-go">Send invitation</button><p class="mut">They sign up at this page with that exact email, verify it, and accept. Invitations are for one organisation only.</p></div>' : '');
+    oref.collection('members').get().then(function (s) {
+      $('tm').innerHTML = s.docs.map(function (d) { var m = d.data(); return '<div class="row"><span>' + esc(m.email) + '<small>' + esc(C.roles[m.role] || m.role) + '</small></span>' + (isMgr() && m.role !== 'owner' ? '<button class="bad" data-u="' + esc(d.id) + '">Remove</button>' : '') + '</div>'; }).join('');
+      $('tm').querySelectorAll('button[data-u]').forEach(function (b) { b.onclick = function () { oref.collection('members').doc(b.getAttribute('data-u')).delete().then(function () { audit(S.orgId, 'Removed a team member'); team(); }).catch(function (e) { toast(msgOf(e)); }); }; });
+    }).catch(function (e) { $('tm').textContent = msgOf(e); });
+    if ($('i-go')) $('i-go').onclick = function () { var em = $('i-em').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em)) { toast('Enter a valid email.'); return; }
+      db.collection('partnerInvites').doc(em).set({ orgId: S.orgId, orgName: S.org.name, role: $('i-role').value, by: S.u.uid, at: Date.now() }).then(function () { audit(S.orgId, 'Invited a colleague as ' + $('i-role').value); toast('Invitation saved. Ask them to sign in with that email.'); $('i-em').value = ''; }).catch(function (e) { toast(msgOf(e)); }); };
+  }
+  function integrations() {
+    var oref = db.collection('partnerOrgs').doc(S.orgId), ok = isMgr() && S.org.status === 'verified';
+    $('view').innerHTML = '<div class="card"><h3>Connections</h3><div id="il">Loading\u2026</div><p class="mut">A connection is listed as live only after the Sentra-X team has tested it. Connections start read-only.</p></div>' +
+      (ok ? '<div class="card"><h3>Request a connection</h3><select id="n-kind"><option value="fhir">FHIR R4 (read-only)</option><option value="hl7">HL7 v2 / LIS</option><option value="api">Partner API</option><option value="csv">CSV / structured import</option><option value="manual">Secure manual uploads</option></select><input id="n-url" placeholder="System base URL (if any)" maxlength="300"><textarea id="n-note" rows="3" maxlength="800" placeholder="Which EMR or LIS do you use, and who is your technical contact?"></textarea><p class="warn">Never type passwords, API keys or tokens here. Credentials are exchanged privately with our team.</p><button id="n-go">Submit request</button></div>' : '<p class="mut">Connections can be requested by an owner or admin once the organisation is verified.</p>');
+    oref.collection('integrations').orderBy('at', 'desc').get().then(function (s) { $('il').innerHTML = s.empty ? '<p class="mut">No connections requested yet.</p>' : s.docs.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind.toUpperCase()) + '<small>' + esc(x.baseUrl || 'No URL') + (x.adminNote ? ' \u2014 ' + esc(x.adminNote) : '') + '</small></span>' + chip(x.status) + '</div>'; }).join(''); }).catch(function (e) { $('il').textContent = msgOf(e); });
+    if ($('n-go')) $('n-go').onclick = function () { oref.collection('integrations').add({ kind: $('n-kind').value, baseUrl: $('n-url').value.trim(), note: $('n-note').value.trim(), status: 'requested', by: S.u.uid, at: Date.now() }).then(function () { audit(S.orgId, 'Requested ' + $('n-kind').value + ' connection'); integrations(); }).catch(function (e) { toast(msgOf(e)); }); };
+  }
+  function planCards(seg) {
+    return Object.keys(C.plans).filter(function (k) { var p = C.plans[k]; return p.seg === seg || p.seg === 'all'; }).map(function (k) { var p = C.plans[k];
+      return '<div class="card"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : fmt(p.price)) + '</div><div class="mut">' + esc(p.unit) + '</div><p class="mut">' + esc(p.note) + '</p><button data-p="' + k + '">Request this plan</button></div>'; }).join('');
+  }
+  function billing() {
+    var oref = db.collection('partnerOrgs').doc(S.orgId), seg = S.org.type, mayBill = ['owner', 'admin', 'billing'].indexOf(S.role) > -1;
+    $('view').innerHTML = '<div class="card"><h3>Current plan</h3><div id="sub">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Plans for your organisation</h3><p class="mut">Proposed pricing, before VAT. Requesting a plan does not charge you. The Sentra-X team confirms terms and sends an invoice.</p><select id="b-cyc"><option value="monthly">Monthly</option><option value="annual">Annual (pay 10 months, get 12)</option></select>' + (S.org.type === 'hmo' ? '<input id="b-mem" type="number" min="1" placeholder="Expected number of enrolled members">' : '') + '<div class="plans">' + planCards(seg) + '</div></div>' : '') + '<div class="card"><h3>Invoices</h3><div id="inv"></div></div>';
+    if (mayBill) oref.collection('billing').get().then(function (s) { var sub = null, inv = []; s.forEach(function (d) { if (d.id === 'subscription') sub = d.data(); else inv.push(d.data()); });
+      $('sub').innerHTML = sub ? '<div class="row"><span>' + esc((C.plans[sub.plan] || {}).name || sub.plan) + '<small>' + esc(sub.billing || '') + (sub.renewsAt ? ' \u00B7 renews ' + dd(sub.renewsAt) : '') + '</small></span>' + chip(sub.status) + '</div>' : '<p class="mut">No active plan.</p>';
+      $('inv').innerHTML = inv.length ? inv.map(function (i) { return '<div class="row"><span>' + esc(i.ref || 'Invoice') + '<small>' + esc(i.desc || '') + ' \u00B7 ' + dd(i.at) + '</small></span><span>' + fmt(i.amount) + ' ' + chip(i.status) + '</span></div>'; }).join('') : '<p class="mut">No invoices yet.</p>'; }).catch(function (e) { $('sub').textContent = msgOf(e); });
+    else { $('sub').innerHTML = '<p class="mut">Billing details are visible to owners, admins and billing users.</p>'; }
+    document.querySelectorAll('button[data-p]').forEach(function (b) { b.onclick = function () { var mem = S.org.type === 'hmo' ? Math.max(0, parseInt($('b-mem').value, 10) || 0) : 0; if (S.org.type === 'hmo' && b.getAttribute('data-p') !== 'enterprise' && !mem) { toast('Enter the expected number of enrolled members.'); return; } oref.collection('planRequests').add({ plan: b.getAttribute('data-p'), billing: $('b-cyc').value, members: mem, by: S.u.uid, at: Date.now(), status: 'pending' }).then(function () { audit(S.orgId, 'Requested plan ' + b.getAttribute('data-p')); toast('Request sent. We will contact you with terms and an invoice.'); }).catch(function (e) { toast(msgOf(e)); }); }; });
+  }
+  function activity() {
+    $('view').innerHTML = '<div class="card"><h3>Activity</h3><div id="ac">' + (isMgr() ? 'Loading\u2026' : '<p class="mut">The activity trail is visible to owners and admins.</p>') + '</div></div>';
+    if (isMgr()) db.collection('partnerOrgs').doc(S.orgId).collection('audit').orderBy('at', 'desc').limit(100).get().then(function (s) { $('ac').innerHTML = s.empty ? '<p class="mut">Nothing yet.</p>' : s.docs.map(function (d) { var a = d.data(); return '<div class="row"><span>' + esc(a.action) + '</span><span class="mut">' + dd(a.at) + '</span></div>'; }).join(''); }).catch(function (e) { $('ac').textContent = msgOf(e); });
+  }
+
+  /* ---- Sentra-X admin: organisations only, never patient data ---- */
+  function review() {
+    $('view').innerHTML = '<div class="card"><h3>Organisations</h3><div id="ol">Loading\u2026</div></div><div id="od"></div><div class="card"><h3>Enquiries from b2b.html</h3><div id="ld">Loading\u2026</div></div>';
+    db.collection('partnerOrgs').orderBy('at', 'desc').limit(100).get().then(function (s) { $('ol').innerHTML = s.empty ? '<p class="mut">No organisations yet.</p>' : s.docs.map(function (d) { var o = d.data(); return '<div class="row"><span>' + esc(o.name) + '<small>' + esc(C.types[o.type] || o.type) + ' \u00B7 ' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + '</small></span><span>' + chip(o.status) + ' <button class="ghost" data-o="' + esc(d.id) + '">Open</button></span></div>'; }).join('');
+      $('ol').querySelectorAll('button[data-o]').forEach(function (b) { b.onclick = function () { orgDetail(b.getAttribute('data-o')); }; }); }).catch(function (e) { $('ol').textContent = msgOf(e); });
+    db.collection('b2bLeads').orderBy('at', 'desc').limit(50).get().then(function (s) { $('ld').innerHTML = s.empty ? '<p class="mut">None yet.</p>' : s.docs.map(function (d) { var l = d.data(); return '<div class="row"><span>' + esc(l.org) + ' <span class="chip">' + esc(l.type || 'n/a') + '</span><small>' + esc(l.contact) + ' \u00B7 ' + esc(l.email) + ' \u00B7 ' + esc(l.phone) + '<br>' + esc(l.message) + '</small></span><span class="mut">' + dd(l.at) + '</span></div>'; }).join(''); }).catch(function (e) { $('ld').textContent = msgOf(e); });
+  }
+  function orgDetail(id) {
+    var oref = db.collection('partnerOrgs').doc(id), box = $('od'); box.innerHTML = '<div class="card"><h3>Loading\u2026</h3></div>'; box.scrollIntoView();
+    Promise.all([oref.get(), oref.collection('planRequests').orderBy('at', 'desc').limit(10).get(), oref.collection('integrations').orderBy('at', 'desc').limit(10).get()]).then(function (r) {
+      var o = r[0].data(), pr = r[1].docs, ig = r[2].docs;
+      box.innerHTML = '<div class="card"><h3>' + esc(o.name) + ' ' + chip(o.status) + '</h3><p class="mut">' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + ' \u00B7 ' + esc(o.state || '') + ' \u00B7 ' + esc(o.contactName || '') + ' \u00B7 ' + esc(o.contactEmail || '') + ' \u00B7 ' + esc(o.phone || '') + '</p>' +
+        '<button class="ok" data-s="verified">Verify</button> <button class="bad" data-s="rejected">Reject</button> <button class="ghost" data-s="suspended">Suspend</button>' +
+        '<h3 style="margin-top:16px">Plan requests</h3>' + (pr.length ? pr.map(function (d) { var p = d.data(); return '<div class="row"><span>' + esc((C.plans[p.plan] || {}).name || p.plan) + '<small>' + esc(p.billing) + (p.members ? ' \u00B7 ' + Number(p.members).toLocaleString('en-NG') + ' members' : '') + ' \u00B7 ' + dd(p.at) + '</small></span><span>' + chip(p.status) + (p.status === 'pending' ? ' <button class="ok" data-a="' + d.id + '" data-pl="' + esc(p.plan) + '" data-bc="' + esc(p.billing) + '" data-mb="' + (Number(p.members) || 0) + '">Activate + draft invoice</button>' : '') + '</span></div>'; }).join('') : '<p class="mut">None.</p>') +
+        '<h3 style="margin-top:16px">Connections</h3>' + (ig.length ? ig.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind) + '<small>' + esc(x.baseUrl || '') + ' \u00B7 ' + esc(x.note || '') + '</small></span><span>' + chip(x.status) + ' <select data-i="' + d.id + '" style="width:auto"><option value="">Set status</option><option>in review</option><option>sandbox</option><option>live</option><option>paused</option></select></span></div>'; }).join('') : '<p class="mut">None.</p>') + '</div>';
+      box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+      box.querySelectorAll('button[data-a]').forEach(function (b) { b.onclick = function () { var pl = b.getAttribute('data-pl'), bc = b.getAttribute('data-bc'), P = C.plans[pl] || {}, mb = Number(b.getAttribute('data-mb')) || 0, now = Date.now(), batch = db.batch();
+        batch.update(oref.collection('planRequests').doc(b.getAttribute('data-a')), { status: 'approved' });
+        batch.set(oref.collection('billing').doc('subscription'), { plan: pl, billing: bc, status: 'active', activatedAt: now, renewsAt: now + (bc === 'annual' ? 365 : 30) * 86400000, by: S.u.uid });
+        if (P.price) batch.set(oref.collection('billing').doc('inv_' + now), { ref: 'SX-' + now, desc: P.name + ' (' + bc + ')', amount: Math.max(P.min || 0, P.price * (P.min ? mb : 1)) * (bc === 'annual' ? C.annualMonthsPaid : 1), status: 'draft', at: now, by: S.u.uid });
+        batch.commit().then(function () { audit(id, 'Admin activated ' + pl); toast('Activated. Check the draft invoice amount before sending.'); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+      box.querySelectorAll('select[data-i]').forEach(function (s) { s.onchange = function () { if (!s.value) return; oref.collection('integrations').doc(s.getAttribute('data-i')).update({ status: s.value }).then(function () { audit(id, 'Admin set connection ' + s.value); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+    }).catch(function (e) { box.innerHTML = '<div class="card">' + esc(msgOf(e)) + '</div>'; });
+  }
+})();
+</script>
+</body>
+</html>

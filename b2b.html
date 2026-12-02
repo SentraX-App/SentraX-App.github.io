@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Sentra-X for Hospitals, HMOs and Labs</title>
+<meta name="description" content="Connect your hospital, HMO or laboratory to Sentra-X: patient-consented records, caregiver-connected follow-up and secure integration.">
+<link rel="icon" href="icon-192-1.png">
+<style>
+  :root { --panel:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.10); --txt:#e5e7eb; --mut:#94a3b8; --blue:#3b82f6; --blue2:#93c5fd; --green:#34d399; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,'Segoe UI',Arial,sans-serif; color:var(--txt); background:radial-gradient(circle at 20% 0%,#1e3a8a 0%,#0f172a 45%,#0b1220 100%) fixed; -webkit-font-smoothing:antialiased; line-height:1.55; }
+  .w { max-width:980px; margin:0 auto; padding:0 18px; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); background:rgba(15,23,42,0.7); }
+  header img { height:28px; } header nav { margin-left:auto; display:flex; gap:14px; font-size:14px; } a { color:var(--blue2); }
+  h1 { font-size:clamp(28px,5vw,42px); line-height:1.15; margin:44px 0 12px; max-width:20ch; }
+  h2 { font-size:22px; margin:44px 0 6px; } .sub { color:var(--mut); margin:0 0 16px; max-width:62ch; }
+  .btn { display:inline-block; border:0; border-radius:12px; padding:12px 18px; font:inherit; font-weight:700; color:#fff; background:linear-gradient(135deg,#3b82f6,#2563eb); text-decoration:none; cursor:pointer; }
+  .btn.ghost { background:rgba(59,130,246,0.15); color:var(--blue2); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .card h3 { margin:0 0 4px; font-size:17px; } .card p { margin:6px 0 0; color:var(--mut); font-size:14px; }
+  .price { font-size:26px; font-weight:800; color:#f8fafc; margin:6px 0 0; } .price small { font-size:12.5px; font-weight:500; color:var(--mut); display:block; }
+  .tag { font-size:11.5px; color:var(--green); font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); } th { color:var(--mut); font-weight:600; }
+  .note { font-size:13px; color:var(--mut); margin-top:10px; }
+  form { display:grid; gap:10px; max-width:560px; }
+  input, select, textarea { width:100%; font:inherit; font-size:16px; color:#f1f5f9; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 14px; }
+  select option { color:#0f172a; } .msg { min-height:20px; font-size:14px; } footer { margin:50px 0 30px; color:var(--mut); font-size:13px; }
+  :focus-visible { outline:2px solid var(--blue2); outline-offset:2px; }
+</style>
+</head>
+<body>
+<header><a href="/"><img src="logo-header.png" alt="Sentra-X"></a><nav><a href="#pricing">Pricing</a><a href="#apply">Talk to us</a><a href="/portal">Partner sign in</a></nav></header>
+<main class="w">
+  <h1>One patient. One Medical Passport. Your facility in the circle of care.</h1>
+  <p class="sub">Sentra-X is a caregiver-connected preventive health app. Hospitals, HMOs and laboratories can connect to it without replacing any system they already use, and patients decide what each partner can see.</p>
+  <a class="btn" href="#apply">Request a conversation</a> <a class="btn ghost" href="/portal">Partner sign in</a>
+
+  <h2>What each partner gets</h2>
+  <div class="grid" id="segs"></div>
+  <p class="note">Partners never receive blanket access to patient records. Access is granted by the patient, for a stated purpose, and can be withdrawn. Connections to hospital systems are set up with our team, starting read-only, and are only listed as live once they have been tested.</p>
+
+  <h2 id="pricing">Pricing</h2>
+  <p class="sub">Proposed pricing in Naira, before VAT. Pay for 10 months and get 12 on annual billing. Final terms are confirmed in writing before anything is charged.</p>
+  <div id="plans"></div>
+  <p class="note" id="smsnote"></p>
+  <h2>One-time integration fees</h2>
+  <div class="card"><table><thead><tr><th>Service</th><th>From</th><th>Notes</th></tr></thead><tbody id="impl"></tbody></table></div>
+
+  <h2 id="apply">Talk to us</h2>
+  <p class="sub">Tell us about your organisation. We reply by email, and we will ask for your licence details during verification.</p>
+  <form id="lead" autocomplete="on">
+    <input id="l-name" placeholder="Organisation name" maxlength="120" required>
+    <select id="l-type" required></select>
+    <input id="l-contact" placeholder="Your name" maxlength="80" required>
+    <input id="l-email" type="email" placeholder="Work email" maxlength="120" required>
+    <input id="l-phone" type="tel" placeholder="Phone (optional)" maxlength="30">
+    <textarea id="l-msg" rows="3" maxlength="800" placeholder="Which systems do you use today (EMR, LIS), and what would you like to connect?"></textarea>
+    <button class="btn" id="l-go" type="submit">Send</button><div class="msg" id="l-msg-out" role="status"></div>
+  </form>
+  <footer>&copy; Sentra-X &middot; <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="contact.html">Contact</a></footer>
+</main>
+<script src="b2b-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.SX_B2B, $ = function (i) { return document.getElementById(i); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return C.currency + Number(n).toLocaleString('en-NG'); }
+  var SEGS = [
+    ['Hospitals and clinics', 'Register your facility, add verified staff, receive records patients choose to share, and upload clinical documents. Connect your EMR by FHIR when you are ready.'],
+    ['Diagnostic centres and labs', 'Send results straight to the patient\u2019s Medical Passport, marked as lab-verified, by upload, CSV or API.'],
+    ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
+  ];
+  $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
+  function planCard(p) { return '<div class="card"><h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : fmt(p.price)) + '<small>' + esc(p.unit) + '</small></div><p>' + esc(p.note) + '</p></div>'; }
+  $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'hmo'].map(function (t) {
+    var ps = Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return p.seg === t; });
+    return '<h3 style="margin:26px 0 2px;font-size:18px">' + esc(C.types[t]) + '</h3><p class="sub" style="margin-bottom:10px">' + esc(C.typeBlurb[t]) + '</p><div class="grid">' + ps.map(planCard).join('') + '</div>';
+  }).join('') + '<h3 style="margin:26px 0 10px;font-size:18px">Larger groups</h3><div class="grid">' + planCard(C.plans.enterprise) + '</div>';
+  $('smsnote').textContent = 'Text messages (SMS) beyond a plan\u2019s monthly bundle are billed at ' + fmt(C.smsOverage) + ' each. Email, WhatsApp and in-app alerts are not charged per message.';
+  $('impl').innerHTML = C.implementation.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + (r.from ? fmt(r.from) : 'Included') + '</td><td>' + esc(r.note) + '</td></tr>'; }).join('');
+  $('l-type').innerHTML = '<option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('');
+
+  firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
+  $('lead').addEventListener('submit', function (e) {
+    e.preventDefault(); var out = $('l-msg-out'); out.textContent = ''; $('l-go').disabled = true;
+    firebase.firestore().collection('b2bLeads').add({
+      org: $('l-name').value.trim(), type: $('l-type').value, contact: $('l-contact').value.trim(), email: $('l-email').value.trim().toLowerCase(),
+      phone: $('l-phone').value.trim(), message: $('l-msg').value.trim(), at: Date.now(), status: 'new'
+    }).then(function () { out.style.color = '#6ee7b7'; out.textContent = 'Thank you. We will reply by email.'; $('lead').reset(); })
+      .catch(function () { out.style.color = '#fca5a5'; out.textContent = 'Could not send right now. Please email us from the Contact page.'; })
+      .then(function () { $('l-go').disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
