@@ -1,5 +1,7 @@
 /* Sentra-X B2B: organisation types, roles and PROPOSED plans. Shared by b2b.html and partner.html.
- * Prices are a draft for approval (Naira, excl. VAT). Nothing is charged automatically: a plan request creates a
+ * Prices follow the Sentra-X Forte pricing tier list (Naira, excl. VAT). Hospital, pharmacy, school and company plans are listed per payment
+ * with the volume discount already applied (see the tier block at the bottom of this file). Plans marked hidden are superseded and kept only so
+ * an existing subscription still shows its name. Nothing is charged automatically: a plan request creates a
  * pending record and the Sentra-X team issues an invoice (same manual-confirm model as paymentClaims). Edit here only.
  * Each plan's "seg" is the organisation type it is sold to ('all' = shown to every type). If you add a plan id here,
  * add it to the plan list in firestore.rules (planRequests) too.
@@ -30,17 +32,17 @@ window.SX_B2B = {
   plans: {
     clinic_starter: { seg: 'clinic',   name: 'Clinic Starter', price: 120000, unit: 'per month', sms: 100,  patients: 300,   note: '2 staff accounts, 300 linked patients, 100 SMS a month, secure uploads and structured imports.' },
     clinic_plus:    { seg: 'clinic',   name: 'Clinic Plus',    price: 220000, unit: 'per month', sms: 500,  patients: 1500,  note: '6 staff accounts, 1,500 linked patients, 500 SMS a month, caregiver follow-up updates for patients who opt in.' },
-    hospital_std:   { seg: 'hospital', name: 'Hospital Standard', price: 450000,  unit: 'per month', sms: 2000, patients: 5000,  note: 'Up to 100 beds, 20 staff accounts, 5,000 linked patients, 2,000 SMS a month, read-only FHIR R4 connection to your EMR.' },
-    hospital_plus:  { seg: 'hospital', name: 'Hospital Plus',  price: 1200000, unit: 'per month', sms: 6000, patients: 20000, note: '100 to 300 beds, 60 staff accounts, 20,000 linked patients, 6,000 SMS a month, FHIR and HL7 connections, priority support.' },
+    hospital_std:   { seg: 'hospital', hidden: true, name: 'Hospital Standard', price: 450000,  unit: 'per month', sms: 2000, patients: 5000,  note: 'Up to 100 beds, 20 staff accounts, 5,000 linked patients, 2,000 SMS a month, read-only FHIR R4 connection to your EMR.' },
+    hospital_plus:  { seg: 'hospital', hidden: true, name: 'Hospital Plus',  price: 1200000, unit: 'per month', sms: 6000, patients: 20000, note: '100 to 300 beds, 60 staff accounts, 20,000 linked patients, 6,000 SMS a month, FHIR and HL7 connections, priority support.' },
     lab_starter:    { seg: 'lab',      name: 'Lab Starter',    price: 110000, unit: 'per month', sms: 300,  patients: 1000,  note: 'One branch, 1,000 results and 300 SMS a month by secure upload or CSV. Extra results \u20A640 each.' },
     lab_connect:    { seg: 'lab',      name: 'Lab Connect',    price: 250000, unit: 'per month', sms: 1500, patients: 5000,  note: 'Up to 3 branches, 5,000 results and 1,500 SMS a month pushed from your LIS by API or HL7. Extra results \u20A630 each.' },
     lab_network:    { seg: 'lab',      name: 'Lab Network',    price: 600000, unit: 'per month', sms: 4000, patients: 25000, note: 'Up to 10 branches, 25,000 results and 4,000 SMS a month, branded patient delivery. Extra results \u20A620 each.' },
-    pharmacy_starter: { seg: 'pharmacy', name: 'Pharmacy Starter', price: 35000, unit: 'per month', sms: 100, patients: 200, fixed: 15000, note: '1 outlet, 2 staff accounts, 100 SMS a month, a verified listing and a refill-request inbox as the pharmacy network rolls out.' },
-    pharmacy_plus:    { seg: 'pharmacy', name: 'Pharmacy Plus',    price: 90000, unit: 'per month', sms: 400, patients: 500, fixed: 25000, note: 'Up to 5 outlets, 6 staff accounts, 400 SMS a month, medicine and price updates, order and collection tracking as they roll out.' },
+    pharmacy_starter: { seg: 'pharmacy', hidden: true, name: 'Pharmacy Starter', price: 35000, unit: 'per month', sms: 100, patients: 200, fixed: 15000, note: '1 outlet, 2 staff accounts, 100 SMS a month, a verified listing and a refill-request inbox as the pharmacy network rolls out.' },
+    pharmacy_plus:    { seg: 'pharmacy', hidden: true, name: 'Pharmacy Plus',    price: 90000, unit: 'per month', sms: 400, patients: 500, fixed: 25000, note: 'Up to 5 outlets, 6 staff accounts, 400 SMS a month, medicine and price updates, order and collection tracking as they roll out.' },
     hmo_starter:    { seg: 'hmo',      name: 'HMO Starter',    price: 450,    unit: 'per enrolled member per month', min: 1000000, smsPerMember: 1, note: 'Up to 10,000 members. Minimum \u20A61,000,000 a month. 1 SMS per member a month pooled. Member-consented updates and anonymised adherence insight.' },
     hmo_growth:     { seg: 'hmo',      name: 'HMO Growth',     price: 320,    unit: 'per enrolled member per month', min: 5000000, smsPerMember: 1, note: '10,001 to 50,000 members. Minimum \u20A65,000,000 a month. 1 SMS per member a month pooled. Adds scheduled population reports.' },
-    group_starter:  { seg: 'workplace', name: 'Group Starter', price: 100000, unit: 'per month', sms: 200, patients: 200, note: 'Up to 200 members, 2 coordinator accounts, 200 SMS a month, member health reminders and consented group updates.' },
-    group_plus:     { seg: 'workplace', name: 'Group Plus',    price: 250000, unit: 'per month', sms: 600, patients: 600, note: 'Up to 600 members, 5 coordinator accounts, 600 SMS a month, scheduled group health summaries.' },
+    group_starter:  { seg: 'workplace', hidden: true, name: 'Group Starter', price: 100000, unit: 'per month', sms: 200, patients: 200, note: 'Up to 200 members, 2 coordinator accounts, 200 SMS a month, member health reminders and consented group updates.' },
+    group_plus:     { seg: 'workplace', hidden: true, name: 'Group Plus',    price: 250000, unit: 'per month', sms: 600, patients: 600, note: 'Up to 600 members, 5 coordinator accounts, 600 SMS a month, scheduled group health summaries.' },
     enterprise:     { seg: 'all',      name: 'Enterprise',     price: null,   unit: 'custom', note: 'Hospital groups over 300 beds, HMOs over 50,000 members, government programmes, multi-site networks, write-back, SLA and dedicated support. From \u20A63,000,000 a month, priced on request.' }
   },
   implementation: [
@@ -50,3 +52,36 @@ window.SX_B2B = {
     { name: 'HMO member onboarding',           from: 2500000, note: 'One-time. Covers enrolment and consent flow setup.' }
   ]
 };
+
+/* ---- Tiered plans from the pricing tier list: hospitals, pharmacies, schools and companies. ----
+ * Each plan is the fee PER PAYMENT after the volume discount, billed every `every` months (1 monthly, 2 bimonthly, 3 quarterly, 6 semi-annual,
+ * 12 annual). `gross` is the list amount before discount. Edit the rows below to change a price; everything else is calculated. */
+(function (C) {
+  var UNIT = { 1: 'per month', 2: 'every 2 months', 3: 'every 3 months', 6: 'every 6 months', 12: 'per year' };
+  var CYCLE = { 1: 'monthly', 2: 'bimonthly', 3: 'quarterly', 6: 'semiannual', 12: 'annual' };
+  var WORD = { 1: 'monthly', 2: 'every 2 months', 3: 'quarterly', 6: 'every 6 months', 12: 'annually' };
+  function n(v) { return C.currency + Number(v).toLocaleString('en-NG'); }
+  function add(id, seg, group, name, who, gross, disc, every) {
+    var fee = Math.round(gross * (100 - disc) / 100), yearly = fee * 12 / every;
+    C.plans[id] = { seg: seg, group: group, name: name, price: fee, gross: gross, discountPct: disc, every: every, unit: UNIT[every], cycle: CYCLE[every], yearly: yearly,
+      note: who + '. ' + (disc ? n(gross) + ' less ' + disc + '% = ' + n(fee) + ' ' : n(fee) + ' ') + 'paid ' + WORD[every] + ', ' + n(yearly) + ' a year.' };
+  }
+  add('hospital_t1', 'hospital', 'hospital', 'Hospital 1-50 patients',    'Up to 50 linked patients',   150000,  5,   1);
+  add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients',  '51 to 150 linked patients',  450000,  7.5, 2);
+  add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients',    'More than 150 linked patients', 450000, 10, 3);
+  add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 'Verified pharmacy listing, billed each month', 36000,  0, 1);
+  add('pharmacy_yearly',  'pharmacy', 'pharmacy', 'Pharmacy Yearly',  'Verified pharmacy listing, billed once a year', 432000, 5, 12);
+  add('school_t1', 'workplace', 'school', 'School 1-25 staff',    'Up to 25 staff',     75000,  5,   1);
+  add('school_t2', 'workplace', 'school', 'School 26-100 staff',  '26 to 100 staff',    300000, 7.5, 2);
+  add('school_t3', 'workplace', 'school', 'School 101+ staff',    'More than 100 staff', 300000, 10,  3);
+  add('company_t1', 'workplace', 'company', 'Company 1-10',        'Companies with 1 to 10 people',      30000,    2,   1);
+  add('company_t2', 'workplace', 'company', 'Company 11-50',       'Companies with 11 to 50 people',     150000,   5,   2);
+  add('company_t3', 'workplace', 'company', 'Company 51-200',      'Companies with 51 to 200 people',    600000,   5.5, 3);
+  add('company_t4', 'workplace', 'company', 'Company 201-500',     'Companies with 201 to 500 people',   1500000,  6,   3);
+  add('company_t5', 'workplace', 'company', 'Company 501-1,000',   'Companies with 501 to 1,000 people', 3000000,  6.8, 3);
+  add('company_t6', 'workplace', 'company', 'Company 1,001-5,000', 'Companies with 1,001 to 5,000 people', 15000000, 7.9, 6);
+  add('company_t7', 'workplace', 'company', 'Company 5,001-10,000','Companies with 5,001 to 10,000 people', 30000000, 8.5, 6);
+  add('company_t8', 'workplace', 'company', 'Company 10,001+',     'Companies with over 10,000 people',  30003000, 10,  12);
+  // keep Enterprise last
+  var e = C.plans.enterprise; delete C.plans.enterprise; C.plans.enterprise = e;
+})(window.SX_B2B);

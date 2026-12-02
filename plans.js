@@ -16,11 +16,12 @@
   var DOCTOR = { name: 'Dr Isaac', role: 'Pioneer doctor, Sentra-X' };
 
   var PLANS = {
-    normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000 },
-    duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, promoPrice: 1500, promoLimit: 5 },
-    family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000 }
+    normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
+    duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
+    family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 }
   };
-  var ORDER = ['normal', 'duo', 'family'];
+  var ORDER = ['normal', 'duo', 'family', 'tele'];
 
   var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
   var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
@@ -41,7 +42,7 @@
   var STAYS_FREE = ['Blood pressure and camera heart-rate checks', 'Medicines and reminders', 'History, trends and weekly summary', 'Emergency SOS and caregiver alerts',
     'First Aid, Maternal & Child and your Passport', 'Health Library, Marketplace, Move & Play and Rewards'];
 
-  var st = { user: null, ent: null, active: false, isOwner: false, promoLeft: 0, pending: null, view: 'home', loaded: false, poll: null, chatUnsub: null, badgeUnsub: null, busy: false, notice: '' };
+  var st = { user: null, ent: null, active: false, isOwner: false, promoLeft: 0, pending: null, view: 'home', loaded: false, poll: null, chatUnsub: null, badgeUnsub: null, busy: false, notice: '', cycle: 'monthly' };
 
   function db() { return firebase.firestore(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -56,10 +57,16 @@
   }
   function daysLeft(e) { return e ? Math.ceil((e.expiresAt - Date.now()) / 86400000) : 0; }
   function activeOf(e) { return !!(e && e.status === 'active' && e.expiresAt > Date.now()); }
-  function priceFor(id) {
-    // The launch price is for a first purchase only, never for a renewal.
+  function priceFor(id, cycle) {
+    cycle = cycle || st.cycle;
+    if (cycle === 'yearly') return PLANS[id].yearly;
+    // The launch price is for a first purchase only, never for a renewal, and only on monthly billing.
     if (id === 'duo' && !st.ent && st.promoLeft > 0) return PLANS.duo.promoPrice;
     return PLANS[id].price;
+  }
+  function cycleHtml() {
+    function b(c, label) { return '<button type="button" class="' + (st.cycle === c ? 'on' : '') + '" data-act="cycle" data-cycle="' + c + '" aria-pressed="' + (st.cycle === c) + '">' + label + '</button>'; }
+    return '<div class="care-cycle" role="group" aria-label="Billing period">' + b('monthly', 'Monthly') + b('yearly', 'Yearly') + '</div>';
   }
 
   /* ---------------- loading ---------------- */
@@ -139,20 +146,20 @@
 
   function plansHtml() {
     var cards = ORDER.map(function (id) {
-      var p = PLANS[id], price = priceFor(id), promo = id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats);
+      var p = PLANS[id], yearly = st.cycle === 'yearly', price = priceFor(id), promo = !yearly && id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats), saves = p.price * 12 - p.yearly;
       var ribbon = promo ? '<div class="care-ribbon">Launch offer \u00B7 ' + st.promoLeft + ' of ' + p.promoLimit + ' left</div>' : (id === 'family' ? '<div class="care-ribbon alt">Best value</div>' : '');
       var seats = p.seats === 1 ? '1 person' : (id === 'family' ? 'Up to ' + p.seats + ' people' : p.seats + ' people');
       var multi = p.seats > 1;
       return '<div class="care-plan' + (id === 'duo' ? ' featured' : '') + '">' + ribbon +
         '<div class="care-plan-top"><div><h4>' + p.name + '</h4><div class="care-who">' + p.who + '</div></div>' +
-        '<div class="care-price">' + fmt(price) + '<span>/ month</span></div></div>' +
-        '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + '</div>' +
+        '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : 'month') + '</span></div></div>' +
+        '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
         '<ul class="care-plan-facts">' + (multi ? '<li>A private doctor chat for each person</li>' : '') +
-        '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li></ul>' +
+        (id === 'tele' ? '<li>Doctor appointments</li><li>Access expires every week</li>' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
         '<button type="button" class="care-choose" data-act="choose" data-plan="' + id + '">' + (st.ent ? 'Renew with ' : 'Choose ') + p.name + '</button></div>';
     }).join('');
-    return '<div class="care-sect">Choose a plan</div>' + cards +
-      '<div class="card care-incl"><h3>Every plan includes</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+    return '<div class="care-sect">Choose a plan</div>' + cycleHtml() + cards +
+      '<div class="card care-incl"><h3>Normal, Duo and Family include</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
 
   function expiredHtml() {
@@ -167,7 +174,7 @@
       '<div class="care-until">Active until <b>' + fmtDate(e.expiresAt) + '</b> \u00B7 ' + left + ' day' + (left === 1 ? '' : 's') + ' left</div>' +
       '<button type="button" class="care-open" data-act="chat">\uD83D\uDCAC Open doctor chat<span id="care-unread" class="care-unread" style="display:none;"></span></button>' +
       '<button type="button" class="ghost" data-act="report">\uD83D\uDCC4 Make a health report</button>' +
-      (st.isOwner ? '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? PLANS[e.plan].price : 0) + '</button>' : '') + '</div>';
+      (st.isOwner ? cycleHtml() + '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? (st.cycle === 'yearly' ? PLANS[e.plan].yearly : PLANS[e.plan].price) : 0) + (st.cycle === 'yearly' ? ' a year' : ' a month') + '</button>' : '') + '</div>';
     if (st.isOwner && (e.seats || 1) > 1) h += membersHtml();
     if (!st.isOwner) h += '<div class="card"><h3>Shared plan</h3><p class="care-small">You are on ' + esc(e.ownerName || 'a family member') + '\u2019s ' + esc(p.name) + ' plan. You have your own private chat with the doctor.</p></div>';
     h += '<details class="card care-more"><summary>What your plan includes</summary><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
@@ -195,7 +202,7 @@
     if (st.pending && !window.confirm('You already have a payment waiting to be confirmed. Pay again anyway?')) return;
     if (typeof PaystackPop === 'undefined') { st.notice = 'Card payment could not load. Check your connection or turn off ad-blocking for Sentra-X, then try again.'; render(); return; }
     if (st.busy) return; st.busy = true;
-    var price = priceFor(planId), promo = planId === 'duo' && price === PLANS.duo.promoPrice;
+    var cycle = st.cycle, price = priceFor(planId, cycle), promo = cycle !== 'yearly' && planId === 'duo' && price === PLANS.duo.promoPrice;
     var ref = 'SXC-' + planId.toUpperCase() + '-' + st.user.uid.slice(0, 6) + '-' + Date.now();
     var settled = false, loaded = false;
     function done() { st.busy = false; }
@@ -204,12 +211,12 @@
       var tx = popup.newTransaction({
         key: PAYSTACK_PUBLIC_KEY, email: st.user.email, amount: Math.round(price * 100), currency: 'NGN', reference: ref,
         metadata: { custom_fields: [
-          { display_name: 'Plan', variable_name: 'plan', value: PLANS[planId].name + (promo ? ' (launch offer)' : '') },
+          { display_name: 'Plan', variable_name: 'plan', value: PLANS[planId].name + (cycle === 'yearly' ? ' (yearly)' : '') + (promo ? ' (launch offer)' : '') },
           { display_name: 'Customer Name', variable_name: 'customer_name', value: myName() },
           { display_name: 'Sentra-X ID', variable_name: 'uid', value: st.user.uid }
         ] },
         onLoad: function () { loaded = true; },
-        onSuccess: function (r) { settled = true; done(); recordClaim({ uid: st.user.uid, plan: planId, amount: price, reference: (r && r.reference) || ref, status: 'pending', promo: promo, userName: myName(), email: st.user.email, createdAt: Date.now() }); },
+        onSuccess: function (r) { settled = true; done(); recordClaim({ uid: st.user.uid, plan: planId, amount: price, reference: (r && r.reference) || ref, status: 'pending', cycle: cycle, promo: promo, userName: myName(), email: st.user.email, createdAt: Date.now() }); },
         onCancel: function () { settled = true; done(); },
         onError: function (err) { settled = true; done(); st.notice = 'Payment could not start' + (err && err.message ? ': ' + err.message : '.') + ' Please try again.'; render(); }
       });
@@ -418,6 +425,7 @@
     var b = ev.target.closest('[data-act]'); if (!b) return;
     var a = b.getAttribute('data-act');
     if (a === 'choose') choose(b.getAttribute('data-plan'));
+    else if (a === 'cycle') { st.cycle = b.getAttribute('data-cycle') === 'yearly' ? 'yearly' : 'monthly'; render(); }
     else if (a === 'chat') { st.view = 'chat'; render(); }
     else if (a === 'back') leaveChat();
     else if (a === 'consent') { try { localStorage.setItem('sxcare_consent_v1', '1'); } catch (_e) { /* ignore */ } renderChatShell(); }

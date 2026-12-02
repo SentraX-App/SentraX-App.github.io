@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex">
+<title>Sentra-X account link</title>
+<link rel="icon" href="icon-192-1.png">
+<style>
+  :root { --txt:#e5e7eb; --mut:#94a3b8; --blue2:#93c5fd; --line:rgba(255,255,255,0.12); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif; color:var(--txt); background:radial-gradient(circle at 20% 0%,#1e3a8a 0%,#0f172a 45%,#0b1220 100%) fixed; -webkit-font-smoothing:antialiased; line-height:1.55; }
+  .card { width:100%; max-width:420px; background:rgba(255,255,255,0.06); border:1px solid var(--line); border-radius:20px; padding:24px; text-align:center; }
+  .card img { height:34px; margin-bottom:14px; }
+  h1 { font-size:21px; margin:0 0 8px; } p { margin:0 0 16px; color:var(--mut); font-size:15px; }
+  .ico { font-size:38px; margin-bottom:6px; }
+  .btn { display:block; width:100%; border:0; border-radius:12px; padding:13px 18px; font:inherit; font-weight:700; color:#fff; background:linear-gradient(135deg,#3b82f6,#2563eb); text-decoration:none; cursor:pointer; }
+  input { width:100%; font:inherit; font-size:16px; color:#f1f5f9; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 14px; margin-bottom:12px; }
+  .err { color:#fca5a5; font-size:14px; min-height:20px; margin:0 0 10px; }
+  :focus-visible { outline:2px solid var(--blue2); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main class="card" id="box" aria-live="polite"><p>Checking your link&hellip;</p></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+  firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
+  var auth = firebase.auth(), q = new URLSearchParams(location.search), mode = q.get('mode'), code = q.get('oobCode'), box = document.getElementById('box');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Only continue to Sentra-X addresses, never to an address a stranger put in the link.
+  function next() {
+    var c = q.get('continueUrl');
+    try { var u = new URL(c); if (u.protocol === 'https:' && /(^|\.)sentra-x\.app$/i.test(u.hostname)) return u.href; } catch (_e) { /* use default */ }
+    return '/';
+  }
+  function show(ico, title, msg, btn) {
+    box.innerHTML = '<img src="icon-192-1.png" alt="Sentra-X"><div class="ico" aria-hidden="true">' + ico + '</div><h1>' + esc(title) + '</h1><p>' + esc(msg) + '</p>' + (btn || '<a class="btn" href="' + esc(next()) + '">Continue to Sentra-X</a>');
+  }
+  function fail(e) {
+    var c = e && e.code || '';
+    show('\u26A0\uFE0F', 'This link did not work', c === 'auth/expired-action-code' ? 'The link has expired. Go back to Sentra-X and ask for a new one.' : (c === 'auth/invalid-action-code' ? 'The link was already used or is not valid. If you already verified, you can just sign in.' : 'Check your connection and try again, or ask for a new link in Sentra-X.'));
+  }
+  if (!code) { show('\u26A0\uFE0F', 'This link is incomplete', 'Open the link from your email again, or ask for a new one in Sentra-X.'); return; }
+  if (mode === 'verifyEmail') {
+    auth.applyActionCode(code).then(function () { show('\u2705', 'Email verified', 'Thank you. Your email address is confirmed. Go back to Sentra-X and tap \u201CI have verified\u201D if it does not continue by itself.'); }).catch(fail);
+  } else if (mode === 'resetPassword') {
+    auth.verifyPasswordResetCode(code).then(function (email) {
+      box.innerHTML = '<img src="icon-192-1.png" alt="Sentra-X"><h1>Choose a new password</h1><p>For ' + esc(email) + '</p><input id="np" type="password" autocomplete="new-password" minlength="6" placeholder="New password (6+ characters)" aria-label="New password"><div class="err" id="er" role="alert"></div><button class="btn" id="go" type="button">Save password</button>';
+      document.getElementById('go').onclick = function () {
+        var pw = document.getElementById('np').value, er = document.getElementById('er'); er.textContent = '';
+        if (pw.length < 6) { er.textContent = 'Use at least 6 characters.'; return; }
+        auth.confirmPasswordReset(code, pw).then(function () { show('\u2705', 'Password changed', 'You can now sign in with your new password.'); }).catch(function (e) { er.textContent = e && e.code === 'auth/weak-password' ? 'Choose a stronger password.' : 'Could not change it. Ask for a new reset link.'; });
+      };
+    }).catch(fail);
+  } else if (mode === 'recoverEmail') {
+    auth.applyActionCode(code).then(function () { show('\u2705', 'Email restored', 'Your earlier email address is back on your account.'); }).catch(fail);
+  } else { show('\u26A0\uFE0F', 'Unknown link', 'Open the link from your email again.'); }
+})();
+</script>
+</body>
+</html>

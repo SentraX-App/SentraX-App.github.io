@@ -184,7 +184,7 @@ service cloud.firestore {
       allow create: if signedIn()
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.status == 'pending'
-                    && request.resource.data.plan in ['normal', 'duo', 'family']
+                    && request.resource.data.plan in ['normal', 'duo', 'family', 'tele']
                     && request.resource.data.reference is string
                     && claimId == request.resource.data.reference
                     && request.resource.data.amount is number;
@@ -377,8 +377,8 @@ service cloud.firestore {
         allow create: if pMgr(orgId) && pVerified(orgId)
                       && request.resource.data.keys().hasOnly(['plan', 'billing', 'members', 'by', 'at', 'status'])
                       && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid
-                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'pharmacy_starter', 'pharmacy_plus', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'enterprise']
-                      && request.resource.data.billing in ['monthly', 'annual'];   // pilot status is decided by a Sentra-X admin, never by the partner
+                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'pharmacy_starter', 'pharmacy_plus', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'hospital_t1', 'hospital_t2', 'hospital_t3', 'pharmacy_monthly', 'pharmacy_yearly', 'school_t1', 'school_t2', 'school_t3', 'company_t1', 'company_t2', 'company_t3', 'company_t4', 'company_t5', 'company_t6', 'company_t7', 'company_t8', 'enterprise']
+                      && request.resource.data.billing in ['monthly', 'annual', 'bimonthly', 'quarterly', 'semiannual'];   // pilot status is decided by a Sentra-X admin, never by the partner
         allow update: if isAdmin();
       }
       // Subscription and invoices. Only a Sentra-X admin can write; nothing is charged by the app itself.

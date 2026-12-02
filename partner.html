@@ -20,7 +20,7 @@
   .box { width:100%; max-width:440px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:24px; backdrop-filter:blur(14px); }
   .box h1 { margin:0 0 4px; font-size:21px; } .box p, .mut { color:var(--mut); font-size:14px; line-height:1.5; } .box button { width:100%; margin-top:8px; }
   .err { min-height:18px; font-size:13.5px; color:#fca5a5; margin-top:6px; }
-  header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:rgba(15,23,42,0.7); border-bottom:1px solid var(--line); } header img { height:26px; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 16px; background:rgba(15,23,42,0.7); border-bottom:1px solid var(--line); } header img { height:26px; border-radius:6px; }
   header .who { margin-left:auto; text-align:right; font-size:13px; color:var(--mut); line-height:1.3; } header .who b { display:block; color:#f8fafc; font-size:14px; }
   .tabs { display:flex; gap:6px; padding:10px 16px 0; overflow-x:auto; } .tab { background:transparent; color:var(--mut); border-radius:10px 10px 0 0; white-space:nowrap; } .tab.on { color:#fff; background:rgba(255,255,255,0.08); }
   main { max-width:860px; margin:0 auto; padding:14px 16px 40px; }
@@ -91,20 +91,25 @@
   $('login').addEventListener('submit', function (e) {
     e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
     var em = $('em').value.trim(), pw = $('pw').value;
-    var p = signup ? auth.createUserWithEmailAndPassword(em, pw).then(function (c) { return c.user.sendEmailVerification().catch(function () {}); }) : auth.signInWithEmailAndPassword(em, pw);
+    var p = signup ? auth.createUserWithEmailAndPassword(em, pw).then(function (c) { return sendVerify(c.user).catch(function () {}); }) : auth.signInWithEmailAndPassword(em, pw);
     p.catch(function (x) { $('err').textContent = msgOf(x); }).then(function () { $('go').disabled = false; });
   });
   $('forgot').onclick = function () { var em = $('em').value.trim(); if (!em) { $('err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(em).then(function () { toast('Reset link sent. Check your email.'); }).catch(function () { toast('Could not send the reset link.'); }); };
   $('out').onclick = function () { auth.signOut(); };
   auth.onAuthStateChanged(function (u) { S = { u: u, admin: false, org: null, orgId: null, role: '', tab: 'overview', invite: null, data: {} }; if (!u) { show('auth'); return; } boot(); });
 
+  var vpoll = null;
+  // The link in the email brings the person back to this portal after verifying (this address must be in Firebase authorised domains).
+  function sendVerify(u) { return u.sendEmailVerification({ url: location.origin + '/portal', handleCodeInApp: false }).catch(function () { return u.sendEmailVerification(); }); }
   /* ---- find role and organisation ---- */
   function boot() {
     show('app'); var v = $('view'); $('tabs').innerHTML = '';
     if (!S.u.emailVerified) {
       v.innerHTML = '<div class="card"><h3>Verify your email</h3><p class="mut">We sent a link to <b>' + esc(S.u.email) + '</b>. Verification is required before you can register or join an organisation.</p><button id="rv">I have verified</button> <button class="ghost" id="rs">Resend link</button></div>';
-      $('rv').onclick = function () { S.u.reload().then(function () { return S.u.getIdToken(true); }).then(boot); };
-      $('rs').onclick = function () { S.u.sendEmailVerification().then(function () { toast('Link sent.'); }).catch(function () { toast('Please wait a minute and try again.'); }); };
+      $('rv').onclick = function () { S.u.reload().then(function () { return S.u.getIdToken(true); }).then(function () { if (S.u.emailVerified) boot(); else toast('Not verified yet. Open the link in your email first.'); }); };
+      if (vpoll) clearInterval(vpoll);
+      vpoll = setInterval(function () { if (!S.u || S.u.emailVerified) { clearInterval(vpoll); return; } S.u.reload().then(function () { if (S.u && S.u.emailVerified) { clearInterval(vpoll); S.u.getIdToken(true).then(boot); } }).catch(function () { /* try again */ }); }, 5000);
+      $('rs').onclick = function () { sendVerify(S.u).then(function () { toast('Link sent. Check your inbox and spam folder.'); }).catch(function () { toast('Please wait a minute and try again.'); }); };
       $('who-n').textContent = S.u.email; $('who-r').textContent = ''; return;
     }
     var q = [db.collection('admins').doc(S.u.uid).get().catch(function () { return null; }), db.collection('partnerUsers').doc(S.u.uid).get().catch(function () { return null; }), db.collection('partnerInvites').doc(S.u.email.toLowerCase()).get().catch(function () { return null; })];
@@ -197,17 +202,17 @@
     if ($('n-go')) $('n-go').onclick = function () { oref.collection('integrations').add({ kind: $('n-kind').value, baseUrl: $('n-url').value.trim(), note: $('n-note').value.trim(), status: 'requested', by: S.u.uid, at: Date.now() }).then(function () { audit(S.orgId, 'Requested ' + $('n-kind').value + ' connection'); integrations(); }).catch(function (e) { toast(msgOf(e)); }); };
   }
   function planCards(seg) {
-    return Object.keys(C.plans).filter(function (k) { var p = C.plans[k]; return p.seg === seg || p.seg === 'all'; }).map(function (k) { var p = C.plans[k];
-      return '<div class="card"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : fmt(p.price)) + '</div><div class="mut">' + esc(p.unit) + '</div><p class="mut">' + esc(p.note) + '</p><button data-p="' + k + '">Request this plan</button></div>'; }).join('');
+    return Object.keys(C.plans).filter(function (k) { var p = C.plans[k]; return !p.hidden && (p.seg === seg || p.seg === 'all'); }).map(function (k) { var p = C.plans[k];
+      return '<div class="card"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : fmt(p.price)) + '</div><div class="mut">' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</div><p class="mut">' + esc(p.note) + '</p><button data-p="' + k + '">Request this plan</button></div>'; }).join('');
   }
   function billing() {
     var oref = db.collection('partnerOrgs').doc(S.orgId), seg = S.org.type, mayBill = ['owner', 'admin', 'billing'].indexOf(S.role) > -1;
-    $('view').innerHTML = '<div class="card"><h3>Current plan</h3><div id="sub">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Plans for your organisation</h3><p class="mut">Proposed pricing, before VAT. Requesting a plan does not charge you. The first ' + C.pilot.slots + ' partners can join as founding pilots at ' + C.pilot.discountPct + '% off for ' + C.pilot.days + ' days; our team confirms eligibility. The Sentra-X team confirms terms and sends an invoice.</p><select id="b-cyc"><option value="monthly">Monthly</option><option value="annual">Annual (pay 10 months, get 12)</option></select>' + (S.org.type === 'hmo' ? '<input id="b-mem" type="number" min="1" placeholder="Expected number of enrolled members">' : '') + '<div class="plans">' + planCards(seg) + '</div></div>' : '') + '<div class="card"><h3>Invoices</h3><div id="inv"></div></div>';
+    $('view').innerHTML = '<div class="card"><h3>Current plan</h3><div id="sub">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Plans for your organisation</h3><p class="mut">Proposed pricing, before VAT. Requesting a plan does not charge you. The first ' + C.pilot.slots + ' partners can join as founding pilots at ' + C.pilot.discountPct + '% off for ' + C.pilot.days + ' days; our team confirms eligibility. The Sentra-X team confirms terms and sends an invoice.</p><select id="b-cyc"><option value="monthly">Monthly</option><option value="annual">Annual (pay 10 months, get 12)</option></select><p class="mut" style="margin:0 0 8px">The billing choice above applies to clinic, lab and HMO plans. Hospital, pharmacy, school and company plans are billed on the cycle shown on each plan.</p>' + (S.org.type === 'hmo' ? '<input id="b-mem" type="number" min="1" placeholder="Expected number of enrolled members">' : '') + '<div class="plans">' + planCards(seg) + '</div></div>' : '') + '<div class="card"><h3>Invoices</h3><div id="inv"></div></div>';
     if (mayBill) oref.collection('billing').get().then(function (s) { var sub = null, inv = []; s.forEach(function (d) { if (d.id === 'subscription') sub = d.data(); else inv.push(d.data()); });
       $('sub').innerHTML = sub ? '<div class="row"><span>' + esc((C.plans[sub.plan] || {}).name || sub.plan) + '<small>' + esc(sub.billing || '') + (sub.renewsAt ? ' \u00B7 renews ' + dd(sub.renewsAt) : '') + '</small></span>' + chip(sub.status) + '</div>' : '<p class="mut">No active plan.</p>';
       $('inv').innerHTML = inv.length ? inv.map(function (i) { return '<div class="row"><span>' + esc(i.ref || 'Invoice') + '<small>' + esc(i.desc || '') + ' \u00B7 ' + dd(i.at) + '</small></span><span>' + fmt(i.amount) + ' ' + chip(i.status) + '</span></div>'; }).join('') : '<p class="mut">No invoices yet.</p>'; }).catch(function (e) { $('sub').textContent = msgOf(e); });
     else { $('sub').innerHTML = '<p class="mut">Billing details are visible to owners, admins and billing users.</p>'; }
-    document.querySelectorAll('button[data-p]').forEach(function (b) { b.onclick = function () { var mem = S.org.type === 'hmo' ? Math.max(0, parseInt($('b-mem').value, 10) || 0) : 0; if (S.org.type === 'hmo' && b.getAttribute('data-p') !== 'enterprise' && !mem) { toast('Enter the expected number of enrolled members.'); return; } oref.collection('planRequests').add({ plan: b.getAttribute('data-p'), billing: $('b-cyc').value, members: mem, by: S.u.uid, at: Date.now(), status: 'pending' }).then(function () { audit(S.orgId, 'Requested plan ' + b.getAttribute('data-p')); toast('Request sent. We will contact you with terms and an invoice.'); }).catch(function (e) { toast(msgOf(e)); }); }; });
+    document.querySelectorAll('button[data-p]').forEach(function (b) { b.onclick = function () { var mem = S.org.type === 'hmo' ? Math.max(0, parseInt($('b-mem').value, 10) || 0) : 0; if (S.org.type === 'hmo' && b.getAttribute('data-p') !== 'enterprise' && !mem) { toast('Enter the expected number of enrolled members.'); return; } oref.collection('planRequests').add({ plan: b.getAttribute('data-p'), billing: (C.plans[b.getAttribute('data-p')] || {}).cycle || $('b-cyc').value, members: mem, by: S.u.uid, at: Date.now(), status: 'pending' }).then(function () { audit(S.orgId, 'Requested plan ' + b.getAttribute('data-p')); toast('Request sent. We will contact you with terms and an invoice.'); }).catch(function (e) { toast(msgOf(e)); }); }; });
   }
   function activity() {
     $('view').innerHTML = '<div class="card"><h3>Activity</h3><div id="ac">' + (isMgr() ? 'Loading\u2026' : '<p class="mut">The activity trail is visible to owners and admins.</p>') + '</div></div>';
@@ -233,8 +238,8 @@
       box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
       box.querySelectorAll('button[data-a]').forEach(function (b) { b.onclick = function () { var pl = b.getAttribute('data-pl'), pilot = b.getAttribute('data-pilot') === '1', bc = pilot ? 'monthly' : b.getAttribute('data-bc'), P = C.plans[pl] || {}, mb = Number(b.getAttribute('data-mb')) || 0, now = Date.now(), batch = db.batch();
         batch.update(oref.collection('planRequests').doc(b.getAttribute('data-a')), { status: 'approved' });
-        batch.set(oref.collection('billing').doc('subscription'), { plan: pl, billing: bc, status: 'active', activatedAt: now, renewsAt: now + (pilot ? C.pilot.days : (bc === 'annual' ? 365 : 30)) * 86400000, pilot: pilot, by: S.u.uid });
-        if (P.price) batch.set(oref.collection('billing').doc('inv_' + now), { ref: 'SX-' + now, desc: P.name + (pilot ? ' (founding pilot, ' + C.pilot.days + ' days, ' + C.pilot.discountPct + '% off)' : ' (' + bc + ')'), amount: Math.round(Math.max(P.min || 0, P.price * (P.min ? mb : 1)) * (pilot ? (1 - C.pilot.discountPct / 100) * Math.round(C.pilot.days / 30) : (bc === 'annual' ? C.annualMonthsPaid : 1))), status: 'draft', at: now, by: S.u.uid });
+        batch.set(oref.collection('billing').doc('subscription'), { plan: pl, billing: bc, status: 'active', activatedAt: now, renewsAt: now + (pilot ? C.pilot.days : (P.every ? (P.every === 12 ? 365 : P.every * 30) : (bc === 'annual' ? 365 : 30))) * 86400000, pilot: pilot, by: S.u.uid });
+        if (P.price) batch.set(oref.collection('billing').doc('inv_' + now), { ref: 'SX-' + now, desc: P.name + (pilot ? ' (founding pilot, ' + C.pilot.days + ' days, ' + C.pilot.discountPct + '% off)' : ' (' + bc + ')'), amount: P.every ? Math.round(pilot ? (P.price / P.every) * (1 - C.pilot.discountPct / 100) * Math.round(C.pilot.days / 30) : P.price) : Math.round(Math.max(P.min || 0, P.price * (P.min ? mb : 1)) * (pilot ? (1 - C.pilot.discountPct / 100) * Math.round(C.pilot.days / 30) : (bc === 'annual' ? C.annualMonthsPaid : 1))), status: 'draft', at: now, by: S.u.uid });
         batch.commit().then(function () { audit(id, 'Admin activated ' + pl); toast('Activated. Check the draft invoice amount before sending.'); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
       box.querySelectorAll('select[data-i]').forEach(function (s) { s.onchange = function () { if (!s.value) return; oref.collection('integrations').doc(s.getAttribute('data-i')).update({ status: s.value }).then(function () { audit(id, 'Admin set connection ' + s.value); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
     }).catch(function (e) { box.innerHTML = '<div class="card">' + esc(msgOf(e)) + '</div>'; });

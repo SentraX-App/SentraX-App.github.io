@@ -140,7 +140,7 @@
     storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9"
   });
   var auth = firebase.auth(), db = firebase.firestore();
-  var PLANS = { normal: { name: 'Normal', seats: 1, price: 2000 }, duo: { name: 'Duo', seats: 2, price: 3000, promoPrice: 1500 }, family: { name: 'Family', seats: 6, price: 6000 } };
+  var PLANS = { normal: { name: 'Normal', seats: 1, price: 2000, yearly: 21250 }, duo: { name: 'Duo', seats: 2, price: 3000, yearly: 34999, promoPrice: 1500 }, family: { name: 'Family', seats: 6, price: 6000, yearly: 70000 }, tele: { name: 'Telemedicine', seats: 1, price: 550, yearly: 6000 } };
   var PERIOD_MS = 30 * 86400000, PROMO_LIMIT = 5;
   var me = { user: null, doctor: null, admin: null }, unsubs = [], cur = null, promo = null;
 
@@ -349,7 +349,7 @@
     creBusy = true; lastStatsAt = Date.now();
     Promise.all(creators.map(function (c) {
       return Promise.all([db.collection('referrals').where('code', '==', c.code).get(), db.collection('conversions').where('code', '==', c.code).get()]).then(function (r) {
-        var st = { signups: r[0].size, installs: 0, paid: 0, renewals: 0, revenue: 0, plans: { normal: 0, duo: 0, family: 0 }, people: [] }, paidUids = {};
+        var st = { signups: r[0].size, installs: 0, paid: 0, renewals: 0, revenue: 0, plans: { normal: 0, duo: 0, family: 0, tele: 0 }, people: [] }, paidUids = {};
         r[1].forEach(function (d) { var x = d.data(); st.revenue += Number(x.amount) || 0; if (x.uid) paidUids[x.uid] = true; if (x.isFirst) { st.paid++; if (st.plans[x.plan] !== undefined) st.plans[x.plan]++; } else st.renewals++; });
         r[0].forEach(function (d) { var x = d.data(); if (x.installedAt) st.installs++; st.people.push({ at: x.at || x.linkAt || 0, app: !!x.installedAt, paid: !!paidUids[d.id] }); });
         st.people.sort(function (a, b) { return b.at - a.at; }); st.people = st.people.slice(0, 200);   // anonymous rows only: no name, email, plan or amount
@@ -372,7 +372,7 @@
         '<div class="linkrow"><code>' + esc(link) + '</code><button class="ghost" data-a="copy" data-t="' + esc(link) + '" data-l="Link">Copy link</button></div>' +
         (s ? '<div class="stats"><div class="stat"><b>' + s.signups + '</b><span>Sign-ups</span></div><div class="stat"><b>' + s.installs + '</b><span>Installs</span></div><div class="stat"><b>' + s.paid + '</b><span>Paid plans</span></div><div class="stat"><b>' + s.renewals + '</b><span>Renewals</span></div></div>' +
           '<div style="margin-top:10px;font-size:13.5px;color:var(--mut);line-height:1.6;">Paid by their people (approved): <b style="color:#f8fafc;">' + fmt(s.revenue) + '</b>' + (pct ? ' \u00B7 ' + pct + '% share = <b style="color:#6ee7b7;">' + fmt(Math.round(s.revenue * pct / 100)) + '</b> (estimate)' : '') +
-          '<br>Plans: Normal ' + s.plans.normal + ', Duo ' + s.plans.duo + ', Family ' + s.plans.family + '</div>' : '<div style="margin-top:10px;color:var(--mut);font-size:13px;">Loading totals\u2026</div>') +
+          '<br>Plans: Normal ' + s.plans.normal + ', Duo ' + s.plans.duo + ', Family ' + s.plans.family + ', Telemedicine ' + s.plans.tele + '</div>' : '<div style="margin-top:10px;color:var(--mut);font-size:13px;">Loading totals\u2026</div>') +
         (c.statsToken ? '<div class="linkrow"><code>' + esc(reportFor(c.statsToken)) + '</code><button class="ghost" data-a="copy" data-t="' + esc(reportFor(c.statsToken)) + '" data-l="Report link">Copy report link</button></div><div style="font-size:12px;color:var(--mut);margin-top:6px;">The report link shows the creator their totals only. It never shows names, emails or amounts.</div>' : '') + '</div>';
     });
     h += '<div style="text-align:center;"><button class="ghost" id="cre-refresh">Refresh totals</button></div>';
@@ -424,11 +424,11 @@
   function approve(ref, btn) {
     var c = claims.filter(function (x) { return x.reference === ref; })[0]; if (!c) return;
     var pl = PLANS[c.plan]; if (!pl) { toast('Unknown plan on this payment.'); return; }
-    var promoLeft = promo ? Math.max(0, (promo.limit || 0) - (promo.claimed || 0)) : 0, wantsPromo = c.plan === 'duo' && c.promo, usePromo = wantsPromo && promoLeft > 0;
-    var expected = usePromo ? pl.promoPrice : pl.price;
+    var promoLeft = promo ? Math.max(0, (promo.limit || 0) - (promo.claimed || 0)) : 0, yearly = c.cycle === 'yearly', wantsPromo = !yearly && c.plan === 'duo' && c.promo, usePromo = wantsPromo && promoLeft > 0;
+    var expected = yearly ? pl.yearly : (usePromo ? pl.promoPrice : pl.price), periodMs = yearly ? 365 * 86400000 : PERIOD_MS;
     if (wantsPromo && !usePromo && !window.confirm('The launch offer is already full, so the Duo price is ' + fmt(pl.price) + ' but they paid ' + fmt(c.amount) + '. Approve anyway?')) return;
     if (c.amount < expected && !(wantsPromo && !usePromo) && !window.confirm('They paid ' + fmt(c.amount) + ' but this plan costs ' + fmt(expected) + '. Approve anyway?')) return;
-    if (!window.confirm('Approve ' + (c.userName || 'this patient') + '\u2019s ' + pl.name + ' plan for 30 days?\n\nConfirm the reference ' + c.reference + ' is in Paystack first.')) return;
+    if (!window.confirm('Approve ' + (c.userName || 'this patient') + '\u2019s ' + pl.name + ' plan for ' + (yearly ? '1 year' : '30 days') + '?\n\nConfirm the reference ' + c.reference + ' is in Paystack first.')) return;
     btn.disabled = true;
     var entRef = db.collection('entitlements').doc(c.uid), claimRef = db.collection('paymentClaims').doc(ref), promoRef = db.collection('promos').doc('duo'), refRef = db.collection('referrals').doc(c.uid), convRef = db.collection('conversions').doc(ref);
     db.runTransaction(function (tx) {
@@ -439,7 +439,7 @@
         var base = prev && prev.status === 'active' && prev.expiresAt > now ? prev.expiresAt : now;
         var members = (prev && prev.memberUids ? prev.memberUids.filter(function (u) { return u !== c.uid; }) : []).slice(0, Math.max(0, pl.seats - 1)); members.unshift(c.uid);
         var names = {}; members.forEach(function (u) { if (prev && prev.memberNames && prev.memberNames[u]) names[u] = prev.memberNames[u]; });
-        tx.set(entRef, { ownerUid: c.uid, ownerName: c.userName || '', ownerEmail: c.email || '', plan: c.plan, seats: pl.seats, status: 'active', startedAt: prev && prev.startedAt ? prev.startedAt : now, expiresAt: base + PERIOD_MS, memberUids: members, memberNames: names, lastRef: ref, lastAmount: c.amount, promo: !!((prev && prev.promo) || promoOk), updatedAt: now });
+        tx.set(entRef, { ownerUid: c.uid, ownerName: c.userName || '', ownerEmail: c.email || '', plan: c.plan, seats: pl.seats, status: 'active', startedAt: prev && prev.startedAt ? prev.startedAt : now, expiresAt: base + periodMs, cycle: yearly ? 'yearly' : 'monthly', memberUids: members, memberNames: names, lastRef: ref, lastAmount: c.amount, promo: !!((prev && prev.promo) || promoOk), updatedAt: now });
         tx.update(claimRef, { status: 'approved', processedAt: now, processedBy: me.user.uid });
         if (promoOk) tx.set(promoRef, { limit: pr.limit, claimed: (pr.claimed || 0) + 1 }, { merge: true });
         // If this person came through a creator's link, record the paid plan for that creator. A first payment and a renewal are kept apart.
