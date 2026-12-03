@@ -27,6 +27,7 @@
   .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; } .card h3 { margin:0 0 10px; font-size:15px; color:var(--blue2); }
   .row { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--line); } .row:last-child { border-bottom:0; } .row small { display:block; color:var(--mut); }
   .chip { font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:999px; background:rgba(96,165,250,0.18); color:#bfdbfe; } .chip.g { background:rgba(52,211,153,.18); color:#6ee7b7; } .chip.a { background:rgba(251,191,36,.18); color:#fde68a; } .chip.r { background:rgba(248,113,113,.18); color:#fca5a5; }
+  .inc { list-style:none; margin:10px 0 0; padding:0; } .inc li { position:relative; padding:3px 0 3px 20px; font-size:13px; line-height:1.4; color:#cbd5e1; } .inc li::before { content:"\2713"; position:absolute; left:0; color:#34d399; font-weight:800; }
   .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; } .plans .card { margin:0; }
   .toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#0f172a; border:1px solid var(--line); padding:11px 16px; border-radius:12px; font-size:14px; display:none; z-index:50; max-width:90%; }
   .warn { color:var(--amber); font-size:13.5px; }
@@ -201,9 +202,10 @@
     oref.collection('integrations').orderBy('at', 'desc').get().then(function (s) { $('il').innerHTML = s.empty ? '<p class="mut">No connections requested yet.</p>' : s.docs.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind.toUpperCase()) + '<small>' + esc(x.baseUrl || 'No URL') + (x.adminNote ? ' \u2014 ' + esc(x.adminNote) : '') + '</small></span>' + chip(x.status) + '</div>'; }).join(''); }).catch(function (e) { $('il').textContent = msgOf(e); });
     if ($('n-go')) $('n-go').onclick = function () { oref.collection('integrations').add({ kind: $('n-kind').value, baseUrl: $('n-url').value.trim(), note: $('n-note').value.trim(), status: 'requested', by: S.u.uid, at: Date.now() }).then(function () { audit(S.orgId, 'Requested ' + $('n-kind').value + ' connection'); integrations(); }).catch(function (e) { toast(msgOf(e)); }); };
   }
+  function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="mut" style="margin:8px 0 12px">' + esc(p.pay) + '</p>' : '') : '<p class="mut">' + esc(p.note) + '</p>'; }
   function planCards(seg) {
     return Object.keys(C.plans).filter(function (k) { var p = C.plans[k]; return !p.hidden && (p.seg === seg || p.seg === 'all'); }).map(function (k) { var p = C.plans[k];
-      return '<div class="card"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : fmt(p.price)) + '</div><div class="mut">' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</div><p class="mut">' + esc(p.note) + '</p><button data-p="' + k + '">Request this plan</button></div>'; }).join('');
+      return '<div class="card"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : fmt(p.price)) + '</div><div class="mut">' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</div>' + planBody(p) + '<button data-p="' + k + '">Request this plan</button></div>'; }).join('');
   }
   function billing() {
     var oref = db.collection('partnerOrgs').doc(S.orgId), seg = S.org.type, mayBill = ['owner', 'admin', 'billing'].indexOf(S.role) > -1;

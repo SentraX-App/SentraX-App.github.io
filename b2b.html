@@ -24,6 +24,9 @@
   .price { font-size:28px; font-weight:800; line-height:1.15; color:#f8fafc; margin:10px 0 0; letter-spacing:-0.3px; } .price small { font-size:12.5px; font-weight:500; color:var(--mut); display:block; margin-top:3px; letter-spacing:0; }
   .alt { margin-top:8px; font-size:12.5px; font-weight:600; color:var(--green); }
   .plan p { margin-top:12px; line-height:1.5; }
+  .inc { list-style:none; margin:14px 0 0; padding:0; } .inc li { position:relative; padding:4px 0 4px 22px; font-size:14px; line-height:1.4; color:#cbd5e1; } .inc li::before { content:"\2713"; position:absolute; left:0; top:4px; color:var(--green); font-weight:800; }
+  .plan .pay { margin-top:auto; padding-top:12px; border-top:1px solid var(--line); font-size:13px; }
+  .inc + .pay { margin-top:14px; }
   h3.pg { margin:30px 0 2px; font-size:18px; } .pgs { margin-bottom:10px; } .plan { display:flex; flex-direction:column; }
   .tag { font-size:11.5px; color:var(--green); font-weight:700; }
   .card:has(table) { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); } th { color:var(--mut); font-weight:600; }
@@ -82,7 +85,8 @@
     ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
   ];
   $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
-  function planCard(p) { return '<div class="card plan"><h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : fmt(p.price)) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.price != null && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '') + '<p>' + esc(p.note) + '</p></div>'; }
+  function planCard(p) { return '<div class="card plan"><h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : fmt(p.price)) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.price != null && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '') + planBody(p) + '</div>'; }
+  function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="pay">' + esc(p.pay) + '</p>' : '') : '<p>' + esc(p.note) + '</p>'; }
   function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return !p.hidden && p.seg === t && (!g || p.group === g); }); }
   function block(title, blurb, ps) { return '<h3 class="pg">' + esc(title) + '</h3><p class="sub pgs">' + esc(blurb) + '</p><div class="grid">' + ps.map(planCard).join('') + '</div>'; }
   $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'pharmacy', 'hmo'].map(function (t) { return block(C.types[t], C.typeBlurb[t], plansOf(t)); }).join('') +

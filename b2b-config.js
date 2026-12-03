@@ -53,35 +53,51 @@ window.SX_B2B = {
   ]
 };
 
-/* ---- Tiered plans from the pricing tier list: hospitals, pharmacies, schools and companies. ----
+/* ---- Tiered plans: hospitals, pharmacies, schools and companies. ----
  * Each plan is the fee PER PAYMENT after the volume discount, billed every `every` months (1 monthly, 2 bimonthly, 3 quarterly, 6 semi-annual,
- * 12 annual). `gross` is the list amount before discount. Edit the rows below to change a price; everything else is calculated. */
+ * 12 annual). `gross` is the list amount before discount. No plan is priced below N400,000 per payment.
+ * `includes` is the list shown on the plan card: the first line is the size of organisation the tier is for. Only list what Sentra-X can deliver. */
 (function (C) {
   var UNIT = { 1: 'per month', 2: 'every 2 months', 3: 'every 3 months', 6: 'every 6 months', 12: 'per year' };
   var CYCLE = { 1: 'monthly', 2: 'bimonthly', 3: 'quarterly', 6: 'semiannual', 12: 'annual' };
   var WORD = { 1: 'monthly', 2: 'every 2 months', 3: 'quarterly', 6: 'every 6 months', 12: 'annually' };
   function n(v) { return C.currency + Number(v).toLocaleString('en-NG'); }
-  function add(id, seg, group, name, who, gross, disc, every) {
+  function add(id, seg, group, name, gross, disc, every, includes) {
     var fee = Math.round(gross * (100 - disc) / 100), yearly = fee * 12 / every;
+    var pay = (disc ? n(gross) + ' less ' + disc + '% = ' + n(fee) + ' ' : n(fee) + ' ') + 'paid ' + WORD[every] + (every === 12 ? '.' : ', ' + n(yearly) + ' a year.');
     C.plans[id] = { seg: seg, group: group, name: name, price: fee, gross: gross, discountPct: disc, every: every, unit: UNIT[every], cycle: CYCLE[every], yearly: yearly,
-      note: who + '. ' + (disc ? n(gross) + ' less ' + disc + '% = ' + n(fee) + ' ' : n(fee) + ' ') + 'paid ' + WORD[every] + ', ' + n(yearly) + ' a year.' };
+      includes: includes, pay: pay, note: includes[0] + '. ' + pay };
   }
-  add('hospital_t1', 'hospital', 'hospital', 'Hospital 1-50 patients',    'Up to 50 linked patients',   450000,  5,   1);
-  add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients',  '51 to 150 linked patients',  1500000, 7.5, 2);
-  add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients',    'More than 150 linked patients', 3300000, 10, 3);
-  add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 'Verified pharmacy listing, billed each month', 36000,  0, 1);
-  add('pharmacy_yearly',  'pharmacy', 'pharmacy', 'Pharmacy Yearly',  'Verified pharmacy listing, billed once a year', 432000, 5, 12);
-  add('school_t1', 'workplace', 'school', 'School 1-25 staff',    'Up to 25 staff',     75000,  5,   1);
-  add('school_t2', 'workplace', 'school', 'School 26-100 staff',  '26 to 100 staff',    300000, 7.5, 2);
-  add('school_t3', 'workplace', 'school', 'School 101+ staff',    'More than 100 staff', 300000, 10,  3);
-  add('company_t1', 'workplace', 'company', 'Company 1-10',        'Companies with 1 to 10 people',      30000,    2,   1);
-  add('company_t2', 'workplace', 'company', 'Company 11-50',       'Companies with 11 to 50 people',     150000,   5,   2);
-  add('company_t3', 'workplace', 'company', 'Company 51-200',      'Companies with 51 to 200 people',    600000,   5.5, 3);
-  add('company_t4', 'workplace', 'company', 'Company 201-500',     'Companies with 201 to 500 people',   1500000,  6,   3);
-  add('company_t5', 'workplace', 'company', 'Company 501-1,000',   'Companies with 501 to 1,000 people', 3000000,  6.8, 3);
-  add('company_t6', 'workplace', 'company', 'Company 1,001-5,000', 'Companies with 1,001 to 5,000 people', 15000000, 7.9, 6);
-  add('company_t7', 'workplace', 'company', 'Company 5,001-10,000','Companies with 5,001 to 10,000 people', 30000000, 8.5, 6);
-  add('company_t8', 'workplace', 'company', 'Company 10,001+',     'Companies with over 10,000 people',  30003000, 10,  12);
+  var HOSP = ['Patient-consented sharing of records', 'Secure document uploads and structured imports', 'Caregiver follow-up updates for patients who opt in'];
+  add('hospital_t1', 'hospital', 'hospital', 'Hospital 1-50 patients', 450000, 5, 1, ['Up to 50 linked patients', '10 staff accounts', '500 SMS a month'].concat(HOSP, ['Email support']));
+  add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients', 1500000, 7.5, 2, ['51 to 150 linked patients', '25 staff accounts', '1,500 SMS a month'].concat(HOSP, ['Monthly adherence and alert summary', 'Priority email support']));
+  add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients', 3300000, 10, 3, ['151 or more linked patients', '60 staff accounts', '4,000 SMS a month'].concat(HOSP, ['Monthly adherence and alert summary', 'EMR connection available (one-time setup fee applies)', 'Priority support with a named contact']));
+
+  var PHARM = ['1 outlet and 3 staff accounts', '200 SMS a month', 'Verified Sentra-X partner pharmacy listing', 'Refill-request inbox as the pharmacy network rolls out', 'Medicine availability and price updates as they roll out', 'Prescriptions always verified and dispensed by your pharmacist', 'Email support'];
+  add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 400000, 0, 1, PHARM.concat(['Pay month by month, cancel any time']));
+  add('pharmacy_yearly', 'pharmacy', 'pharmacy', 'Pharmacy Yearly', 4800000, 5, 12, PHARM.concat(['Save ' + n(240000) + ' a year compared with monthly billing', 'One payment, no monthly renewals']));
+
+  var GRP = ['Health reminders for members', 'Consented group health updates', 'Blood pressure and heart-rate records for each member'];
+  add('school_t1', 'workplace', 'school', 'School 1-25 staff', 440000, 5, 1, ['Up to 25 staff members', '3 coordinator accounts', '300 SMS a month'].concat(GRP, ['Email support']));
+  add('school_t2', 'workplace', 'school', 'School 26-100 staff', 1300000, 7.5, 2, ['26 to 100 staff members', '6 coordinator accounts', '1,000 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Priority email support']));
+  add('school_t3', 'workplace', 'school', 'School 101+ staff', 2700000, 10, 3, ['101 or more staff members', '12 coordinator accounts', '2,500 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Priority support with a named contact']));
+
+  add('company_t1', 'workplace', 'company', 'Company 1-10', 410000, 2, 1, ['Up to 10 people', '2 coordinator accounts', '300 SMS a month'].concat(GRP, ['Email support']));
+  add('company_t2', 'workplace', 'company', 'Company 11-50', 1600000, 5, 2, ['11 to 50 people', '4 coordinator accounts', '1,000 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Email support']));
+  add('company_t3', 'workplace', 'company', 'Company 51-200', 4500000, 5.5, 3, ['51 to 200 people', '6 coordinator accounts', '3,000 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Priority email support']));
+  add('company_t4', 'workplace', 'company', 'Company 201-500', 9000000, 6, 3, ['201 to 500 people', '10 coordinator accounts', '8,000 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Onboarding session for your team', 'Priority support']));
+  add('company_t5', 'workplace', 'company', 'Company 501-1,000', 16500000, 6.8, 3, ['501 to 1,000 people', '15 coordinator accounts', '15,000 SMS a month'].concat(GRP, ['Scheduled group health summaries', 'Onboarding session for your team', 'Priority support with a named contact']));
+  add('company_t6', 'workplace', 'company', 'Company 1,001-5,000', 72000000, 7.9, 6, ['1,001 to 5,000 people', '30 coordinator accounts', '50,000 SMS a month'].concat(GRP, ['Scheduled population reports', 'Onboarding for your team and sites', 'Priority support with a named contact']));
+  add('company_t7', 'workplace', 'company', 'Company 5,001-10,000', 120000000, 8.5, 6, ['5,001 to 10,000 people', '50 coordinator accounts', '100,000 SMS a month'].concat(GRP, ['Scheduled population reports', 'Onboarding for your team and sites', 'Priority support with a named contact']));
+  add('company_t8', 'workplace', 'company', 'Company 10,001+', 360000000, 10, 12, ['10,001 or more people', '100 coordinator accounts', '200,000 SMS a month'].concat(GRP, ['Scheduled population reports', 'Onboarding for your team and sites', 'Priority support with a named contact']));
+
+  // Clinic and lab plans keep their own prices; the same facts are listed as ticks so every card reads the same way.
+  var P = C.plans;
+  P.clinic_starter.includes = ['2 staff accounts', '300 linked patients', '100 SMS a month', 'Secure uploads and structured imports', 'Patient-consented sharing of records'];
+  P.clinic_plus.includes    = ['6 staff accounts', '1,500 linked patients', '500 SMS a month', 'Secure uploads and structured imports', 'Caregiver follow-up updates for patients who opt in'];
+  P.lab_starter.includes    = ['1 branch', '1,000 results and 300 SMS a month', 'Delivery by secure upload or CSV', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(40) + ' each'];
+  P.lab_connect.includes    = ['Up to 3 branches', '5,000 results and 1,500 SMS a month', 'Pushed from your LIS by API or HL7', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(30) + ' each'];
+  P.lab_network.includes    = ['Up to 10 branches', '25,000 results and 4,000 SMS a month', 'Branded patient delivery', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(20) + ' each'];
   // keep Enterprise last
   var e = C.plans.enterprise; delete C.plans.enterprise; C.plans.enterprise = e;
 })(window.SX_B2B);
