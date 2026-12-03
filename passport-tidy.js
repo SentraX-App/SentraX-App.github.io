@@ -41,8 +41,8 @@
     if (label._sx) return;
     var key = String(label.textContent || '').trim().toLowerCase();
     var meta = document.createElement('span'), chev = document.createElement('span');
-    meta.style.cssText = 'margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;color:#94a3b8;font-size:12px;';
-    chev.style.cssText = 'font-size:11px;color:#93c5fd;'; chev.setAttribute('aria-hidden', 'true');
+    meta.style.cssText = 'margin-left:auto;font-weight:500;text-transform:none;letter-spacing:0;color:#94a3b8;font-size:13.5px;';
+    chev.style.cssText = 'font-size:13px;color:#93c5fd;'; chev.setAttribute('aria-hidden', 'true');
     label._sx = { key: key, stop: stop, meta: meta, chev: chev, summary: !!summary };
     label.style.cssText += 'display:flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent;';
     label.setAttribute('role', 'button'); label.setAttribute('tabindex', '0');

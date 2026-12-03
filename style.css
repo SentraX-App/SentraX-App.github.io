@@ -1363,10 +1363,21 @@ nav button.active .icon { filter: none; }
 .hr-right .hr-link.hr-close { width: 44px; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 
-/* ---- Passport: tidy folded sections (compact headers, rounded focus ring instead of a square box) ---- */
-.pp-section-label[role="button"] { margin: 0; padding: 12px 6px; min-height: 48px; box-sizing: border-box; border-radius: 10px; outline: none; user-select: none; }
-.pp-section-label[role="button"] + * { margin-top: 6px; }
-.pp-section-label[role="button"]:active { background: rgba(255,255,255,0.05); }
-.pp-section-label[role="button"]:focus { outline: none; }
-.pp-section-label[role="button"]:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
-.pp-section-label-first[role="button"] { border-top: none; }
+/* ---- Passport: clean, even, readable (folded sections, labels, fields) ---- */
+/* Section headers: same height and spacing every time, straight divider lines, no square focus box */
+#passport-screen .pp-section-label[role="button"] { margin: 0; padding: 14px 6px; min-height: 52px; box-sizing: border-box; border-radius: 0; border-top: 1px solid rgba(255,255,255,0.10); font-size: 14px; letter-spacing: 0.5px; line-height: 1.2; outline: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#passport-screen .pp-section-label-first[role="button"] { border-top: none; }
+#passport-screen button + .pp-section-label[role="button"] { margin-top: 14px; }
+#passport-screen .pp-section-label[role="button"]:active { background: rgba(255,255,255,0.05); }
+#passport-screen .pp-section-label[role="button"]:focus { outline: none; }
+#passport-screen .pp-section-label[role="button"]:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+/* the empty status line under "Add a record" no longer leaves a gap */
+#sx-rec-note { min-height: 0 !important; margin: 0 !important; }
+#sx-rec-note:empty { display: none !important; }
+#sx-rec-note:not(:empty) { margin: 8px 0 !important; }
+/* readable text: field labels, the helper line, intro copy */
+#passport-screen .card > label { display: block; margin: 14px 0 2px; font-size: 14px !important; font-weight: 600; line-height: 1.3; color: #93c5fd !important; }
+#passport-screen #pp-form-label { font-size: 14px !important; margin: 0 0 10px !important; letter-spacing: 0.2px; }
+#passport-screen .card > p:not(.pp-section-label) { font-size: 14.5px !important; line-height: 1.5; }
+#passport-screen .card input, #passport-screen .card select { min-height: 50px; font-size: 16px; }
+#passport-screen #pp-saved-note { font-size: 14px !important; }
