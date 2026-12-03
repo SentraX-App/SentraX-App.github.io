@@ -53,7 +53,6 @@
   <h2 id="pricing">Pricing</h2>
   <p class="sub">Pricing in Naira, before VAT. Hospital, pharmacy, school and company plans show the fee per payment with the volume discount already applied. Clinic, lab and HMO plans can be billed annually (pay 10 months, get 12). Final terms are confirmed in writing before anything is charged.</p>
   <div id="plans"></div>
-  <div class="card" id="pilot" style="border-color:rgba(52,211,153,.4);margin-top:22px"></div>
   <p class="note" id="smsnote"></p>
   <h2>One-time integration fees</h2>
   <div class="card"><table><thead><tr><th>Service</th><th>From</th><th>Notes</th></tr></thead><tbody id="impl"></tbody></table></div>
@@ -95,7 +94,6 @@
     block('Schools', 'Priced by number of staff. Churches and other community groups can ask us which tier fits.', plansOf('workplace', 'school')) +
     block('Companies', 'Companies managing the health vitals of their people (blood pressure, heart rate), priced by company size.', plansOf('workplace', 'company')) +
     block('Larger groups and government', C.typeBlurb.gov, [C.plans.enterprise]);
-  $('pilot').innerHTML = '<h3>Founding partner pilot</h3><p>The first ' + C.pilot.slots + ' organisations to join pay ' + C.pilot.discountPct + '% less for the first ' + C.pilot.days + ' days, with standard onboarding waived. In return we agree a named pilot with you: clear goals, a review at the end, and honest results. Pharmacy network features such as refill requests and reported availability roll out with pilot pharmacies first.</p>';
   $('smsnote').textContent = 'Text messages (SMS) beyond a plan\u2019s monthly bundle are billed at ' + fmt(C.smsOverage) + ' each. Email, WhatsApp and in-app alerts are not charged per message.';
   $('impl').innerHTML = C.implementation.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + (r.from ? fmt(r.from) : 'Included') + '</td><td>' + esc(r.note) + '</td></tr>'; }).join('');
   $('l-type').innerHTML = '<option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('');

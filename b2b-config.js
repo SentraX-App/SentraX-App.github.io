@@ -15,8 +15,7 @@
 window.SX_B2B = {
   currency: '\u20A6', annualMonthsPaid: 10,   // pay 10 months, get 12 on annual billing
   smsOverage: 30,
-  // Founding-partner pilot: the first few organisations pay a reduced rate for a fixed period in return for a named pilot with agreed goals.
-  pilot: { discountPct: 50, days: 90, slots: 5 },
+
   // Pioneer pharmacies: our first two partner pharmacies join free by invitation only (the only exception to the N400,000 minimum).
   // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
   pioneer: { slots: 2 },                              // per extra SMS beyond a plan's bundle
