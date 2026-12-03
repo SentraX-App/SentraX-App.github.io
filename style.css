@@ -1153,12 +1153,12 @@ body:has(#care-screen.active) #greeting { display: none; }
 .care-ribbon.alt { background: #34d399; color: #052e16; }
 .care-plan-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .care-who { font-size: 13px; color: #94a3b8; margin-top: 2px; }
-.care-price { font-size: 24px; font-weight: 800; color: #f8fafc; text-align: right; white-space: nowrap; }
-.care-price span { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-top: -2px; }
+.care-price { font-size: 24px; line-height: 1.1; font-weight: 800; color: #f8fafc; text-align: right; white-space: nowrap; }
+.care-price span { display: block; font-size: 12px; line-height: 1.2; font-weight: 600; color: #94a3b8; margin-top: 4px; }
 .care-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .care-meta span { font-size: 12px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,0.08); padding: 5px 10px; border-radius: 999px; }
 .care-plan-facts { list-style: none; margin: 12px 0 0; padding: 0; }
-.care-plan-facts li { position: relative; padding: 3px 0 3px 18px; font-size: 13px; line-height: 1.4; color: #cbd5e1; }
+.care-plan-facts li { position: relative; padding: 4px 0 4px 18px; font-size: 13px; line-height: 1.4; color: #cbd5e1; }
 .care-plan-facts li::before { content: ""; position: absolute; left: 3px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; }
 .care-allow { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.10); }
 .care-allow-title { font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }

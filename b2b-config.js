@@ -30,13 +30,13 @@ window.SX_B2B = {
   },
   roles: { owner: 'Owner', admin: 'Admin', staff: 'Staff', billing: 'Billing' },
   plans: {
-    clinic_starter: { seg: 'clinic',   name: 'Clinic Starter', price: 120000, unit: 'per month', sms: 100,  patients: 300,   note: '2 staff accounts, 300 linked patients, 100 SMS a month, secure uploads and structured imports.' },
-    clinic_plus:    { seg: 'clinic',   name: 'Clinic Plus',    price: 220000, unit: 'per month', sms: 500,  patients: 1500,  note: '6 staff accounts, 1,500 linked patients, 500 SMS a month, caregiver follow-up updates for patients who opt in.' },
+    clinic_starter: { seg: 'clinic',   name: 'Clinic Starter', price: 400000, unit: 'per month', sms: 100,  patients: 300,   note: '2 staff accounts, 300 linked patients, 100 SMS a month, secure uploads and structured imports.' },
+    clinic_plus:    { seg: 'clinic',   name: 'Clinic Plus',    price: 750000, unit: 'per month', sms: 500,  patients: 1500,  note: '6 staff accounts, 1,500 linked patients, 500 SMS a month, caregiver follow-up updates for patients who opt in.' },
     hospital_std:   { seg: 'hospital', hidden: true, name: 'Hospital Standard', price: 450000,  unit: 'per month', sms: 2000, patients: 5000,  note: 'Up to 100 beds, 20 staff accounts, 5,000 linked patients, 2,000 SMS a month, read-only FHIR R4 connection to your EMR.' },
     hospital_plus:  { seg: 'hospital', hidden: true, name: 'Hospital Plus',  price: 1200000, unit: 'per month', sms: 6000, patients: 20000, note: '100 to 300 beds, 60 staff accounts, 20,000 linked patients, 6,000 SMS a month, FHIR and HL7 connections, priority support.' },
-    lab_starter:    { seg: 'lab',      name: 'Lab Starter',    price: 110000, unit: 'per month', sms: 300,  patients: 1000,  note: 'One branch, 1,000 results and 300 SMS a month by secure upload or CSV. Extra results \u20A640 each.' },
-    lab_connect:    { seg: 'lab',      name: 'Lab Connect',    price: 250000, unit: 'per month', sms: 1500, patients: 5000,  note: 'Up to 3 branches, 5,000 results and 1,500 SMS a month pushed from your LIS by API or HL7. Extra results \u20A630 each.' },
-    lab_network:    { seg: 'lab',      name: 'Lab Network',    price: 600000, unit: 'per month', sms: 4000, patients: 25000, note: 'Up to 10 branches, 25,000 results and 4,000 SMS a month, branded patient delivery. Extra results \u20A620 each.' },
+    lab_starter:    { seg: 'lab',      name: 'Lab Starter',    price: 400000, unit: 'per month', sms: 300,  patients: 1000,  note: 'One branch, 1,000 results and 300 SMS a month by secure upload or CSV. Extra results \u20A640 each.' },
+    lab_connect:    { seg: 'lab',      name: 'Lab Connect',    price: 850000, unit: 'per month', sms: 1500, patients: 5000,  note: 'Up to 3 branches, 5,000 results and 1,500 SMS a month pushed from your LIS by API or HL7. Extra results \u20A630 each.' },
+    lab_network:    { seg: 'lab',      name: 'Lab Network',    price: 2000000, unit: 'per month', sms: 4000, patients: 25000, note: 'Up to 10 branches, 25,000 results and 4,000 SMS a month, branded patient delivery. Extra results \u20A620 each.' },
     pharmacy_starter: { seg: 'pharmacy', hidden: true, name: 'Pharmacy Starter', price: 35000, unit: 'per month', sms: 100, patients: 200, fixed: 15000, note: '1 outlet, 2 staff accounts, 100 SMS a month, a verified listing and a refill-request inbox as the pharmacy network rolls out.' },
     pharmacy_plus:    { seg: 'pharmacy', hidden: true, name: 'Pharmacy Plus',    price: 90000, unit: 'per month', sms: 400, patients: 500, fixed: 25000, note: 'Up to 5 outlets, 6 staff accounts, 400 SMS a month, medicine and price updates, order and collection tracking as they roll out.' },
     hmo_starter:    { seg: 'hmo',      name: 'HMO Starter',    price: 450,    unit: 'per enrolled member per month', min: 1000000, smsPerMember: 1, note: 'Up to 10,000 members. Minimum \u20A61,000,000 a month. 1 SMS per member a month pooled. Member-consented updates and anonymised adherence insight.' },
@@ -66,9 +66,9 @@ window.SX_B2B = {
     C.plans[id] = { seg: seg, group: group, name: name, price: fee, gross: gross, discountPct: disc, every: every, unit: UNIT[every], cycle: CYCLE[every], yearly: yearly,
       note: who + '. ' + (disc ? n(gross) + ' less ' + disc + '% = ' + n(fee) + ' ' : n(fee) + ' ') + 'paid ' + WORD[every] + ', ' + n(yearly) + ' a year.' };
   }
-  add('hospital_t1', 'hospital', 'hospital', 'Hospital 1-50 patients',    'Up to 50 linked patients',   150000,  5,   1);
-  add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients',  '51 to 150 linked patients',  450000,  7.5, 2);
-  add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients',    'More than 150 linked patients', 450000, 10, 3);
+  add('hospital_t1', 'hospital', 'hospital', 'Hospital 1-50 patients',    'Up to 50 linked patients',   450000,  5,   1);
+  add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients',  '51 to 150 linked patients',  1500000, 7.5, 2);
+  add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients',    'More than 150 linked patients', 3300000, 10, 3);
   add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 'Verified pharmacy listing, billed each month', 36000,  0, 1);
   add('pharmacy_yearly',  'pharmacy', 'pharmacy', 'Pharmacy Yearly',  'Verified pharmacy listing, billed once a year', 432000, 5, 12);
   add('school_t1', 'workplace', 'school', 'School 1-25 staff',    'Up to 25 staff',     75000,  5,   1);
