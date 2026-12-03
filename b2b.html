@@ -28,6 +28,8 @@
   .plan .pay { margin-top:auto; padding-top:12px; border-top:1px solid var(--line); font-size:13px; }
   .inc + .pay { margin-top:14px; }
   h3.pg { margin:30px 0 2px; font-size:18px; } .pgs { margin-bottom:10px; } .plan { display:flex; flex-direction:column; }
+  .callout { margin:6px 0 14px; padding:12px 14px; border:1px solid rgba(52,211,153,.4); background:rgba(52,211,153,.08); border-radius:14px; font-size:14px; line-height:1.5; color:#d1fae5; } .callout b { color:#6ee7b7; }
+  .plan.pioneer { border-color:rgba(52,211,153,.5); background:linear-gradient(180deg,rgba(52,211,153,.10),rgba(255,255,255,.03)); } .ribbon { align-self:flex-start; margin:0 0 10px; padding:4px 10px; border-radius:999px; background:rgba(52,211,153,.18); color:#6ee7b7; font-size:11.5px; font-weight:800; letter-spacing:.3px; }
   .tag { font-size:11.5px; color:var(--green); font-weight:700; }
   .card:has(table) { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); } th { color:var(--mut); font-weight:600; }
   .note { font-size:13px; color:var(--mut); margin-top:10px; }
@@ -81,15 +83,15 @@
   var SEGS = [
     ['Hospitals and clinics', 'Register your facility, add verified staff, receive records patients choose to share, and upload clinical documents. Connect your EMR by FHIR when you are ready.'],
     ['Diagnostic centres and labs', 'Send results straight to the patient\u2019s Medical Passport, marked as lab-verified, by upload, CSV or API.'],
-    ['Pharmacies', 'Become a verified partner pharmacy, receive refill requests that patients send, and show reported availability. A licensed pharmacist always verifies and dispenses. Rolling out with pilot pharmacies first.'],
+    ['Pharmacies', 'Become a verified partner pharmacy, receive refill requests that patients send, and show reported availability. A licensed pharmacist always verifies and dispenses. Rolling out with our founding pharmacies first.'],
     ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
   ];
   $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
-  function planCard(p) { return '<div class="card plan"><h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : fmt(p.price)) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.price != null && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '') + planBody(p) + '</div>'; }
+  function planCard(p) { return '<div class="card plan' + (p.pioneer ? ' pioneer' : '') + '">' + (p.pioneer ? '<span class="ribbon">Pioneer programme \u00B7 ' + C.pioneer.slots + ' places</span>' : '') + '<h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.price > 0 && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '') + planBody(p) + '</div>'; }
   function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="pay">' + esc(p.pay) + '</p>' : '') : '<p>' + esc(p.note) + '</p>'; }
-  function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return !p.hidden && p.seg === t && (!g || p.group === g); }); }
-  function block(title, blurb, ps) { return '<h3 class="pg">' + esc(title) + '</h3><p class="sub pgs">' + esc(blurb) + '</p><div class="grid">' + ps.map(planCard).join('') + '</div>'; }
-  $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'pharmacy', 'hmo'].map(function (t) { return block(C.types[t], C.typeBlurb[t], plansOf(t)); }).join('') +
+  function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return !p.hidden && !p.invite && p.seg === t && (!g || p.group === g); }); }
+  function block(title, blurb, ps, extra) { return '<h3 class="pg">' + esc(title) + '</h3><p class="sub pgs">' + esc(blurb) + '</p>' + (extra || '') + '<div class="grid">' + ps.map(planCard).join('') + '</div>'; }
+  $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'pharmacy', 'hmo'].map(function (t) { return block(C.types[t], C.typeBlurb[t], plansOf(t), ''); }).join('') +
     block('Schools', 'Priced by number of staff. Churches and other community groups can ask us which tier fits.', plansOf('workplace', 'school')) +
     block('Companies', 'Companies managing the health vitals of their people (blood pressure, heart rate), priced by company size.', plansOf('workplace', 'company')) +
     block('Larger groups and government', C.typeBlurb.gov, [C.plans.enterprise]);

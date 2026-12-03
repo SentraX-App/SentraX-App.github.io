@@ -16,7 +16,10 @@ window.SX_B2B = {
   currency: '\u20A6', annualMonthsPaid: 10,   // pay 10 months, get 12 on annual billing
   smsOverage: 30,
   // Founding-partner pilot: the first few organisations pay a reduced rate for a fixed period in return for a named pilot with agreed goals.
-  pilot: { discountPct: 50, days: 90, slots: 5 },                              // per extra SMS beyond a plan's bundle
+  pilot: { discountPct: 50, days: 90, slots: 5 },
+  // Pioneer pharmacies: our first two partner pharmacies join free by invitation only (the only exception to the N400,000 minimum).
+  // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
+  pioneer: { slots: 2 },                              // per extra SMS beyond a plan's bundle
   costModel: { smsCost: 20, infraPerPatient: 5, fixedPlatformShare: 40000 },
   types: { hospital: 'Hospital', clinic: 'Clinic', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health' },
   typeBlurb: {
@@ -73,6 +76,12 @@ window.SX_B2B = {
   add('hospital_t2', 'hospital', 'hospital', 'Hospital 51-150 patients', 1500000, 7.5, 2, ['51 to 150 linked patients', '25 staff accounts', '1,500 SMS a month'].concat(HOSP, ['Monthly adherence and alert summary', 'Priority email support']));
   add('hospital_t3', 'hospital', 'hospital', 'Hospital 151+ patients', 3300000, 10, 3, ['151 or more linked patients', '60 staff accounts', '4,000 SMS a month'].concat(HOSP, ['Monthly adherence and alert summary', 'EMR connection available (one-time setup fee applies)', 'Priority support with a named contact']));
 
+  C.plans.pharmacy_pioneer = { seg: 'pharmacy', group: 'pharmacy', pioneer: true, invite: true, name: 'Pioneer Pharmacy', price: 0, unit: 'pioneer partners', cycle: 'monthly',
+    includes: ['No plan fee for pioneer partners', '1 outlet and 3 staff accounts', '200 SMS a month', 'Founding Pioneer Pharmacy badge on your listing', 'Verified Sentra-X partner pharmacy listing',
+      'Listed in the Sentra-X marketplace once the partnership goes live, so patients can get their medicines from you', 'Refill-request inbox as the pharmacy network rolls out',
+      'Prescriptions always verified and dispensed by your pharmacist', 'Priority onboarding and support'],
+    pay: 'Free for our ' + C.pioneer.slots + ' pioneer pharmacy partners, by invitation. Terms are set out in the partnership agreement.',
+    note: 'Free for our ' + C.pioneer.slots + ' pioneer pharmacy partners, with a marketplace listing once the partnership goes live.' };
   var PHARM = ['1 outlet and 3 staff accounts', '200 SMS a month', 'Verified Sentra-X partner pharmacy listing', 'Refill-request inbox as the pharmacy network rolls out', 'Medicine availability and price updates as they roll out', 'Prescriptions always verified and dispensed by your pharmacist', 'Email support'];
   add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 400000, 0, 1, PHARM.concat(['Pay month by month, cancel any time']));
   add('pharmacy_yearly', 'pharmacy', 'pharmacy', 'Pharmacy Yearly', 4800000, 5, 12, PHARM.concat(['Save ' + n(240000) + ' a year compared with monthly billing', 'One payment, no monthly renewals']));

@@ -18,9 +18,10 @@
   var PLANS = {
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
     duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
-    family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 }
+    family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 }
   };
-  var ORDER = ['normal', 'duo', 'family'];
+  var ORDER = ['normal', 'duo', 'family', 'tele'];
 
   var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
   var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
@@ -154,11 +155,11 @@
         '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : 'month') + '</span></div></div>' +
         '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
         '<ul class="care-plan-facts">' + (multi ? '<li>A private doctor chat for each person</li>' : '') +
-        '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li></ul>' +
+        (id === 'tele' ? '<li>Doctor appointments</li><li>Access expires every week</li>' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
         '<button type="button" class="care-choose" data-act="choose" data-plan="' + id + '">' + (st.ent ? 'Renew with ' : 'Choose ') + p.name + '</button></div>';
     }).join('');
     return '<div class="care-sect">Choose a plan</div>' + cycleHtml() + cards +
-      '<div class="card care-incl"><h3>Every plan includes</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      '<div class="card care-incl"><h3>Normal, Duo and Family include</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
 
   function expiredHtml() {
