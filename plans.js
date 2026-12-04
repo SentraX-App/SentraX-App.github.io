@@ -25,6 +25,8 @@
 
   var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
   var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
+  var PAID_AI_PER_DAY = 15;         // fair-use cap on Health Assistant questions a day for paid plans (keeps AI costs and free-tier limits safe)
+  var PAID_SCANS_PER_MONTH = 5;     // fair-use cap on document scans a month for paid plans
   var ENT_CACHE = 'sxcare_ent_cache', USE_KEY = 'sxcare_use_v1';
   // Caregiver SMS costs real money, so it has a monthly allowance by plan (Duo and Family: per person). Email, WhatsApp, the emergency call
   // button and the state emergency line are never limited. Keep ALERT_SMS in step with ALERT_LIMITS in sms-allowance.js (server side).
@@ -33,8 +35,8 @@
 
   var INCLUDED = [
     'Chat with a Sentra-X doctor inside the app',
-    'Unlimited Health Assistant questions',
-    'Unlimited document scans to fill in your Passport',
+    'Up to ' + PAID_AI_PER_DAY + ' Health Assistant questions a day',
+    'Up to ' + PAID_SCANS_PER_MONTH + ' document scans a month to fill in your Passport',
     'A doctor-ready health report to print or save as PDF',
     'More caregiver SMS every month',
     'Share your readings with the doctor, only if you choose'
@@ -471,19 +473,25 @@
     u.ai = u.ai || 0; u.scans = u.scans || 0; u.sos = u.sos || 0; return u;
   }
   function saveUsage(u) { try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (_e) { /* storage blocked */ } }
-  function isPaid() { return activeOf(st.ent); }
+  // Telemedicine is doctor appointments only: it does not lift the free limits on Health Assistant questions, scans or SMS.
+  function isPaid() { return activeOf(st.ent) && st.ent.plan !== 'tele'; }
   function unknown() { return !!st.user && !st.loaded; }
   function limited() { return !!st.user && !isPaid() && !unknown(); }
-  function aiLeft() { return Math.max(0, FREE_AI_PER_DAY - usage().ai); }
-  function scansLeft() { return Math.max(0, FREE_SCANS_PER_MONTH - usage().scans); }
+  // Everyone with a signed-in, known plan is counted. Free accounts get the small allowance, paid plans a larger fair-use cap, so nobody is truly unlimited.
+  function capped() { return !!st.user && !unknown(); }
+  function aiCap() { return isPaid() ? PAID_AI_PER_DAY : FREE_AI_PER_DAY; }
+  function scanCap() { return isPaid() ? PAID_SCANS_PER_MONTH : FREE_SCANS_PER_MONTH; }
+  function aiLeft() { return Math.max(0, aiCap() - usage().ai); }
+  function scansLeft() { return Math.max(0, scanCap() - usage().scans); }
 
   var SHEETS = {
-    ai: { ico: '\uD83D\uDCAC', title: 'You have used today\u2019s free questions', msg: 'Free accounts get ' + FREE_AI_PER_DAY + ' Health Assistant questions a day. They reset tomorrow. With a Doctor Care plan you can ask as much as you like.' },
-    scan: { ico: '\uD83D\uDCF7', title: 'You have used this month\u2019s free scans', msg: 'Free accounts get ' + FREE_SCANS_PER_MONTH + ' document scans a month. With a Doctor Care plan you can scan as many documents as you need.' },
+    ai: { ico: '\uD83D\uDCAC', title: 'You have used today\u2019s free questions', msg: 'Free accounts get ' + FREE_AI_PER_DAY + ' Health Assistant questions a day. They reset tomorrow. With a Doctor Care plan you get ' + PAID_AI_PER_DAY + ' questions a day.' },
+    scan: { ico: '\uD83D\uDCF7', title: 'You have used this month\u2019s free scans', msg: 'Free accounts get ' + FREE_SCANS_PER_MONTH + ' document scans a month. With a Doctor Care plan you get ' + PAID_SCANS_PER_MONTH + ' scans a month.' },
     report: { ico: '\uD83D\uDCC4', title: 'Doctor-ready health report', msg: 'Print or save a clear summary of your last 90 days of readings and medicines to show a doctor. It comes with every Doctor Care plan.' }
   };
   function showSheet(kind) {
     var t = SHEETS[kind]; if (!t) return;
+    if (isPaid() && (kind === 'ai' || kind === 'scan')) t = { ico: t.ico, title: kind === 'ai' ? 'You have reached today\u2019s limit' : 'You have reached this month\u2019s limit', msg: kind === 'ai' ? 'Your plan includes ' + PAID_AI_PER_DAY + ' Health Assistant questions a day. This keeps the service fast and fair for everyone. It resets tomorrow, and your doctor chat is not affected.' : 'Your plan includes ' + PAID_SCANS_PER_MONTH + ' document scans a month. It resets next month, and you can still add records by hand.', paid: true };
     var el = document.getElementById('care-sheet');
     if (!el) {
       el = document.createElement('div'); el.id = 'care-sheet'; el.className = 'care-sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'care-sheet-title');
@@ -495,7 +503,7 @@
     }
     el.innerHTML = '<div class="care-sheet-card"><div class="care-sheet-ico" aria-hidden="true">' + t.ico + '</div><h3 id="care-sheet-title">' + esc(t.title) + '</h3><p>' + esc(t.msg) + '</p>' +
       '<ul class="care-list">' + INCLUDED.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<button type="button" data-sheet="plans">See plans</button><button type="button" class="secondary" data-sheet="close">Not now</button></div>';
+      (t.paid ? '<button type="button" data-sheet="close">OK</button>' : '<button type="button" data-sheet="plans">See plans</button><button type="button" class="secondary" data-sheet="close">Not now</button>') + '</div>';
     el.style.display = 'flex';
   }
 
@@ -526,11 +534,11 @@
     }
     if (a) {
       if (!limited()) a.style.display = 'none';
-      else { var n = aiLeft(); a.style.display = 'flex'; a.innerHTML = '<span>' + (n > 0 ? '<b>' + n + '</b> of ' + FREE_AI_PER_DAY + ' free questions left today' : 'Free questions used for today. They reset tomorrow.') + '</span><button type="button" class="care-meter-link" data-care-go="1">Go unlimited</button>'; }
+      else { var n = aiLeft(); a.style.display = 'flex'; a.innerHTML = '<span>' + (n > 0 ? '<b>' + n + '</b> of ' + FREE_AI_PER_DAY + ' free questions left today' : 'Free questions used for today. They reset tomorrow.') + '</span><button type="button" class="care-meter-link" data-care-go="1">Upgrade</button>'; }
     }
     if (s) {
       if (!limited()) s.style.display = 'none';
-      else { var k = scansLeft(); s.style.display = 'flex'; s.innerHTML = '<span><b>' + k + '</b> of ' + FREE_SCANS_PER_MONTH + ' free scans left this month</span><button type="button" class="care-meter-link" data-care-go="1">Go unlimited</button>'; }
+      else { var k = scansLeft(); s.style.display = 'flex'; s.innerHTML = '<span><b>' + k + '</b> of ' + FREE_SCANS_PER_MONTH + ' free scans left this month</span><button type="button" class="care-meter-link" data-care-go="1">Upgrade</button>'; }
     }
     if (st.user && st.loaded && st.lastLoad && Date.now() - st.lastLoad > 300000) { st.lastLoad = Date.now(); load().then(function () { refreshMeters(); }).catch(function () { /* keep what we know */ }); }
   }
@@ -555,9 +563,9 @@
     var orig = window.sendAiMessage;
     window.sendAiMessage = function () {
       var inp = document.getElementById('ai-chat-input'), had = !!(inp && inp.value.trim());
-      if (had && limited() && aiLeft() <= 0) { showSheet('ai'); return; }
+      if (had && capped() && aiLeft() <= 0) { showSheet('ai'); return; }
       var r = orig.apply(this, arguments);
-      if (had && inp && inp.value === '' && limited()) { var u = usage(); u.ai++; saveUsage(u); }   // counted only if the message was really sent
+      if (had && inp && inp.value === '' && capped()) { var u = usage(); u.ai++; saveUsage(u); }   // counted only if the message was really sent
       try { refreshMeters(); } catch (_e) { /* cosmetic */ }
       return r;
     };
@@ -566,9 +574,9 @@
   function wrapScan() {
     var S = window.SentraXPassportScan; if (!S || S.__care) return false;
     var open = S.open, handle = S.handleFile, conf = S.confirm;
-    S.open = function () { if (limited() && scansLeft() <= 0) { showSheet('scan'); return; } return open.apply(this, arguments); };
-    S.handleFile = function (input) { if (limited() && scansLeft() <= 0) { try { input.value = ''; } catch (_e) { /* ignore */ } showSheet('scan'); return; } return handle.apply(this, arguments); };
-    S.confirm = function () { var r = conf.apply(this, arguments); if (limited()) { var u = usage(); u.scans++; saveUsage(u); } try { refreshMeters(); } catch (_e) { /* cosmetic */ } return r; };   // a scan counts when the person uses its result
+    S.open = function () { if (capped() && scansLeft() <= 0) { showSheet('scan'); return; } return open.apply(this, arguments); };
+    S.handleFile = function (input) { if (capped() && scansLeft() <= 0) { try { input.value = ''; } catch (_e) { /* ignore */ } showSheet('scan'); return; } return handle.apply(this, arguments); };
+    S.confirm = function () { var r = conf.apply(this, arguments); if (capped()) { var u = usage(); u.scans++; saveUsage(u); } try { refreshMeters(); } catch (_e) { /* cosmetic */ } return r; };   // a scan counts when the person uses its result
     S.__care = true; return true;
   }
 

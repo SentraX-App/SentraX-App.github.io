@@ -250,7 +250,7 @@ async function checkUser(doc) {
       if (data.cgPhone) {
         const gate = await smsAllowance.canSendAlertSms(db, uid, 'meds');
         if (gate.ok) { smsOk = await sendSMS(data.cgPhone, 'SentraX Alert: ' + medMessage); if (smsOk) await smsAllowance.recordAlertSms(db, uid); }
-        else console.log('SMS skipped, monthly allowance used (' + gate.used + '/' + gate.limit + ', ' + gate.plan + '):', uid);   // smsOk stays true: the alert counts as sent, and the email is not repeated
+        else console.log('SMS skipped, ' + gate.why + ' (' + gate.used + '/' + gate.limit + ' this month, ' + gate.dayUsed + ' today, ' + gate.plan + '):', uid);   // smsOk stays true: the alert counts as sent, and the email is not repeated
       }
       if (emailOk && smsOk) {
         medAlertsSent[key] = true;
@@ -269,7 +269,7 @@ async function checkUser(doc) {
       if (data.cgPhone) {
         const gate = await smsAllowance.canSendAlertSms(db, uid, 'bp');   // 'bp' also has a small safety reserve after the allowance
         if (gate.ok) { smsOk = await sendSMS(data.cgPhone, 'SentraX Alert: ' + bpMessage); if (smsOk) await smsAllowance.recordAlertSms(db, uid); }
-        else console.log('SMS skipped, monthly allowance and reserve used (' + gate.used + '/' + gate.limit + ', ' + gate.plan + '):', uid);
+        else console.log('SMS skipped, ' + gate.why + ' (' + gate.used + '/' + gate.limit + ' this month, ' + gate.dayUsed + ' today, ' + gate.plan + '):', uid);
       }
       if (emailOk && smsOk) {
         updates.lastBpAlertISO = latest.dateISO;
