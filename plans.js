@@ -25,6 +25,7 @@
 
   var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
   var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
+  var PRIMARY_SOS_RESERVE = 0;      // extra SOS texts a month for the primary caregiver once the plan's SMS allowance is used. 0 = SMS stops at the limit (email, WhatsApp and the call button still work)
   var PAID_AI_PER_DAY = 15;         // fair-use cap on Health Assistant questions a day for paid plans (keeps AI costs and free-tier limits safe)
   var PAID_SCANS_PER_MONTH = 5;     // fair-use cap on document scans a month for paid plans
   var ENT_CACHE = 'sxcare_ent_cache', USE_KEY = 'sxcare_use_v1';
@@ -469,8 +470,8 @@
     var u = {}; try { u = JSON.parse(localStorage.getItem(USE_KEY) || '{}') || {}; } catch (_e) { u = {}; }
     var uid = st.user ? st.user.uid : 'anon'; if (u.uid !== uid) u = { uid: uid };
     if (u.day !== dayKey()) { u.day = dayKey(); u.ai = 0; }
-    if (u.month !== monthKey()) { u.month = monthKey(); u.scans = 0; u.sos = 0; }
-    u.ai = u.ai || 0; u.scans = u.scans || 0; u.sos = u.sos || 0; return u;
+    if (u.month !== monthKey()) { u.month = monthKey(); u.scans = 0; u.sos = 0; u.sosx = 0; }
+    u.ai = u.ai || 0; u.scans = u.scans || 0; u.sos = u.sos || 0; u.sosx = u.sosx || 0; return u;
   }
   function saveUsage(u) { try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (_e) { /* storage blocked */ } }
   // Telemedicine is doctor appointments only: it does not lift the free limits on Health Assistant questions, scans or SMS.
@@ -545,17 +546,21 @@
 
   function smsKey() { return isPaid() && st.ent && SOS_SMS[st.ent.plan] ? st.ent.plan : 'free'; }
   function sosLeft() { return Math.max(0, SOS_SMS[smsKey()] - usage().sos); }
-  // Called once per caregiver SMS during an SOS. Always true for the primary caregiver and whenever the plan is not known yet:
-  // a counter must never hold back an emergency.
+  // Called once per caregiver SMS during an SOS. Always true whenever the plan is not known yet (a counter must never hold back an
+  // emergency). After the plan's allowance the primary caregiver still gets PRIMARY_SOS_RESERVE more texts a month, then email only.
   function sosSmsAllowed(isPrimary) {
     if (!st.user || unknown()) return true;
     var u = usage();
     if (u.sos < SOS_SMS[smsKey()]) { u.sos++; saveUsage(u); try { refreshMeters(); } catch (_e) { /* cosmetic */ } return true; }
-    return !!isPrimary;
+    if (isPrimary && u.sosx < PRIMARY_SOS_RESERVE) { u.sosx++; saveUsage(u); try { refreshMeters(); } catch (_e) { /* cosmetic */ } return true; }
+    return false;
   }
   function sosSmsNote() {
-    if (!st.user || unknown() || sosLeft() > 0) return '';
-    return '\n\nYour SMS allowance for this month is used up. Your primary caregiver still gets an SMS, other caregivers get email, and WhatsApp and the call button always work.';
+    if (!st.user || unknown()) return '';
+    if (sosLeft() > 0) return sosLeft() <= 3 ? '\n\nYou have ' + sosLeft() + ' SOS text' + (sosLeft() === 1 ? '' : 's') + ' left this month. Upgrade in Doctor Care for more.' : '';
+    var u = usage();
+    if (u.sosx < PRIMARY_SOS_RESERVE) return '\n\nYour SMS allowance for this month is used up. Your primary caregiver still gets an SMS (' + (PRIMARY_SOS_RESERVE - u.sosx) + ' emergency texts left), other caregivers get email, and WhatsApp and the call button always work.';
+    return '\n\nYour SOS text allowance for this month is used up, so caregivers are alerted by email. WhatsApp and the call button always work. Upgrade in Doctor Care to send SOS texts again.';
   }
 
   function wrapAi() {
