@@ -136,10 +136,11 @@
 
   /* ---------- which move is on screen ---------- */
   function classify() {
-    var m = el('w-move'), n = ((m && m.textContent) || '').toLowerCase();
+    var m = el('w-move'), n = ((m && m.textContent) || '').toLowerCase(), A = (m && m.getAttribute('data-anim')) || '';
     var ph = ((el('w-phase') && el('w-phase').textContent) || '').toUpperCase();
     var k = 'breathe';
     if (ph.indexOf('REST') > -1) k = 'breathe';
+    else if (/^(march|circles|side|punch|squat|heel|reach|clap|legext|twist)$/.test(A)) k = A;
     else if (n.indexOf('march') > -1) k = 'march';
     else if (n.indexOf('arm circle') > -1) k = 'circles';
     else if (n.indexOf('side step') > -1) k = 'side';
@@ -151,7 +152,7 @@
     else if (n.indexOf('leg ext') > -1) k = 'legext';
     else if (n.indexOf('twist') > -1) k = 'twist';
     kind = k;
-    if (n && ph.indexOf('REST') < 0) seated = /^seated|^arm reaches|^leg ext|^overhead/.test(n);
+    if (n && ph.indexOf('REST') < 0) seated = (m && m.getAttribute('data-seat')) ? m.getAttribute('data-seat') === '1' : /^seated|^arm reaches|^leg ext|^overhead/.test(n);
   }
 
   /* ---------- poses (angles in radians) ---------- */

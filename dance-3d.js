@@ -78,9 +78,10 @@
     bpm = tempo === 'med' ? 116 : 96;
   }
   function classify() {
-    var m = el('p-move'), n = ((m && m.textContent) || '').toLowerCase();
+    var m = el('p-move'), n = ((m && m.textContent) || '').toLowerCase(), A = (m && m.getAttribute('data-anim')) || '';
     var k = 'groove';
     if (n.indexOf('cool') > -1) k = 'cool';
+    else if (/^(steptouch|rollsweep|rollclap|kneelift|sidereach|heeltoe|march|footpump|sweep|groove)$/.test(A)) k = A;
     else if (n.indexOf('step-touch') > -1) k = 'steptouch';
     else if (n.indexOf('shoulder rolls and arm') > -1) k = 'rollsweep';
     else if (n.indexOf('shoulder rolls and clap') > -1) k = 'rollclap';

@@ -144,6 +144,7 @@
 
 <canvas id="cv" width="64" height="48" hidden></canvas>
 <script src="dance-3d.js" defer></script>
+<script src="moves-library.js"></script>
 <script>
 (function () {
   'use strict';
@@ -371,11 +372,16 @@
   var plan, idx, tEnd, tLeft, paused, timer, raf, pts, maxPts, rhySum, rhyN, tally, startedAt, moveSecs;
   var WORK = FAST ? 3 : 40, GAP = FAST ? 1 : 5;
   function setBar(id, v) { $(id).style.width = Math.round(Math.max(0, Math.min(1, v)) * 100) + '%'; }
+  function ev(type, extra) { try { if (window.SentraMoves) SentraMoves.emit('dance', type, Object.assign({ mode: st.mode, tempo: st.tempo }, extra || {})); } catch (e) {} }
+  function mvInfo(m) { var v = m.mv || {}; return { id: v.id || '', name: m.n, tip: m.tip, anim: m.anim || '', focus: m.f || 'full', side: v.side || 'both', tags: v.tags || [] }; }
   function begin() {
     if (!st.safe) { show('s-safe'); return; }
     bpm = BPM[st.tempo] || 96; $('ring').style.setProperty('--beat', (60 / bpm) + 's');
-    var list = MOVES[st.mode]; plan = [];
-    list.forEach(function (m, i) { plan.push({ n: m[0], tip: m[1], f: m[2], d: WORK }); });
+    // A different routine every time: six moves from the shared library (moves-library.js), always with some arm work and some leg work.
+    plan = [];
+    var picked = (window.SentraMoves && SentraMoves.pick('dance', st.mode, 6, { balanceFocus: true })) || [];
+    if (picked.length) picked.forEach(function (m) { plan.push({ n: m.name, tip: m.tip, f: m.focus || 'full', d: WORK, anim: m.anim || '', mv: m }); });
+    else MOVES[st.mode].forEach(function (m) { plan.push({ n: m[0], tip: m[1], f: m[2], d: WORK }); });
     plan.push({ n: 'Cool-down sway', tip: 'Slow down. Breathe in and out slowly.', f: 'cool', d: FAST ? 2 : 20 });
     idx = 0; paused = false; pts = 0; maxPts = 0; rhySum = 0; rhyN = 0; moveSecs = 0; tally = { pose: 0, arms: 0, legs: 0, bal: 0, low: 0, calm: 0, rhy: 0, total: 0 };
     $('setup-msg').textContent = 'Starting…';
@@ -383,18 +389,20 @@
       $('setup-msg').textContent = '';
       $('nocam').hidden = ok; vid.style.display = ok ? '' : 'none';
       if (st.cam && !ok) $('nocam').textContent = 'Camera unavailable, so you will dance with the coach and the beat only.';
-      show('s-play'); fitStage(); if (ok) guideOn(); else guideOff(); startMusic(); startedAt = Date.now(); sessionId++; poseOn = false; runMove(); loop(); if (st.pose && ok) startPose(sessionId);
+      show('s-play'); fitStage(); if (ok) guideOn(); else guideOff(); startMusic(); startedAt = Date.now(); sessionId++; poseOn = false; ev('session-start', { totalMoves: plan.filter(function (m) { return m.f !== 'cool'; }).length, bpm: bpm, moves: plan.filter(function (m) { return m.f !== 'cool'; }).map(function (m) { return Object.assign(mvInfo(m), { durationSec: m.d }); }) }); runMove(); loop(); if (st.pose && ok) startPose(sessionId);
     });
   }
   function runMove() {
     var m = plan[idx]; $('p-move').textContent = m.n; $('p-tip').textContent = m.tip;
+    $('p-move').setAttribute('data-anim', m.anim || '');
+    if (m.f !== 'cool') ev('move-start', { index: idx + 1, total: plan.length - 1, durationSec: m.d, move: mvInfo(m) });
     tLeft = m.d * 1000; tEnd = Date.now() + tLeft; $('fb').textContent = 'Move: ' + m.n;
     clearInterval(timer); timer = setInterval(tick, 250); tick();
   }
   function tick() {
     if (paused) return;
     tLeft = Math.max(0, tEnd - Date.now()); $('p-time').textContent = Math.ceil(tLeft / 1000);
-    if (tLeft <= 0) { idx++; if (idx >= plan.length) { finish(true); return; } runMove(); }
+    if (tLeft <= 0) { if (plan[idx] && plan[idx].f !== 'cool') ev('move-end', { index: idx + 1, total: plan.length - 1, completed: true, move: mvInfo(plan[idx]) }); idx++; if (idx >= plan.length) { finish(true); return; } runMove(); }
   }
   var lastScore = 0, lastCoach = 0;
   function loop() {
@@ -427,6 +435,7 @@
     $('fb').textContent = msg; lastCoach = now;
   }
   function finish(full) {
+    ev('session-end', { completedMoves: Math.max(0, Math.min(idx, plan.length - 1)), totalMoves: plan.length - 1, full: !!full });
     chip('');
     clearInterval(timer); cancelAnimationFrame(raf); guideOff(); stopMusic(); stopCam(); poseOn = false; sessionId++; try { ovx.clearRect(0, 0, ov.width, ov.height); } catch (e) {}
     var score = camOn === false && maxPts === 0 ? 0 : (maxPts ? Math.round(pts / maxPts * 100) : 0);

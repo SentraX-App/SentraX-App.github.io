@@ -265,6 +265,7 @@
     <p class="lib-disc" style="text-align:center;">Sentra Quest is general fitness guidance and not medical advice. Always listen to your body. <a href="privacy.html" style="color:#60a5fa;">Privacy</a> · © 2026 Sentra-X Forte Limited (RC 9718956). Third-party names are trademarks of their owners. · <a href="articles-public.html" style="color:#60a5fa;">Health Library</a></p>
   </main>
 
+<script src="moves-library.js"></script>
 <script>
 (function () {
   'use strict';
@@ -519,19 +520,32 @@
   var plan = [], step = 0, tEnd = 0, tLeft = 0, paused = false, timer = null, completedBlocks = 0, bonusXp = 0, wake = null, blockStartMoves = 0;
   var WORK = FAST ? 2 : 45, REST = FAST ? 1 : 15, WARM = FAST ? 2 : 30;
 
+  /* A different quest every time: the moves come from the shared library (moves-library.js), which rotates them and can be extended. */
+  function ev(type, extra) { try { if (window.SentraMoves) SentraMoves.emit('quest', type, Object.assign({ mode: state.mode }, extra || {})); } catch (e) {} }
+  function mvInfo(s) { var m = s.mv || {}; return { id: m.id || '', name: s.name, tip: s.tip, anim: s.anim || '', focus: m.focus || 'full', side: m.side || 'both', tags: m.tags || [] }; }
+  function workNo() { var n = 0; for (var i = 0; i <= step; i++) if (plan[i] && plan[i].type === 'work') n++; return n; }
+  function totalWork() { return plan.filter(function (p) { return p.type === 'work'; }).length; }
+  function pickMoves(n) {
+    var p = (window.SentraMoves && SentraMoves.pick('quest', state.mode, n)) || [];
+    if (p.length === n) return p;
+    var list = MOVES[state.mode], out = [];                         // safety net: the built-in list
+    for (var i = 0; i < n; i++) out.push({ name: list[i % list.length][0], tip: list[i % list.length][1], anim: '' });
+    return out;
+  }
   function buildPlan() {
-    var list = MOVES[state.mode], n = state.len === 10 ? 10 : 5; plan = [];
+    var n = state.len === 10 ? 10 : 5, picked = pickMoves(n); plan = [];
     plan.push({ type: 'warm', dur: WARM, name: 'Warm-up', tip: 'Gentle marching and shoulder rolls. Breathe easily.' });
     for (var i = 0; i < n; i++) {
-      var m = list[i % list.length];
-      plan.push({ type: 'work', dur: WORK, name: m[0], tip: m[1] });
-      if (i < n - 1) plan.push({ type: 'rest', dur: REST, name: 'Rest', tip: 'Shake it out. Sip water. Next: ' + list[(i + 1) % list.length][0] });
+      var m = picked[i];
+      plan.push({ type: 'work', dur: WORK, name: m.name, tip: m.tip, anim: m.anim || '', mv: m });
+      if (i < n - 1) plan.push({ type: 'rest', dur: REST, name: 'Rest', tip: 'Shake it out. Sip water. Next: ' + picked[i + 1].name });
     }
   }
 
   function startSession() {
     if (state.safe !== true) { show('s-safety'); return; }
     buildPlan(); step = 0; completedBlocks = 0; bonusXp = 0; paused = false;
+    ev('session-start', { totalMoves: totalWork(), moves: plan.filter(function (p) { return p.type === 'work'; }).map(function (p) { return Object.assign(mvInfo(p), { durationSec: p.dur }); }) });
     $('w-pause').textContent = 'Pause';
     show('s-work');
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wake = l; }).catch(function () {}); } catch (e) {}
@@ -544,6 +558,8 @@
     var s = plan[step];
     $('w-phase').textContent = 'Step ' + (step + 1) + ' of ' + plan.length + ' · ' + (s.type === 'rest' ? 'REST' : s.type === 'warm' ? 'WARM-UP' : 'GO!');
     $('w-move').textContent = s.name; $('w-tip').textContent = s.tip;
+    $('w-move').setAttribute('data-anim', s.anim || ''); $('w-move').setAttribute('data-seat', state.mode === 'seat' ? '1' : '0');
+    if (s.type === 'work') ev('move-start', { index: workNo(), total: totalWork(), durationSec: s.dur, move: mvInfo(s) });
     $('w-ring').className = 'q-ring' + (s.type === 'rest' ? ' rest' : '');
     $('w-lbl').textContent = s.type === 'rest' ? 'rest' : 'seconds';
     $('w-moves').hidden = !(motionOn && s.type === 'work');
@@ -566,6 +582,7 @@
 
   function endStep(ok) {
     var s = plan[step];
+    if (s.type === 'work') ev('move-end', { index: workNo(), total: totalWork(), completed: !!ok, move: mvInfo(s) });
     if (s.type === 'work' && ok) {
       completedBlocks++;
       if (motionOn && moves >= 15) bonusXp += 5;
@@ -577,6 +594,7 @@
   }
 
   function finish(full) {
+    ev('session-end', { completedMoves: completedBlocks, totalMoves: totalWork(), full: !!full });
     clearInterval(timer); stopMotion(); stopBeat();
     try { if (wake) { wake.release(); wake = null; } } catch (e) {}
     var gained = completedBlocks * 10 + bonusXp + (full ? 20 : 0);
