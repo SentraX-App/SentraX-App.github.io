@@ -16,9 +16,9 @@ window.SX_B2B = {
   currency: '\u20A6', annualMonthsPaid: 10,   // pay 10 months, get 12 on annual billing
   smsOverage: 30,
 
-  // Pioneer pharmacies: our first two partner pharmacies join free by invitation only (the only exception to the N400,000 minimum).
+  // Pioneer pharmacies: our first two partner pharmacies join free by invitation only.
   // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
-  pioneer: { slots: 2 },                              // per extra SMS beyond a plan's bundle
+  pioneer: { slots: 2 },
   costModel: { smsCost: 20, infraPerPatient: 5, fixedPlatformShare: 40000 },
   types: { hospital: 'Hospital', clinic: 'Clinic', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health' },
   typeBlurb: {
@@ -57,7 +57,8 @@ window.SX_B2B = {
 
 /* ---- Tiered plans: hospitals, pharmacies, schools and companies. ----
  * Each plan is the fee PER PAYMENT after the volume discount, billed every `every` months (1 monthly, 2 bimonthly, 3 quarterly, 6 semi-annual,
- * 12 annual). `gross` is the list amount before discount. No plan is priced below N400,000 per payment.
+ * 12 annual). `gross` is the list amount before discount. No plan is priced below N400,000 per payment, except pharmacy plans (priced by the
+ * number of medicines listed) and the free, invite-only Pioneer Pharmacy.
  * `includes` is the list shown on the plan card: the first line is the size of organisation the tier is for. Only list what Sentra-X can deliver. */
 (function (C) {
   var UNIT = { 1: 'per month', 2: 'every 2 months', 3: 'every 3 months', 6: 'every 6 months', 12: 'per year' };
@@ -82,8 +83,14 @@ window.SX_B2B = {
     pay: 'Free for our ' + C.pioneer.slots + ' pioneer pharmacy partners, by invitation. Terms are set out in the partnership agreement.',
     note: 'Free for our ' + C.pioneer.slots + ' pioneer pharmacy partners, with a marketplace listing once the partnership goes live.' };
   var PHARM = ['1 outlet and 3 staff accounts', '200 SMS a month', 'Verified Sentra-X partner pharmacy listing', 'Refill-request inbox as the pharmacy network rolls out', 'Medicine availability and price updates as they roll out', 'Prescriptions always verified and dispensed by your pharmacist', 'Email support'];
-  add('pharmacy_monthly', 'pharmacy', 'pharmacy', 'Pharmacy Monthly', 400000, 0, 1, PHARM.concat(['Pay month by month, cancel any time']));
-  add('pharmacy_yearly', 'pharmacy', 'pharmacy', 'Pharmacy Yearly', 4800000, 5, 12, PHARM.concat(['Save ' + n(240000) + ' a year compared with monthly billing', 'One payment, no monthly renewals']));
+  // Pharmacies pay by how many medicines they list in the Sentra-X marketplace. The yearly price is 12 months of the monthly price.
+  function drugTier(id, name, scope, monthly) {
+    const pay = n(monthly) + ' a month, or ' + n(monthly * 12) + ' a year.';
+    C.plans[id] = { seg: 'pharmacy', group: 'pharmacy', name: name, price: monthly, priceYearly: monthly * 12, unit: 'per month', includes: [scope].concat(PHARM), pay: pay, note: scope + '. ' + pay };
+  }
+  drugTier('pharmacy_t1', 'Pharmacy up to 100 medicines', 'List up to 100 medicines in the Sentra-X marketplace', 36000);
+  drugTier('pharmacy_t2', 'Pharmacy 101-500 medicines', 'List 101 to 500 medicines in the Sentra-X marketplace', 72000);
+  drugTier('pharmacy_t3', 'Pharmacy 501-2,000 medicines', 'List 501 to 2,000 medicines in the Sentra-X marketplace', 120000);
 
   var GRP = ['Health reminders for members', 'Consented group health updates', 'Blood pressure and heart-rate records for each member'];
   add('school_t1', 'workplace', 'school', 'School 1-25 staff', 440000, 5, 1, ['Up to 25 staff members', '3 coordinator accounts', '300 SMS a month'].concat(GRP, ['Email support']));
@@ -106,6 +113,22 @@ window.SX_B2B = {
   P.lab_starter.includes    = ['1 branch', '1,000 results and 300 SMS a month', 'Delivery by secure upload or CSV', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(40) + ' each'];
   P.lab_connect.includes    = ['Up to 3 branches', '5,000 results and 1,500 SMS a month', 'Pushed from your LIS by API or HL7', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(30) + ' each'];
   P.lab_network.includes    = ['Up to 10 branches', '25,000 results and 4,000 SMS a month', 'Branded patient delivery', 'Results marked lab-verified in the patient\u2019s Medical Passport', 'Extra results ' + n(20) + ' each'];
+  // Documents the Sentra-X team checks before verifying an organisation. `number` is the label for the number to type in, `expiry` asks for an
+  // expiry date, `file` means a photo or PDF is required. The ids must match the list in firestore.rules (documents).
+  C.documents = {
+    hospital: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the hospital is a registered business', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'facility', name: 'Medical Facility License', why: 'Current license to operate as a hospital or clinic', number: 'Licence number', expiry: true, file: true },
+      { id: 'director', name: 'Medical Director\u2019s License', why: 'Valid Medical and Dental Council of Nigeria (MDCN) practicing license', number: 'MDCN number', expiry: true, file: true },
+      { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
+    ],
+    pharmacy: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the pharmacy is registered', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'premises', name: 'Pharmacists Council of Nigeria (PCN) Premises License', why: 'License for the pharmacy shop', number: 'Premises licence number', expiry: true, file: true },
+      { id: 'superintendent', name: 'Superintendent Pharmacist\u2019s PCN License', why: 'Valid annual practicing license of the pharmacist in charge', number: 'PCN licence number', expiry: true, file: true },
+      { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
+    ]
+  };
   // keep Enterprise last
   var e = C.plans.enterprise; delete C.plans.enterprise; C.plans.enterprise = e;
 })(window.SX_B2B);

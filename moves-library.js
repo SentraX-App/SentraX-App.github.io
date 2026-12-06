@@ -54,7 +54,10 @@
         M('q-toeheel', 'Toe and heel taps', 'Tap your heel forward, then your toe back, alternating feet.', 'heel'),
         M('q-reach', 'Overhead reach', 'Reach both arms up high, then lower slowly. Breathe out as you lower.', 'reach'),
         M('q-twist', 'Standing twists', 'Turn gently side to side, hands on your chest. Keep your hips facing forward.', 'twist'),
-        M('q-clap', 'Clap and sway', 'Clap above your head, then bring your arms down slowly while you sway.', 'clap')
+        M('q-clap', 'Clap and sway', 'Clap above your head, then bring your arms down slowly while you sway.', 'clap'),
+        M('q-shrug', 'Shoulder rolls and shrugs', 'Lift your shoulders up, roll them back and down. Keep your neck relaxed.', 'circles'),
+        M('q-crossknee', 'Cross-body knee taps', 'Lift a knee and tap it with the opposite hand. Go slowly and hold a support if you need.', 'twist'),
+        M('q-stepback', 'Step forward and back', 'Take a small step forward, then back, with a gentle arm swing.', 'march')
       ],
       seat: [
         M('q-smarch', 'Seated march', 'Sit tall and lift your knees one at a time to a steady beat.', 'march'),
@@ -68,7 +71,11 @@
         M('q-stwist', 'Seated twists', 'Turn gently side to side, hands on your chest.', 'twist'),
         M('q-sclap', 'Overhead claps', 'Clap above your head, then bring your arms down slowly.', 'clap'),
         M('q-scircles', 'Seated arm circles', 'Slow circles with both arms, forward then backward.', 'circles'),
-        M('q-stoe', 'Seated toe raises', 'Keep your heels down, lift your toes, then lower. Switch to heel raises.', 'heel', 'legs')
+        M('q-stoe', 'Seated toe raises', 'Keep your heels down, lift your toes, then lower. Switch to heel raises.', 'heel', 'legs'),
+        M('q-sshrug', 'Seated shoulder rolls', 'Roll your shoulders up, back and down. Keep your neck relaxed.', 'circles'),
+        M('q-sstretch', 'Seated overhead stretch', 'Interlace your fingers, reach up and breathe in, then lower and breathe out.', 'reach'),
+        M('q-scross', 'Seated cross-body taps', 'Lift a knee and tap it with the opposite hand. Sit tall and go slowly.', 'twist'),
+        M('q-sankle', 'Seated ankle circles', 'Lift one foot slightly and circle your ankle both ways. Switch feet.', 'heel', 'legs')
       ]
     },
     dance: {
@@ -84,7 +91,11 @@
         M('d-marchgroove', 'Marching groove', 'March to the beat and let your arms swing freely.', 'march', 'legs'),
         M('d-rollclap', 'Shoulder rolls and claps', 'Roll your shoulders, then clap to the beat.', 'rollclap', 'arms'),
         M('d-armsway', 'Arm sweeps and sway', 'Sweep your arms out and in while you sway to the beat.', 'sweep', 'arms'),
-        M('d-groove', 'Easy groove', 'Move any way that feels good. Keep it smooth.', 'groove', 'full')
+        M('d-groove', 'Easy groove', 'Move any way that feels good. Keep it smooth.', 'groove', 'full'),
+        M('d-armraise', 'Slow step-touch with arm raise', 'Step side to side and raise your arms gently as you step.', 'steptouch', 'full'),
+        M('d-kneeclap', 'Knee lifts and claps', 'Lift a knee and clap to the beat. Hold the wall if you need.', 'kneelift', 'legs'),
+        M('d-heelswing', 'Heel-toe taps with arm swing', 'Tap heel then toe while you swing your arms in time.', 'heeltoe', 'legs'),
+        M('d-rollsway', 'Gentle shoulder rolls and sway', 'Roll your shoulders and sway your weight from side to side.', 'rollsweep', 'arms')
       ],
       seat: [
         M('d-smarch', 'Seated march', 'Sit tall and lift your knees one at a time to the beat.', 'march', 'legs'),
@@ -96,7 +107,11 @@
         M('d-srollclap', 'Shoulder rolls and claps', 'Roll your shoulders, then clap to the beat.', 'rollclap', 'arms'),
         M('d-srollsweep', 'Shoulder rolls and arm sweeps', 'Roll your shoulders, then sweep both arms wide.', 'rollsweep', 'arms'),
         M('d-ssteptouch', 'Seated step-touch', 'Tap your feet side to side with the beat and sway your arms.', 'steptouch', 'full'),
-        M('d-sgroove', 'Seated groove', 'Move arms and legs together in whatever way feels good.', 'groove', 'full')
+        M('d-sgroove', 'Seated groove', 'Move arms and legs together in whatever way feels good.', 'groove', 'full'),
+        M('d-sknee', 'Seated knee lifts', 'Lift each knee a little, keeping your back tall, to the beat.', 'kneelift', 'legs'),
+        M('d-ssidesway', 'Seated side reach and sway', 'Reach up and over, then sway gently to the other side.', 'sidereach', 'arms'),
+        M('d-ssweepclap', 'Seated arm sweeps and claps', 'Sweep your arms wide, then bring them together in a clap.', 'sweep', 'arms'),
+        M('d-sfoottap', 'Seated foot taps', 'Tap your feet in turn to the beat and let your arms follow.', 'heeltoe', 'legs')
       ]
     }
   };
@@ -122,9 +137,20 @@
 
   /* ---------- a different session every time ---------- */
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-  function lastKey(game, mode) { return 'sentra_moves_last_' + game + '_' + mode; }
-  function getLast(game, mode) { try { return JSON.parse(w.localStorage.getItem(lastKey(game, mode)) || '[]') || []; } catch (_e) { return []; } }
-  function setLast(game, mode, ids) { try { w.localStorage.setItem(lastKey(game, mode), JSON.stringify(ids)); } catch (_e) { /* storage blocked */ } }
+  function histKey(game, mode) { return 'sentra_moves_hist_' + game + '_' + mode; }
+  function getHist(game, mode) { try { var h = JSON.parse(w.localStorage.getItem(histKey(game, mode)) || '[]'); return Array.isArray(h) ? h.slice(0, 3) : []; } catch (_e) { return []; } }
+  function setHist(game, mode, ids) { try { var h = getHist(game, mode); h.unshift(ids); w.localStorage.setItem(histKey(game, mode), JSON.stringify(h.slice(0, 3))); } catch (_e) { /* storage blocked */ } }
+  // Moves used in the last 3 sessions are much less likely to come up again (last session least likely), so each session feels new.
+  function weightOf(m, hist) { var AGE = [0.06, 0.3, 0.6]; for (var i = 0; i < hist.length; i++) if (hist[i].indexOf(m.id) >= 0) return AGE[i]; return 1; }
+  function weighted(pool, hist, count) {
+    var left = pool.slice(), out = [];
+    while (out.length < count && left.length) {
+      var tot = 0, ws = left.map(function (m) { var x = weightOf(m, hist); tot += x; return x; }), r = Math.random() * tot, k = 0;
+      while (k < left.length - 1 && r >= ws[k]) { r -= ws[k]; k++; }
+      out.push(left.splice(k, 1)[0]);
+    }
+    return out;
+  }
   // Spread the moves so the same animation is not on screen twice in a row where possible.
   function spread(a) {
     var out = [], rest = a.slice();
@@ -136,19 +162,18 @@
   }
   function pick(game, mode, count, opts) {
     var pool = list(game, mode); count = Math.max(1, count | 0); if (!pool.length) return [];
-    var last = getLast(game, mode), fresh = shuffle(pool.filter(function (m) { return last.indexOf(m.id) < 0; })), stale = shuffle(pool.filter(function (m) { return last.indexOf(m.id) >= 0; }));
-    var chosen = fresh.concat(stale).slice(0, count);
-    while (chosen.length < count) chosen = chosen.concat(shuffle(pool)).slice(0, count);        // a short pool is reshuffled to fill a long session
+    var hist = getHist(game, mode), chosen = weighted(pool, hist, count);
+    while (chosen.length < count) chosen = chosen.concat(shuffle(pool)).slice(0, count);          // a short pool is reshuffled to fill a long session
     if (opts && opts.balanceFocus && pool.length > count) {                                       // dance: always some arm work and some leg work
       ['arms', 'legs'].forEach(function (f) {
         if (!chosen.some(function (m) { return m.focus === f; })) {
-          var extra = shuffle(pool.filter(function (m) { return m.focus === f && chosen.indexOf(m) < 0; }))[0];
+          var extra = weighted(pool.filter(function (m) { return m.focus === f && chosen.indexOf(m) < 0; }), hist, 1)[0];
           if (extra) { var idx = chosen.findIndex(function (m) { return m.focus === 'full'; }); chosen[idx >= 0 ? idx : chosen.length - 1] = extra; }
         }
       });
     }
     chosen = spread(shuffle(chosen));
-    setLast(game, mode, chosen.map(function (m) { return m.id; }));
+    setHist(game, mode, chosen.map(function (m) { return m.id; }));
     return chosen.map(function (m) { return JSON.parse(JSON.stringify(m)); });
   }
 

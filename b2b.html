@@ -51,11 +51,15 @@
   <p class="note">Partners never receive blanket access to patient records. Access is granted by the patient, for a stated purpose, and can be withdrawn. Connections to hospital systems are set up with our team, starting read-only, and are only listed as live once they have been tested.</p>
 
   <h2 id="pricing">Pricing</h2>
-  <p class="sub">Pricing in Naira, before VAT. Hospital, pharmacy, school and company plans show the fee per payment with the volume discount already applied. Clinic, lab and HMO plans can be billed annually (pay 10 months, get 12). Final terms are confirmed in writing before anything is charged.</p>
+  <p class="sub">Pricing in Naira, before VAT. Hospital, school and company plans show the fee per payment with the volume discount already applied. Pharmacy plans are priced by the number of medicines you list, with a yearly price. Clinic, lab and HMO plans can be billed annually (pay 10 months, get 12). Final terms are confirmed in writing before anything is charged.</p>
   <div id="plans"></div>
   <p class="note" id="smsnote"></p>
   <h2>One-time integration fees</h2>
   <div class="card"><table><thead><tr><th>Service</th><th>From</th><th>Notes</th></tr></thead><tbody id="impl"></tbody></table></div>
+
+  <h2 id="docs">Documents we verify</h2>
+  <p class="sub">Before we verify a hospital or pharmacy we check these. You upload them in the partner portal after you register.</p>
+  <div class="grid" id="docsinfo"></div>
 
   <h2 id="apply">Talk to us</h2>
   <p class="sub">Tell us about your organisation. We reply by email, and we will ask for your licence details during verification.</p>
@@ -86,10 +90,11 @@
     ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
   ];
   $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
-  function planCard(p) { return '<div class="card plan' + (p.pioneer ? ' pioneer' : '') + '">' + (p.pioneer ? '<span class="ribbon">Pioneer programme \u00B7 ' + C.pioneer.slots + ' places</span>' : '') + '<h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.price > 0 && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '') + planBody(p) + '</div>'; }
+  function planCard(p) { return '<div class="card plan' + (p.pioneer ? ' pioneer' : '') + '">' + (p.pioneer ? '<span class="ribbon">Pioneer programme \u00B7 ' + C.pioneer.slots + ' places</span>' : '') + '<h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.priceYearly ? '<div class="alt">or ' + fmt(p.priceYearly) + ' a year (12 months)</div>' : (p.price > 0 && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '')) + planBody(p) + '</div>'; }
   function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="pay">' + esc(p.pay) + '</p>' : '') : '<p>' + esc(p.note) + '</p>'; }
   function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return !p.hidden && !p.invite && p.seg === t && (!g || p.group === g); }); }
   function block(title, blurb, ps, extra) { return '<h3 class="pg">' + esc(title) + '</h3><p class="sub pgs">' + esc(blurb) + '</p>' + (extra || '') + '<div class="grid">' + ps.map(planCard).join('') + '</div>'; }
+  $('docsinfo').innerHTML = ['hospital', 'pharmacy'].map(function (t) { return '<div class="card"><h3>' + esc(C.types[t]) + '</h3><ul class="inc">' + (C.documents[t] || []).map(function (d) { return '<li><b>' + esc(d.name) + '.</b> ' + esc(d.why) + '</li>'; }).join('') + '</ul></div>'; }).join('');
   $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'pharmacy', 'hmo'].map(function (t) { return block(C.types[t], C.typeBlurb[t], plansOf(t), ''); }).join('') +
     block('Schools', 'Priced by number of staff. Churches and other community groups can ask us which tier fits.', plansOf('workplace', 'school')) +
     block('Companies', 'Companies managing the health vitals of their people (blood pressure, heart rate), priced by company size.', plansOf('workplace', 'company')) +

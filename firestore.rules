@@ -377,9 +377,42 @@ service cloud.firestore {
         allow create: if pMgr(orgId) && pVerified(orgId)
                       && request.resource.data.keys().hasOnly(['plan', 'billing', 'members', 'by', 'at', 'status'])
                       && request.resource.data.status == 'pending' && request.resource.data.by == request.auth.uid
-                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'pharmacy_starter', 'pharmacy_plus', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'hospital_t1', 'hospital_t2', 'hospital_t3', 'pharmacy_monthly', 'pharmacy_yearly', 'school_t1', 'school_t2', 'school_t3', 'company_t1', 'company_t2', 'company_t3', 'company_t4', 'company_t5', 'company_t6', 'company_t7', 'company_t8', 'enterprise']
+                      && request.resource.data.plan in ['clinic_starter', 'clinic_plus', 'hospital_std', 'hospital_plus', 'lab_starter', 'lab_connect', 'lab_network', 'pharmacy_starter', 'pharmacy_plus', 'pharmacy_t1', 'pharmacy_t2', 'pharmacy_t3', 'hmo_starter', 'hmo_growth', 'group_starter', 'group_plus', 'hospital_t1', 'hospital_t2', 'hospital_t3', 'pharmacy_monthly', 'pharmacy_yearly', 'school_t1', 'school_t2', 'school_t3', 'company_t1', 'company_t2', 'company_t3', 'company_t4', 'company_t5', 'company_t6', 'company_t7', 'company_t8', 'enterprise']
                       && request.resource.data.billing in ['monthly', 'annual', 'bimonthly', 'quarterly', 'semiannual'];   // pilot status is decided by a Sentra-X admin, never by the partner
         allow update: if isAdmin();
+      }
+      // Verification documents (CAC, licences, TIN). The details live in /documents and the photo or PDF in /documentFiles so lists stay light.
+      // Only the organisation's owner or admin can submit (and replace until verified); only a Sentra-X admin can mark one verified or rejected.
+      match /documents/{docId} {
+        function docIds() { return ['cac', 'facility', 'director', 'tin', 'premises', 'superintendent']; }
+        function docOk() {
+          return request.resource.data.keys().hasOnly(['type', 'name', 'number', 'expiry', 'fileName', 'mime', 'size', 'hasFile', 'status', 'by', 'at'])
+              && docId in docIds() && request.resource.data.type == docId
+              && request.resource.data.status == 'submitted' && request.resource.data.by == request.auth.uid
+              && request.resource.data.name is string && request.resource.data.name.size() <= 120
+              && request.resource.data.number is string && request.resource.data.number.size() >= 3 && request.resource.data.number.size() <= 60
+              && request.resource.data.expiry is string && request.resource.data.expiry.size() <= 10
+              && request.resource.data.fileName is string && request.resource.data.fileName.size() <= 120
+              && request.resource.data.mime in ['', 'image/jpeg', 'application/pdf']
+              && request.resource.data.hasFile is bool;
+        }
+        allow read: if pMember(orgId) || isAdmin();
+        allow create: if pMgr(orgId) && docOk();
+        allow update: if (pMgr(orgId) && resource.data.status != 'verified' && docOk())
+                      || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAt'])
+                          && request.resource.data.status in ['submitted', 'verified', 'rejected']);
+        allow delete: if false;
+      }
+      match /documentFiles/{docId} {
+        allow read: if pMember(orgId) || isAdmin();
+        allow create, update: if pMgr(orgId)
+                              && docId in ['cac', 'facility', 'director', 'tin', 'premises', 'superintendent']
+                              && request.resource.data.keys().hasOnly(['data', 'by', 'at'])
+                              && request.resource.data.by == request.auth.uid
+                              && request.resource.data.data is string && request.resource.data.data.size() <= 900000
+                              && (!exists(/databases/$(database)/documents/partnerOrgs/$(orgId)/documents/$(docId))
+                                  || get(/databases/$(database)/documents/partnerOrgs/$(orgId)/documents/$(docId)).data.status != 'verified');
+        allow delete: if false;
       }
       // Subscription and invoices. Only a Sentra-X admin can write; nothing is charged by the app itself.
       match /billing/{id} {

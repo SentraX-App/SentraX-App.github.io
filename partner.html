@@ -125,22 +125,24 @@
       $('who-n').textContent = S.org ? S.org.name : S.u.email; $('who-r').textContent = [S.role ? C.roles[S.role] : '', S.admin ? 'Sentra-X admin' : ''].filter(Boolean).join(' \u00B7 ');
       if (!S.org && !S.admin) { return S.invite ? inviteView() : registerView(); }
       var tabs = S.org ? [['overview', 'Overview'], ['team', 'Team'], ['integrations', 'Integrations'], ['billing', 'Plans & billing'], ['activity', 'Activity']] : [];
+      if (S.org && C.documents && C.documents[S.org.type]) tabs.splice(1, 0, ['documents', 'Documents']);
       if (S.admin) tabs.push(['review', 'Review']);
       $('tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
       document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-t')); }; });
       go(S.org ? 'overview' : 'review');
     });
   }
-  function go(t) { S.tab = t; document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); }); ({ overview: overview, team: team, integrations: integrations, billing: billing, activity: activity, review: review })[t](); }
+  function go(t) { S.tab = t; document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); }); ({ overview: overview, documents: documents, team: team, integrations: integrations, billing: billing, activity: activity, review: review })[t](); }
   function isMgr() { return S.role === 'owner' || S.role === 'admin'; }
 
   /* ---- register / accept invite ---- */
   function registerView() {
     $('view').innerHTML = '<div class="card"><h3>Register your organisation</h3><p class="mut">Registration is reviewed by the Sentra-X team against your licence. Nothing goes live and no records are shared until you are verified.</p>' +
-      '<select id="r-type"><option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('') + '</select>' +
+      '<select id="r-type"><option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('') + '</select><div id="r-docs" class="mut" style="margin:-4px 0 10px"></div>' +
       '<input id="r-name" placeholder="Organisation name" maxlength="120"><input id="r-reg" placeholder="Licence or registration number" maxlength="60"><input id="r-regr" placeholder="Regulator (for example MDCN, PCN, state health ministry, MLSCN, NHIA)" maxlength="80">' +
       '<input id="r-state" placeholder="State" maxlength="40"><input id="r-addr" placeholder="Address" maxlength="200"><input id="r-cn" placeholder="Contact person" maxlength="80"><input id="r-ph" type="tel" placeholder="Phone" maxlength="30">' +
       '<button id="r-go">Submit for verification</button><div class="err" id="r-err"></div></div>';
+    $('r-type').onchange = function () { var ds = (C.documents || {})[$('r-type').value]; $('r-docs').innerHTML = ds ? 'After you register you will upload: ' + ds.map(function (d) { return esc(d.name); }).join(', ') + '.' : ''; };
     $('r-go').onclick = function () {
       var d = { name: $('r-name').value.trim(), type: $('r-type').value, regNo: $('r-reg').value.trim(), regulator: $('r-regr').value.trim(), state: $('r-state').value.trim(), address: $('r-addr').value.trim(), phone: $('r-ph').value.trim(), contactName: $('r-cn').value.trim(), contactEmail: S.u.email.toLowerCase(), ownerUid: S.u.uid, status: 'pending', at: Date.now() };
       if (!d.type || d.name.length < 2 || d.regNo.length < 3) { $('r-err').textContent = 'Choose a type and enter the name and licence number.'; return; }
@@ -164,12 +166,12 @@
   function overview() {
     var o = S.org, oref = db.collection('partnerOrgs').doc(S.orgId), tn = C.types[o.type] || o.type;
     $('view').innerHTML = '<div class="hero"><div class="logo">' + esc((o.name || '?').charAt(0).toUpperCase()) + '</div><div class="hm"><h2>' + esc(o.name) + '</h2><div class="hs">' + esc(tn) + (o.state ? ' \u00B7 ' + esc(o.state) : '') + ' \u00B7 Licence ' + esc(o.regNo) + '</div></div>' + chip(o.status) + '</div>' +
-      '<div class="tiles" id="tiles">' + tile('Plan', '\u2026', '&nbsp;') + tile('Team', '\u2026', '&nbsp;') + tile('Connections', '\u2026', '&nbsp;') + tile('Open requests', '\u2026', '&nbsp;') + '</div><div id="next"></div>' +
+      '<div class="tiles" id="tiles">' + tile('Plan', '\u2026', '&nbsp;') + tile('Team', '\u2026', '&nbsp;') + tile('Connections', '\u2026', '&nbsp;') + tile('Open requests', '\u2026', '&nbsp;') + '</div><div id="next"></div><div id="docs-nudge"></div>' +
       '<div class="card"><h3>Your journey</h3><div class="stepper" id="steps"></div></div>' +
       '<div class="card shield"><div class="ic">\uD83D\uDEE1\uFE0F</div><div><h3 style="margin-bottom:6px">Patients stay in control</h3><p class="mut" style="margin:0">This portal gives your organisation no access to any patient record. Records are shared only when a patient chooses to, for a stated purpose, and that sharing can be withdrawn. Sharing is not switched on yet.</p></div></div>';
     var sub = oref.collection('billing').doc('subscription').get().catch(function () { return null; });
     Promise.all([S.role === 'staff' ? Promise.resolve(null) : sub, oref.collection('members').get().catch(function () { return null; }), oref.collection('integrations').get().catch(function () { return null; }), oref.collection('planRequests').where('status', '==', 'pending').get().catch(function () { return null; })]).then(function (r) {
-      if (S.tab !== 'overview') return;
+      if (S.tab !== 'overview') return; docsNudge();
       var sb = r[0] && r[0].exists ? r[0].data() : null, active = !!(sb && sb.status === 'active' && (!sb.renewsAt || sb.renewsAt > Date.now()));
       var mem = r[1] ? r[1].size : 0, ints = r[2] ? r[2].docs.map(function (d) { return d.data(); }) : [], live = ints.filter(function (x) { return x.status === 'live'; }).length, open = r[3] ? r[3].size : 0;
       $('tiles').innerHTML = tile('Plan', active ? esc((C.plans[sb.plan] || {}).name || sb.plan) : (S.role === 'staff' ? 'Hidden' : 'None yet'), active ? (sb.pioneer ? 'Pioneer partner' : 'Renews ' + dd(sb.renewsAt)) : (o.status === 'verified' ? 'Choose a plan' : 'After verification')) +
@@ -206,11 +208,11 @@
   function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="mut" style="margin:8px 0 12px">' + esc(p.pay) + '</p>' : '') : '<p class="mut">' + esc(p.note) + '</p>'; }
   function planCards(seg) {
     return Object.keys(C.plans).filter(function (k) { var p = C.plans[k]; return !p.hidden && !p.invite && (p.seg === seg || p.seg === 'all'); }).map(function (k) { var p = C.plans[k];
-      return '<div class="card' + (p.pioneer ? ' pioneer' : '') + '"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '</div><div class="mut">' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</div>' + planBody(p) + '<button data-p="' + k + '">' + (p.pioneer ? 'Apply as a Pioneer Pharmacy' : 'Request this plan') + '</button></div>'; }).join('');
+      return '<div class="card' + (p.pioneer ? ' pioneer' : '') + '"><h3>' + esc(p.name) + '</h3><div style="font-size:22px;font-weight:800">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '</div><div class="mut">' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</div>' + (p.priceYearly ? '<div class="mut">or ' + fmt(p.priceYearly) + ' a year</div>' : '') + planBody(p) + '<button data-p="' + k + '">' + (p.pioneer ? 'Apply as a Pioneer Pharmacy' : 'Request this plan') + '</button></div>'; }).join('');
   }
   function billing() {
     var oref = db.collection('partnerOrgs').doc(S.orgId), seg = S.org.type, mayBill = ['owner', 'admin', 'billing'].indexOf(S.role) > -1;
-    $('view').innerHTML = '<div class="card"><h3>Current plan</h3><div id="sub">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Plans for your organisation</h3><p class="mut">Pricing is before VAT. Requesting a plan does not charge you. The Sentra-X team confirms terms and sends an invoice.</p><select id="b-cyc"><option value="monthly">Monthly</option><option value="annual">Annual (pay 10 months, get 12)</option></select><p class="mut" style="margin:0 0 8px">The billing choice above applies to clinic, lab and HMO plans. Hospital, pharmacy, school and company plans are billed on the cycle shown on each plan.</p>' + (S.org.type === 'hmo' ? '<input id="b-mem" type="number" min="1" placeholder="Expected number of enrolled members">' : '') + '<div class="plans">' + planCards(seg) + '</div></div>' : '') + '<div class="card"><h3>Invoices</h3><div id="inv"></div></div>';
+    $('view').innerHTML = '<div class="card"><h3>Current plan</h3><div id="sub">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Plans for your organisation</h3><p class="mut">Pricing is before VAT. Requesting a plan does not charge you. The Sentra-X team confirms terms and sends an invoice.</p><select id="b-cyc"><option value="monthly">Monthly</option><option value="annual">Annual (pay 10 months, get 12)</option></select><p class="mut" style="margin:0 0 8px">The billing choice above applies to clinic, lab, HMO and pharmacy plans (a pharmacy yearly price is 12 months of its monthly price). Hospital, school and company plans are billed on the cycle shown on each plan.</p>' + (S.org.type === 'hmo' ? '<input id="b-mem" type="number" min="1" placeholder="Expected number of enrolled members">' : '') + '<div class="plans">' + planCards(seg) + '</div></div>' : '') + '<div class="card"><h3>Invoices</h3><div id="inv"></div></div>';
     if (mayBill) oref.collection('billing').get().then(function (s) { var sub = null, inv = []; s.forEach(function (d) { if (d.id === 'subscription') sub = d.data(); else inv.push(d.data()); });
       $('sub').innerHTML = sub ? '<div class="row"><span>' + esc((C.plans[sub.plan] || {}).name || sub.plan) + '<small>' + esc(sub.billing || '') + (sub.pioneer ? ' \u00B7 Pioneer partner, no plan fee' : (sub.renewsAt ? ' \u00B7 renews ' + dd(sub.renewsAt) : '')) + '</small></span>' + chip(sub.status) + '</div>' : '<p class="mut">No active plan.</p>';
       $('inv').innerHTML = inv.length ? inv.map(function (i) { return '<div class="row"><span>' + esc(i.ref || 'Invoice') + '<small>' + esc(i.desc || '') + ' \u00B7 ' + dd(i.at) + '</small></span><span>' + fmt(i.amount) + ' ' + chip(i.status) + '</span></div>'; }).join('') : '<p class="mut">No invoices yet.</p>'; }).catch(function (e) { $('sub').textContent = msgOf(e); });
@@ -230,6 +232,90 @@
     db.collection('b2bLeads').orderBy('at', 'desc').limit(50).get().then(function (s) { $('ld').innerHTML = s.empty ? '<p class="mut">None yet.</p>' : s.docs.map(function (d) { var l = d.data(); return '<div class="row"><span>' + esc(l.org) + ' <span class="chip">' + esc(l.type || 'n/a') + '</span><small>' + esc(l.contact) + ' \u00B7 ' + esc(l.email) + ' \u00B7 ' + esc(l.phone) + '<br>' + esc(l.message) + '</small></span><span class="mut">' + dd(l.at) + '</span></div>'; }).join(''); }).catch(function (e) { $('ld').textContent = msgOf(e); });
   }
   function abtn(id, p, pilot) { return ' <button class="' + 'ok' + '" data-a="' + id + '" data-pl="' + esc(p.plan) + '" data-bc="' + esc(p.billing) + '" data-mb="' + (Number(p.members) || 0) + '"' + '' + '>' + ((C.plans[p.plan] || {}).pioneer ? 'Activate free (Pioneer)' : 'Activate + invoice') + '</button>'; }
+  /* ---- verification documents (CAC, licences, TIN) ---- */
+  function docDefs(type) { return (C.documents || {})[type] || []; }
+  function openDataUrl(u) {
+    try {
+      var head = String(u).split(',')[0] || '', m = head.match(/^data:(image\/jpeg|application\/pdf);base64$/);
+      if (!m) { toast('This file type is not allowed.'); return; }     // only a photo or a PDF is ever opened
+      var bin = atob(String(u).split(',')[1]), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      window.open(URL.createObjectURL(new Blob([arr], { type: m[1] })), '_blank', 'noopener');
+    } catch (e) { toast('Could not open the file.'); }
+  }
+  function readDoc(file) {
+    return new Promise(function (resolve, reject) {
+      if (file.type === 'application/pdf') {
+        if (file.size > 500000) { reject(new Error('This PDF is too large (500 KB at most). Take a clear photo of the page instead.')); return; }
+        var fr = new FileReader(); fr.onload = function () { resolve({ data: fr.result, mime: 'application/pdf', size: file.size }); }; fr.onerror = function () { reject(new Error('Could not read the file.')); }; fr.readAsDataURL(file); return;
+      }
+      if (!/^image\//.test(file.type)) { reject(new Error('Use a photo (JPG or PNG) or a PDF.')); return; }
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var scale = Math.min(1, 1500 / Math.max(img.width, img.height)), q = 0.72, out = '';
+        for (var k = 0; k < 6; k++) {
+          var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+          var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', q); if (out.length <= 700000) break; q = Math.max(0.35, q - 0.1); scale *= 0.85;
+        }
+        URL.revokeObjectURL(url);
+        if (out.length > 880000) { reject(new Error('This photo is too large. Take a clearer, closer photo.')); return; }
+        resolve({ data: out, mime: 'image/jpeg', size: Math.round(out.length * 0.75) });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read this photo. Use JPG, PNG or PDF.')); };
+      img.src = url;
+    });
+  }
+  function documents() {
+    var oref = db.collection('partnerOrgs').doc(S.orgId), defs = docDefs(S.org.type);
+    $('view').innerHTML = '<div class="card"><h3>Documents for verification</h3><p class="mut">The Sentra-X team checks these before your organisation is verified. Upload a clear photo or a PDF of each one. They are visible only to your organisation and the Sentra-X review team.</p><div id="dl">Loading\u2026</div></div>';
+    oref.collection('documents').get().then(function (snap) {
+      if (S.tab !== 'documents') return;
+      var have = {}; snap.docs.forEach(function (d) { have[d.id] = d.data(); });
+      $('dl').innerHTML = defs.map(function (d) {
+        var h = have[d.id], locked = h && h.status === 'verified', can = isMgr() && !locked;
+        return '<div class="card" style="margin:0 0 12px"><h3 style="margin-bottom:4px">' + esc(d.name) + ' ' + (h ? chip(h.status) : '<span class="chip a">not submitted</span>') + '</h3><p class="mut" style="margin:0 0 8px">' + esc(d.why) + '</p>' +
+          (h ? '<p class="mut" style="margin:0 0 8px">' + esc(d.number) + ': <b>' + esc(h.number) + '</b>' + (h.expiry ? ' \u00B7 expires ' + esc(h.expiry) : '') + (h.hasFile ? ' \u00B7 ' + esc(h.fileName) : '') + '</p>' + (h.status === 'rejected' && h.adminNote ? '<p class="err" style="display:block">Needs attention: ' + esc(h.adminNote) + '</p>' : '') : '') +
+          (can ? '<input data-n="' + d.id + '" placeholder="' + esc(d.number) + '" maxlength="60" value="' + esc(h ? h.number : '') + '">' + (d.expiry ? '<label class="mut" style="font-size:12.5px">Expiry date</label><input data-e="' + d.id + '" type="date" value="' + esc(h ? h.expiry : '') + '">' : '') +
+            '<label class="mut" style="font-size:12.5px">' + (d.file ? 'Photo or PDF' : 'Photo or PDF (optional)') + '</label><input data-f="' + d.id + '" type="file" accept="image/*,application/pdf"><button data-u="' + d.id + '">' + (h ? 'Replace' : 'Upload') + '</button><div class="err" data-er="' + d.id + '"></div>'
+            : (locked ? '<p class="mut">Verified. Contact Sentra-X if this needs to change.</p>' : '<p class="mut">Only an owner or admin of your organisation can upload documents.</p>')) + '</div>';
+      }).join('');
+      document.querySelectorAll('button[data-u]').forEach(function (b) { b.onclick = function () {
+        var id = b.getAttribute('data-u'), d = defs.filter(function (x) { return x.id === id; })[0], h = have[id], er = document.querySelector('[data-er="' + id + '"]');
+        var num = document.querySelector('[data-n="' + id + '"]').value.trim(), ex = document.querySelector('[data-e="' + id + '"]'), exv = ex ? ex.value : '', fi = document.querySelector('[data-f="' + id + '"]'), file = fi.files && fi.files[0];
+        er.textContent = '';
+        if (num.length < 3) { er.textContent = 'Enter the ' + d.number + '.'; return; }
+        if (d.expiry && !exv) { er.textContent = 'Enter the expiry date.'; return; }
+        if (d.file && !file && !(h && h.hasFile)) { er.textContent = 'Choose a photo or PDF.'; return; }
+        b.disabled = true; b.textContent = 'Uploading\u2026';
+        (file ? readDoc(file) : Promise.resolve(null)).then(function (f) {
+          var now = Date.now(), keep = !f && h && h.hasFile, batch = db.batch();
+          batch.set(oref.collection('documents').doc(id), { type: id, name: d.name, number: num, expiry: exv, fileName: f ? file.name.slice(0, 120) : (keep ? h.fileName : ''), mime: f ? f.mime : (keep ? h.mime : ''), size: f ? f.size : (keep ? h.size : 0), hasFile: !!(f || keep), status: 'submitted', by: S.u.uid, at: now });
+          if (f) batch.set(oref.collection('documentFiles').doc(id), { data: f.data, by: S.u.uid, at: now });
+          return batch.commit();
+        }).then(function () { audit(S.orgId, 'Submitted document: ' + d.name); toast('Submitted. The Sentra-X team will review it.'); documents(); })
+          .catch(function (e) { er.textContent = e && e.code ? msgOf(e) : (e && e.message) || 'Could not upload.'; b.disabled = false; b.textContent = h ? 'Replace' : 'Upload'; });
+      }; });
+    }).catch(function (e) { $('dl').innerHTML = '<p class="err" style="display:block">' + esc(msgOf(e)) + '</p>'; });
+  }
+  function docsNudge() {
+    var defs = docDefs(S.org.type), box = $('docs-nudge'); if (!defs.length || !box || S.org.status === 'verified' || !isMgr()) return;
+    db.collection('partnerOrgs').doc(S.orgId).collection('documents').get().then(function (s) {
+      if (S.tab !== 'overview' || !$('docs-nudge')) return;
+      var have = {}; s.docs.forEach(function (d) { have[d.id] = d.data(); });
+      var done = defs.filter(function (d) { return have[d.id] && have[d.id].status !== 'rejected'; }).length, bad = defs.filter(function (d) { return have[d.id] && have[d.id].status === 'rejected'; }).length;
+      $('docs-nudge').innerHTML = '<div class="card"><h3>Documents ' + done + ' of ' + defs.length + ' submitted</h3><p class="mut" style="margin:0 0 10px">' + (bad ? bad + ' need attention. ' : '') + 'We verify your organisation once your documents are in and checked.</p><button id="docs-go">' + (done === defs.length && !bad ? 'View documents' : 'Upload documents') + '</button></div>';
+      $('docs-go').onclick = function () { go('documents'); };
+    }).catch(function () { /* not shown */ });
+  }
+  function docsLacking(o, dc) { var have = {}; dc.forEach(function (d) { have[d.id] = d.data(); }); return docDefs(o.type).filter(function (d) { return !have[d.id] || have[d.id].status !== 'verified'; }).length; }
+  function docsAdminHtml(o, dc) {
+    var defs = docDefs(o.type), have = {}; dc.forEach(function (d) { have[d.id] = d.data(); }); if (!defs.length) return '';
+    return '<h3 style="margin-top:16px">Documents</h3>' + defs.map(function (d) {
+      var h = have[d.id];
+      return '<div class="row"><span>' + esc(d.name) + '<small>' + (h ? esc(d.number) + ': ' + esc(h.number) + (h.expiry ? ' \u00B7 expires ' + esc(h.expiry) : '') + (h.fileName ? ' \u00B7 ' + esc(h.fileName) : '') + (h.adminNote ? ' \u00B7 note: ' + esc(h.adminNote) : '') : 'Not submitted') + '</small></span><span>' + (h ? chip(h.status) : '<span class="chip a">missing</span>') +
+        (h && h.hasFile ? ' <button class="ghost" data-doc="view" data-did="' + d.id + '">View</button>' : '') + (h && h.status !== 'verified' ? ' <button class="ok" data-doc="verified" data-did="' + d.id + '">Verify</button>' : '') + (h && h.status !== 'rejected' ? ' <button class="bad" data-doc="rejected" data-did="' + d.id + '">Reject</button>' : '') + '</span></div>';
+    }).join('');
+  }
   function pioneerTaken(exceptOrg) {
     return db.collection('partnerOrgs').where('type', '==', 'pharmacy').get().then(function (s) {
       return Promise.all(s.docs.map(function (d) { return d.id === exceptOrg ? 0 : d.ref.collection('billing').doc('subscription').get().then(function (x) { var v = x.exists ? x.data() : null; return v && v.plan === 'pharmacy_pioneer' && v.status === 'active' ? 1 : 0; }).catch(function () { return 0; }); }));
@@ -237,13 +323,19 @@
   }
   function orgDetail(id) {
     var oref = db.collection('partnerOrgs').doc(id), box = $('od'); box.innerHTML = '<div class="card"><h3>Loading\u2026</h3></div>'; box.scrollIntoView();
-    Promise.all([oref.get(), oref.collection('planRequests').orderBy('at', 'desc').limit(10).get(), oref.collection('integrations').orderBy('at', 'desc').limit(10).get()]).then(function (r) {
-      var o = r[0].data(), pr = r[1].docs, ig = r[2].docs;
+    Promise.all([oref.get(), oref.collection('planRequests').orderBy('at', 'desc').limit(10).get(), oref.collection('integrations').orderBy('at', 'desc').limit(10).get(), oref.collection('documents').get().catch(function () { return null; })]).then(function (r) {
+      var o = r[0].data(), pr = r[1].docs, ig = r[2].docs, dc = r[3] ? r[3].docs : [];
       box.innerHTML = '<div class="card"><h3>' + esc(o.name) + ' ' + chip(o.status) + '</h3><p class="mut">' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + ' \u00B7 ' + esc(o.state || '') + ' \u00B7 ' + esc(o.contactName || '') + ' \u00B7 ' + esc(o.contactEmail || '') + ' \u00B7 ' + esc(o.phone || '') + '</p>' +
         '<button class="ok" data-s="verified">Verify</button> <button class="bad" data-s="rejected">Reject</button> <button class="ghost" data-s="suspended">Suspend</button>' + (o.type === 'pharmacy' && o.status === 'verified' ? ' <button class="ghost" data-pioneer="1">Grant Pioneer (free)</button>' : '') +
-        '<h3 style="margin-top:16px">Plan requests</h3>' + (pr.length ? pr.map(function (d) { var p = d.data(); return '<div class="row"><span>' + esc((C.plans[p.plan] || {}).name || p.plan) + '<small>' + esc(p.billing) + (p.members ? ' \u00B7 ' + Number(p.members).toLocaleString('en-NG') + ' members' : '') + ' \u00B7 ' + dd(p.at) + '</small></span><span>' + chip(p.status) + (p.status === 'pending' ? abtn(d.id, p, false) : '') + '</span></div>'; }).join('') : '<p class="mut">None.</p>') +
+        docsAdminHtml(o, dc) + '<h3 style="margin-top:16px">Plan requests</h3>' + (pr.length ? pr.map(function (d) { var p = d.data(); return '<div class="row"><span>' + esc((C.plans[p.plan] || {}).name || p.plan) + '<small>' + esc(p.billing) + (p.members ? ' \u00B7 ' + Number(p.members).toLocaleString('en-NG') + ' members' : '') + ' \u00B7 ' + dd(p.at) + '</small></span><span>' + chip(p.status) + (p.status === 'pending' ? abtn(d.id, p, false) : '') + '</span></div>'; }).join('') : '<p class="mut">None.</p>') +
         '<h3 style="margin-top:16px">Connections</h3>' + (ig.length ? ig.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind) + '<small>' + esc(x.baseUrl || '') + ' \u00B7 ' + esc(x.note || '') + '</small></span><span>' + chip(x.status) + ' <select data-i="' + d.id + '" style="width:auto"><option value="">Set status</option><option>in review</option><option>sandbox</option><option>live</option><option>paused</option></select></span></div>'; }).join('') : '<p class="mut">None.</p>') + '</div>';
-      box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+      box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); var lack = st === 'verified' ? docsLacking(o, dc) : 0; if (lack && !window.confirm(lack + ' required document(s) are not verified yet. Verify the organisation anyway?')) return; oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+      box.querySelectorAll('button[data-doc]').forEach(function (b) { b.onclick = function () {
+        var act = b.getAttribute('data-doc'), did = b.getAttribute('data-did');
+        if (act === 'view') { oref.collection('documentFiles').doc(did).get().then(function (f) { if (!f.exists) { toast('No file was uploaded.'); return; } openDataUrl(f.data().data); }).catch(function (e) { toast(msgOf(e)); }); return; }
+        var note = ''; if (act === 'rejected') { note = window.prompt('What needs fixing? The organisation will see this.') || ''; if (!note) return; }
+        oref.collection('documents').doc(did).update({ status: act, adminNote: note, reviewedBy: S.u.uid, reviewedAt: Date.now() }).then(function () { audit(id, 'Admin ' + act + ' document ' + did); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); });
+      }; });
       box.querySelectorAll('button[data-pioneer]').forEach(function (b) { b.onclick = function () {
         pioneerTaken(id).then(function (n) {
           if (n >= C.pioneer.slots) { toast('Both pioneer pharmacy places are already taken.'); return; }
@@ -255,7 +347,7 @@
       box.querySelectorAll('button[data-a]').forEach(function (b) { b.onclick = function () { var pl = b.getAttribute('data-pl'), bc = b.getAttribute('data-bc'), P = C.plans[pl] || {}, mb = Number(b.getAttribute('data-mb')) || 0, now = Date.now(), batch = db.batch();
         batch.update(oref.collection('planRequests').doc(b.getAttribute('data-a')), { status: 'approved' });
         batch.set(oref.collection('billing').doc('subscription'), { plan: pl, billing: bc, status: 'active', activatedAt: now, renewsAt: now + (P.pioneer ? 365 : (P.every ? (P.every === 12 ? 365 : P.every * 30) : (bc === 'annual' ? 365 : 30))) * 86400000, pilot: false, pioneer: !!P.pioneer, by: S.u.uid });
-        if (P.price) batch.set(oref.collection('billing').doc('inv_' + now), { ref: 'SX-' + now, desc: P.name + ' (' + bc + ')', amount: P.every ? P.price : Math.round(Math.max(P.min || 0, P.price * (P.min ? mb : 1)) * (bc === 'annual' ? C.annualMonthsPaid : 1)), status: 'draft', at: now, by: S.u.uid });
+        if (P.price) batch.set(oref.collection('billing').doc('inv_' + now), { ref: 'SX-' + now, desc: P.name + ' (' + bc + ')', amount: P.every ? P.price : (P.priceYearly ? (bc === 'annual' ? P.priceYearly : P.price) : Math.round(Math.max(P.min || 0, P.price * (P.min ? mb : 1)) * (bc === 'annual' ? C.annualMonthsPaid : 1))), status: 'draft', at: now, by: S.u.uid });
         var commit = function () { batch.commit().then(function () { audit(id, 'Admin activated ' + pl); toast(P.pioneer ? 'Pioneer pharmacy activated. No invoice is needed.' : 'Activated. Check the draft invoice amount before sending.'); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); };
         if (!P.pioneer) { commit(); return; }
         // Only the first few pharmacies can be pioneers: count the ones already active before activating another.
