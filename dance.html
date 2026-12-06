@@ -33,6 +33,11 @@
   #s-play.has-dancer .d-arena #stage{aspect-ratio:var(--cam-w,3) / var(--cam-h,4);}
   .d-stage video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);display:block;}
   .d-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1);pointer-events:none;}
+  /* Some phones only hand back a landscape picture. The stage stays portrait (3:4) and the picture fills it, so the dancer is never shrunk into a wide strip. */
+  .d-arena.cover .d-stage video,.d-arena.cover .d-ov{object-fit:cover;}
+  .d-arena{max-height:calc(100dvh - 250px);}
+  body:has(#s-play:not([hidden])) .lib-disc{display:none;}
+  body:has(#s-play:not([hidden])) .d-wrap{padding-bottom:16px;}
   /* Coach Sentra sits as a small window in the top-right corner of the camera view (the corners stay clear of the dancer) */
   .d-arena #dance3d{position:absolute;top:8px;right:8px;width:34%;height:auto;aspect-ratio:1/1.1;margin:0;z-index:6;border-radius:16px;background:rgba(2,6,23,.55);box-shadow:0 4px 16px rgba(0,0,0,.45);}
   .d-arena #dance3d .cap{display:none;}
@@ -40,16 +45,17 @@
   .d-arena .d-time{left:10px;top:10px;font-size:20px;padding:4px 10px;z-index:5;}
   .d-arena .d-ring{right:auto;left:10px;top:54px;width:30px;height:30px;border-width:3px;z-index:5;}
   .d-arena .d-chip{left:10px;top:92px;transform:none;max-width:56%;overflow:hidden;text-overflow:ellipsis;z-index:5;}
-  .d-guide{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px 70px;pointer-events:none;text-align:center;}
-  .d-guide svg{width:46%;max-height:62%;opacity:.55;}
+  .d-guide{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 12px 118px;pointer-events:none;text-align:center;}
+  .d-guide svg{width:40%;max-height:54%;opacity:.55;}
   .d-guide span{margin-top:8px;font-size:13px;font-weight:700;color:#fff;background:rgba(2,6,23,.7);border-radius:12px;padding:6px 10px;}
   .d-tip{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.35);color:#cffafe;font-size:13.5px;line-height:1.5;}
   .d-stage .nocam{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#94a3b8;font-size:14px;}
   .d-ring{position:absolute;right:12px;top:12px;width:52px;height:52px;border-radius:50%;border:4px solid #a78bfa;box-shadow:0 0 22px rgba(167,139,250,.7);animation:dpulse var(--beat,0.6s) ease-in-out infinite;}
   .d-time{position:absolute;left:12px;top:12px;background:rgba(2,6,23,.65);border-radius:12px;padding:6px 12px;font-size:22px;font-weight:800;color:#fff;}
   .d-coach{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;background:linear-gradient(transparent,rgba(2,6,23,.92));text-align:center;}
-  .d-coach b{display:block;font-size:20px;color:#fff;}
-  .d-coach span{font-size:14px;color:#e9d5ff;}
+  .d-coach b{display:block;font-size:19px;line-height:1.2;color:#fff;}
+  .d-coach span{display:block;margin-top:2px;font-size:13.5px;line-height:1.35;color:#e9d5ff;}
+  .d-coach{padding:30px 14px 12px;}
   @keyframes dpulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.22);opacity:1}}
   @media (prefers-reduced-motion:reduce){.d-ring{animation:none;}}
   .d-meters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px;}
@@ -227,13 +233,19 @@
   var E = 0, R = 0, BAL = 0, eHist = [], regs = { l: 0, r: 0, t: 0, b: 0 }, FRAME_MS = 70, lastAn = 0;
   function startCam() {
     if (!st.cam || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(false);
-    var por = window.innerHeight >= window.innerWidth;
-    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: por ? 480 : 640 }, height: { ideal: por ? 640 : 480 } }, audio: false })
-      .then(function (s) { stream = s; vid.srcObject = s; return vid.play().catch(function () {}); }).then(function () { camOn = true; return true; })
+    var por = true;                                                  // the dance view is always portrait: full body, head to feet
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(function () {}); } catch (e) { /* not allowed outside an installed app: fine */ }
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 640 }, aspectRatio: { ideal: 3 / 4 } }, audio: false })
+      .then(function (s) {
+        stream = s; vid.srcObject = s;
+        try { var tr = s.getVideoTracks()[0], st0 = tr && tr.getSettings ? tr.getSettings() : null;   // got a wide picture? ask the camera once more for a tall one
+          if (st0 && st0.width > st0.height && tr.applyConstraints) tr.applyConstraints({ width: { ideal: 480 }, height: { ideal: 640 }, aspectRatio: { ideal: 3 / 4 } }).catch(function () {}); } catch (e) { /* keep what we have */ }
+        return vid.play().catch(function () {});
+      }).then(function () { camOn = true; return true; })
       .catch(function () { camOn = false; return false; });
   }
   var arena = $('arena');
-  function fitStage() { var w = vid.videoWidth, h = vid.videoHeight; if (arena && w > 0 && h > 0) { arena.style.setProperty('--cam-w', w); arena.style.setProperty('--cam-h', h); } }
+  function fitStage() { var w = vid.videoWidth, h = vid.videoHeight; if (arena && w > 0 && h > 0) { var wide = w > h; arena.classList.toggle('cover', wide); arena.style.setProperty('--cam-w', wide ? 3 : w); arena.style.setProperty('--cam-h', wide ? 4 : h); } }
   vid.addEventListener('loadedmetadata', fitStage); vid.addEventListener('resize', fitStage);
   var guideT = 0, okSince = 0;
   function guideOn() { var g = $('guide'); if (!g) return; $('guide-t').textContent = st.mode === 'seat' ? 'Sit back so your head and knees fit the outline' : 'Stand about 2 m back so your head and feet fit the outline'; g.hidden = false; okSince = 0; clearTimeout(guideT); guideT = setTimeout(guideOff, 12000); }
@@ -246,6 +258,7 @@
     if (st.mode === 'seat') { if (!(lh || rh)) return { ok: false, msg: 'Move back so your hips show' }; if (!(lk || rk)) return { ok: false, msg: 'Move back so your knees show' }; }
     else if (!(la || ra)) return { ok: false, msg: (lk || rk) ? 'Step back so your feet show' : 'Step back so your whole body shows' };
     var cxm = ((nose || ls).x), off = Math.abs(cxm - vw / 2) / vw;
+    if (vw > vh && Math.abs(cxm - vw / 2) / vw > 0.19) return { ok: false, msg: 'Move to the middle of the picture' };   // wide camera, portrait view: the sides are cropped
     if (off > 0.3) return { ok: false, msg: 'Move to the middle of the picture' };
     return { ok: true, msg: 'Full body in view' };
   }

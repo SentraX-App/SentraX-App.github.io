@@ -4,6 +4,17 @@
 (function () {
   'use strict';
   var THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  /* Shared with the VR scene (quest-vr.js): builds another copy of the same coach and poses it, without touching the on-screen coach. */
+  window.SentraCoach3D = {
+    create: function () {
+      var c = makeCoach(), ch = makeChair();
+      return { root: c.root, chair: ch, update: function (k, s, tt) {
+        var sr = rig, sc = chair, ss = seated, sk = kind, st = t;
+        rig = c; chair = ch; seated = !!s; kind = k || 'breathe'; t = tt || 0;
+        try { pose(); } finally { rig = sr; chair = sc; seated = ss; kind = sk; t = st; }
+      } };
+    }
+  };
   var work = document.getElementById('s-work');
   if (!work) return;
   try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* ignore */ }
@@ -53,6 +64,9 @@
 
   function loadThree(cb) {
     if (window.THREE) { cb(true); return; }
+    if (document.querySelector('script[src="' + THREE_URL + '"]')) {            // quest-vr.js is already fetching it: wait instead of loading it twice
+      var n = 0, iv = setInterval(function () { if (window.THREE || ++n > 150) { clearInterval(iv); cb(!!window.THREE); } }, 100); return;
+    }
     var s = document.createElement('script');
     s.src = THREE_URL; s.async = true;
     s.onload = function () { cb(!!window.THREE); };
@@ -140,7 +154,7 @@
     var ph = ((el('w-phase') && el('w-phase').textContent) || '').toUpperCase();
     var k = 'breathe';
     if (ph.indexOf('REST') > -1) k = 'breathe';
-    else if (/^(march|circles|side|punch|squat|heel|reach|clap|legext|twist)$/.test(A)) k = A;
+    else if (/^(march|circles|side|punch|squat|heel|reach|clap|legext|twist|knee|jack|shrug|lunge|curl|sidebend|kick|ankle|press)$/.test(A)) k = A;
     else if (n.indexOf('march') > -1) k = 'march';
     else if (n.indexOf('arm circle') > -1) k = 'circles';
     else if (n.indexOf('side step') > -1) k = 'side';
@@ -160,6 +174,7 @@
     var s = seated, r = rig;
     r.root.position.set(0, s ? -0.59 : 0, 0); r.root.rotation.set(0, 0, 0);
     r.torso.rotation.set(0, 0, 0); r.chest.scale.set(1, 1, 1);
+    [r.aL, r.aR].forEach(function (a) { a.sh.position.set(0.40 * a.side, 0.74, 0); });
     [r.aL, r.aR].forEach(function (a) { a.sh.rotation.set(0, 0, a.side * 0.12); a.el.rotation.set(-0.15, 0, 0); });
     [r.lL, r.lR].forEach(function (l) { l.hp.rotation.set(s ? -Math.PI / 2 : 0, 0, l.side * 0.04); l.kn.rotation.set(s ? Math.PI / 2 : 0, 0, 0); });
     chair.visible = s;
@@ -224,6 +239,63 @@
       case 'twist':
         r.torso.rotation.y = Math.sin(p / 2) * 0.7;
         for (i = 0; i < 2; i++) { L[i].sh.rotation.x = -0.9; L[i].sh.rotation.z = -L[i].side * 0.2; L[i].el.rotation.x = -2.2; }
+        break;
+      case 'knee':
+        if (!s) {
+          r.lL.hp.rotation.x = -1.55 * eA; r.lL.kn.rotation.x = 1.7 * eA;
+          r.lR.hp.rotation.x = -1.55 * eB; r.lR.kn.rotation.x = 1.7 * eB;
+          r.root.position.y = Math.abs(A) * 0.04;
+        } else {
+          r.lL.hp.rotation.x = -Math.PI / 2 - 0.7 * eA; r.lR.hp.rotation.x = -Math.PI / 2 - 0.7 * eB;
+        }
+        r.aL.sh.rotation.x = -0.9 * B; r.aR.sh.rotation.x = -0.9 * A;
+        r.aL.el.rotation.x = -1.2; r.aR.el.rotation.x = -1.2;
+        break;
+      case 'jack':
+        u = (1 - Math.cos(p)) / 2;
+        for (i = 0; i < 2; i++) { L[i].sh.rotation.z = L[i].side * (0.12 + 2.5 * u); L[i].el.rotation.x = -0.1; G[i].hp.rotation.z = G[i].side * (0.04 + 0.32 * u); }
+        r.root.position.y += (s ? 0 : 0.04 * u);
+        break;
+      case 'shrug':
+        for (i = 0; i < 2; i++) { L[i].sh.position.y = 0.74 + 0.08 * Math.sin(p); L[i].sh.position.z = 0.06 * Math.cos(p); L[i].sh.rotation.z = L[i].side * 0.12; }
+        r.torso.rotation.z = 0.04 * Math.sin(p / 2);
+        r.chest.scale.set(1 + 0.02 * Math.sin(p), 1, 1 + 0.02 * Math.sin(p));
+        break;
+      case 'lunge':
+        r.lL.hp.rotation.x = -0.7 * eA + 0.35 * eB; r.lL.kn.rotation.x = 0.9 * eA + 0.7 * eB;
+        r.lR.hp.rotation.x = -0.7 * eB + 0.35 * eA; r.lR.kn.rotation.x = 0.9 * eB + 0.7 * eA;
+        r.root.position.y = -0.2 * Math.max(eA, eB);
+        for (i = 0; i < 2; i++) { L[i].sh.rotation.z = L[i].side * 0.4; L[i].el.rotation.x = -1.5; }
+        break;
+      case 'curl':
+        r.aL.sh.rotation.z = 0.12; r.aR.sh.rotation.z = -0.12;
+        r.aL.el.rotation.x = -2.5 * eA; r.aR.el.rotation.x = -2.5 * eB;
+        if (!s) { r.lL.hp.rotation.x = -0.05; r.lR.hp.rotation.x = -0.05; }
+        break;
+      case 'press':
+        u = (1 - Math.cos(p / 2)) / 2;
+        for (i = 0; i < 2; i++) { L[i].sh.rotation.x = -0.25 - 2.85 * u; L[i].sh.rotation.z = L[i].side * 0.2; L[i].el.rotation.x = -1.9 * (1 - u); }
+        break;
+      case 'sidebend':
+        d = Math.sin(p / 2);
+        r.torso.rotation.z = -0.38 * d;
+        r.aL.sh.rotation.z = 0.12 + 2.7 * Math.max(0, -d); r.aR.sh.rotation.z = -0.12 - 2.7 * Math.max(0, d);
+        r.aL.sh.rotation.x = 0; r.aR.sh.rotation.x = 0;
+        break;
+      case 'kick':
+        if (!s) {
+          r.lL.hp.rotation.x = -1.05 * eA; r.lL.kn.rotation.x = 2.4 * eA * (1 - eA);
+          r.lR.hp.rotation.x = -1.05 * eB; r.lR.kn.rotation.x = 2.4 * eB * (1 - eB);
+        } else {
+          r.lL.kn.rotation.x = Math.PI / 2 - (Math.PI / 2 - 0.1) * eA; r.lR.kn.rotation.x = Math.PI / 2 - (Math.PI / 2 - 0.1) * eB;
+        }
+        r.aL.sh.rotation.x = -0.5 * B; r.aR.sh.rotation.x = -0.5 * A; r.aL.el.rotation.x = -1.0; r.aR.el.rotation.x = -1.0;
+        break;
+      case 'ankle':
+        r.lL.hp.rotation.x = (s ? -Math.PI / 2 : 0) - 0.3 * eA; r.lR.hp.rotation.x = (s ? -Math.PI / 2 : 0) - 0.3 * eB;
+        r.lL.kn.rotation.x = (s ? Math.PI / 2 : 0) - 0.35 * eA; r.lR.kn.rotation.x = (s ? Math.PI / 2 : 0) - 0.35 * eB;
+        r.lL.hp.rotation.z = 0.04 + 0.12 * eA * Math.sin(p * 2); r.lR.hp.rotation.z = -0.04 - 0.12 * eB * Math.sin(p * 2);
+        r.aL.sh.rotation.x = -0.5; r.aR.sh.rotation.x = -0.5; r.aL.el.rotation.x = -0.6; r.aR.el.rotation.x = -0.6;
         break;
       default: /* breathe: rest and warm-up */
         d = (1 - Math.cos(p / 3)) / 2;

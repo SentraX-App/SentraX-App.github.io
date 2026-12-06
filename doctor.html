@@ -188,6 +188,8 @@
     Promise.all([db.collection('doctors').doc(u.uid).get().catch(function (e) { ERR.code = e && e.code; return ERR; }), db.collection('admins').doc(u.uid).get().catch(function (e) { ERR.code = e && e.code; return ERR; })]).then(function (r) {
       var blocked = r[0] === ERR || r[1] === ERR;
       me.doctor = r[0] && r[0] !== ERR && r[0].exists ? (r[0].data() || {}) : null; me.admin = r[1] && r[1] !== ERR && r[1].exists ? (r[1].data() || {}) : null;
+      if (!me.doctor && !me.admin && blocked && (roleCheck.n = (roleCheck.n || 0) + 1) <= 3) { setTimeout(function () { if (auth.currentUser && auth.currentUser.uid === u.uid) roleCheck(u); }, 1500 * roleCheck.n); return; }   // weak signal or sign-in not ready: try again before saying no
+      roleCheck.n = 0;
       if (!me.doctor && !me.admin) { showDenied(u, blocked ? ERR.code : null); return; }
       $('who-name').textContent = (me.doctor && me.doctor.name) || (me.admin && me.admin.name) || 'Sentra-X';
       $('who-role').textContent = [me.doctor ? 'Doctor' : '', me.admin ? 'Admin' : ''].filter(Boolean).join(' \u00B7 ');

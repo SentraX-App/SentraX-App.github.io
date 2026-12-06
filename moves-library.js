@@ -11,7 +11,7 @@
  * A move: { id, name, tip, focus: 'arms'|'legs'|'full' (dance), anim: which coach animation to show (optional),
  *           side: 'both'|'left'|'right' (optional), tags: ['low-impact', ...] (optional) }.
  * Games: 'quest' | 'dance'.  Modes: 'stand' | 'seat'.
- * anim for quest: march circles side punch squat heel reach clap legext twist.
+ * anim for quest: march circles side punch squat heel reach clap legext twist knee jack shrug lunge curl sidebend kick ankle press.
  * anim for dance: steptouch rollsweep rollclap kneelift sidereach heeltoe march footpump sweep groove.
  *
  * Events for integrations (an AI studio, a robot or device bridge, research tools). They are plain browser events on
@@ -34,14 +34,14 @@
   try { var u = w.SENTRA_MOVES_CONFIG || {}; for (var k in u) if (Object.prototype.hasOwnProperty.call(CFG, k)) CFG[k] = u[k]; } catch (_e) { /* defaults */ }
 
   var GAMES = { quest: 1, dance: 1 }, MODES = { stand: 1, seat: 1 }, FOCUS = { arms: 1, legs: 1, full: 1 }, SIDES = { both: 1, left: 1, right: 1 };
-  var ANIMS = { quest: /^(march|circles|side|punch|squat|heel|reach|clap|legext|twist)$/, dance: /^(steptouch|rollsweep|rollclap|kneelift|sidereach|heeltoe|march|footpump|sweep|groove)$/ };
+  var ANIMS = { quest: /^(march|circles|side|punch|squat|heel|reach|clap|legext|twist|knee|jack|shrug|lunge|curl|sidebend|kick|ankle|press)$/, dance: /^(steptouch|rollsweep|rollclap|kneelift|sidereach|heeltoe|march|footpump|sweep|groove)$/ };
 
   function M(id, name, tip, anim, focus, tags) { return { id: id, name: name, tip: tip, anim: anim, focus: focus || 'full', side: 'both', tags: tags || [] }; }
   var LIB = {
     quest: {
       stand: [
         M('q-march', 'March in place', 'Lift your knees to a steady beat. Swing your arms.', 'march'),
-        M('q-highmarch', 'Slow high-knee march', 'Lift your knees a little higher, one at a time. Hold a wall or chair if you need.', 'march'),
+        M('q-highmarch', 'Slow high-knee march', 'Lift your knees a little higher, one at a time. Hold a wall or chair if you need.', 'knee'),
         M('q-armcircles', 'Arm circles', 'Big slow circles forward, then backward. Keep shoulders relaxed.', 'circles'),
         M('q-revcircles', 'Reverse arm circles', 'Circle both arms backward, slow and smooth. Breathe steadily.', 'circles'),
         M('q-side', 'Side steps', 'Step side to side with a gentle bounce. Stay light on your feet.', 'side'),
@@ -55,9 +55,16 @@
         M('q-reach', 'Overhead reach', 'Reach both arms up high, then lower slowly. Breathe out as you lower.', 'reach'),
         M('q-twist', 'Standing twists', 'Turn gently side to side, hands on your chest. Keep your hips facing forward.', 'twist'),
         M('q-clap', 'Clap and sway', 'Clap above your head, then bring your arms down slowly while you sway.', 'clap'),
-        M('q-shrug', 'Shoulder rolls and shrugs', 'Lift your shoulders up, roll them back and down. Keep your neck relaxed.', 'circles'),
+        M('q-shrug', 'Shoulder rolls and shrugs', 'Lift your shoulders up, roll them back and down. Keep your neck relaxed.', 'shrug'),
         M('q-crossknee', 'Cross-body knee taps', 'Lift a knee and tap it with the opposite hand. Go slowly and hold a support if you need.', 'twist'),
-        M('q-stepback', 'Step forward and back', 'Take a small step forward, then back, with a gentle arm swing.', 'march')
+        M('q-stepback', 'Step forward and back', 'Take a small step forward, then back, with a gentle arm swing.', 'march'),
+        M('q-jack', 'Low-impact step jacks', 'Step one foot out and raise both arms, then switch. No jumping needed.', 'jack'),
+        M('q-curl', 'Air bicep curls', 'Bend and straighten your elbows slowly, one arm then the other, as if lifting a weight.', 'curl', 'arms'),
+        M('q-press', 'Overhead presses', 'Push both hands up from your shoulders, then lower with control. Breathe out as you push.', 'press', 'arms'),
+        M('q-sidebend', 'Standing side bends', 'Slide one hand down your leg and reach the other arm over. Switch sides slowly.', 'sidebend'),
+        M('q-lunge', 'Supported step-back lunges', 'Hold a counter or wall. Step one foot back, bend both knees a little, then switch.', 'lunge', 'legs'),
+        M('q-kick', 'Easy front kicks', 'Kick one foot gently forward, low and slow, then switch. Hold a support if you need.', 'kick', 'legs'),
+        M('q-armswing', 'Cross-body arm swings', 'Swing both arms across your chest and open them wide. Keep your knees soft.', 'clap', 'arms')
       ],
       seat: [
         M('q-smarch', 'Seated march', 'Sit tall and lift your knees one at a time to a steady beat.', 'march'),
@@ -71,11 +78,17 @@
         M('q-stwist', 'Seated twists', 'Turn gently side to side, hands on your chest.', 'twist'),
         M('q-sclap', 'Overhead claps', 'Clap above your head, then bring your arms down slowly.', 'clap'),
         M('q-scircles', 'Seated arm circles', 'Slow circles with both arms, forward then backward.', 'circles'),
-        M('q-stoe', 'Seated toe raises', 'Keep your heels down, lift your toes, then lower. Switch to heel raises.', 'heel', 'legs'),
-        M('q-sshrug', 'Seated shoulder rolls', 'Roll your shoulders up, back and down. Keep your neck relaxed.', 'circles'),
+        M('q-stoe', 'Seated toe raises', 'Keep your heels down, lift your toes, then lower. Switch to heel raises.', 'ankle', 'legs'),
+        M('q-sshrug', 'Seated shoulder rolls', 'Roll your shoulders up, back and down. Keep your neck relaxed.', 'shrug'),
         M('q-sstretch', 'Seated overhead stretch', 'Interlace your fingers, reach up and breathe in, then lower and breathe out.', 'reach'),
         M('q-scross', 'Seated cross-body taps', 'Lift a knee and tap it with the opposite hand. Sit tall and go slowly.', 'twist'),
-        M('q-sankle', 'Seated ankle circles', 'Lift one foot slightly and circle your ankle both ways. Switch feet.', 'heel', 'legs')
+        M('q-sankle', 'Seated ankle circles', 'Lift one foot slightly and circle your ankle both ways. Switch feet.', 'ankle', 'legs'),
+        M('q-scurl', 'Seated bicep curls', 'Bend and straighten your elbows slowly, one arm then the other.', 'curl', 'arms'),
+        M('q-spress', 'Seated overhead presses', 'Push both hands up from your shoulders, then lower with control.', 'press', 'arms'),
+        M('q-sjack', 'Seated jacks', 'Open your arms up and your knees out together, then bring them back in.', 'jack'),
+        M('q-ssidebend', 'Seated side bends', 'Slide one hand down the side of the chair and reach the other arm over. Switch.', 'sidebend'),
+        M('q-sknee', 'Seated slow knee lifts', 'Lift one knee high, hold a second, lower. Switch legs. Keep your back tall.', 'knee', 'legs'),
+        M('q-sswing', 'Seated cross-body arm swings', 'Swing both arms across your chest and open them wide.', 'clap', 'arms')
       ]
     },
     dance: {
@@ -162,12 +175,17 @@
   }
   function pick(game, mode, count, opts) {
     var pool = list(game, mode); count = Math.max(1, count | 0); if (!pool.length) return [];
-    var hist = getHist(game, mode), chosen = weighted(pool, hist, count);
+    var hist = getHist(game, mode), fresh = pool;
+    if (hist.length && hist[0].length) {                                   // never repeat a move from the session just before this one, if enough others exist
+      fresh = pool.filter(function (m) { return hist[0].indexOf(m.id) < 0; });
+      if (fresh.length < count) fresh = pool;
+    }
+    var chosen = weighted(fresh, hist, count);
     while (chosen.length < count) chosen = chosen.concat(shuffle(pool)).slice(0, count);          // a short pool is reshuffled to fill a long session
     if (opts && opts.balanceFocus && pool.length > count) {                                       // dance: always some arm work and some leg work
       ['arms', 'legs'].forEach(function (f) {
         if (!chosen.some(function (m) { return m.focus === f; })) {
-          var extra = weighted(pool.filter(function (m) { return m.focus === f && chosen.indexOf(m) < 0; }), hist, 1)[0];
+          var extra = weighted(fresh.filter(function (m) { return m.focus === f && chosen.indexOf(m) < 0; }), hist, 1)[0];
           if (extra) { var idx = chosen.findIndex(function (m) { return m.focus === 'full'; }); chosen[idx >= 0 ? idx : chosen.length - 1] = extra; }
         }
       });

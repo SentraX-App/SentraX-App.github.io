@@ -54,7 +54,12 @@
   }
 
   /* ---------- 2. staff entries (doctor / admin accounts only) ---------- */
-  var role = { uid: null, doctor: false, admin: false };
+  var role = { uid: null, doctor: false, admin: false, checked: false };
+  var CACHE_KEY = 'sx_staff_role_v1';
+  /* The last confirmed answer is remembered on this phone as a display hint only, so the Staff entries are there the moment the app opens
+     (and when the signal is weak). doctor.html still re-checks the role on the server before it shows anything. */
+  function readCache(uid) { try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.uid === uid ? c : null; } catch (_e) { return null; } }
+  function writeCache(uid, d, a) { try { if (d || a) localStorage.setItem(CACHE_KEY, JSON.stringify({ uid: uid, d: !!d, a: !!a })); else localStorage.removeItem(CACHE_KEY); } catch (_e) { /* storage blocked */ } }
 
   function applyStaff() {
     var d = !!role.doctor, a = !!role.admin, any = d || a;
@@ -86,28 +91,39 @@
     }
   }
 
-  function clearRole() { role = { uid: null, doctor: false, admin: false }; applyStaff(); }
+  function clearRole() { role = { uid: null, doctor: false, admin: false, checked: false }; applyStaff(); }
 
-  function checkRole(u) {
+  function checkRole(u, attempt) {
     if (!u) { clearRole(); return; }
-    var uid = u.uid;
+    var uid = u.uid, n = attempt || 0;
     role.uid = uid;
+    if (!n) { var c = readCache(uid); if (c) { role.doctor = !!c.d; role.admin = !!c.a; applyStaff(); } }   // show the entries straight away
     var db;
     try { db = firebase.firestore(); } catch (_e) { clearRole(); return; }
+    var failed = false;
     function has(col) {
-      return db.collection(col).doc(uid).get().then(function (s) { return !!(s && s.exists); }).catch(function () { return false; });
+      return db.collection(col).doc(uid).get().then(function (s) { return !!(s && s.exists); }).catch(function () { failed = true; return null; });
     }
     Promise.all([has('doctors'), has('admins')]).then(function (r) {
       if (!firebase.auth().currentUser || firebase.auth().currentUser.uid !== uid) return;   // signed out or switched while we waited
-      role.doctor = r[0]; role.admin = r[1];
+      if (failed) {                                                                          // offline or sign-in not ready yet: try again, never hide a confirmed admin
+        if (n < 4) setTimeout(function () { checkRole(firebase.auth().currentUser, n + 1); }, 1500 * (n + 1));
+        return;
+      }
+      role.doctor = !!r[0]; role.admin = !!r[1]; role.checked = true;
+      writeCache(uid, role.doctor, role.admin);
       applyStaff();
     });
   }
 
   window.sxOpenStaff = function (tab) {
     try { if (typeof window.closeMoreMenu === 'function') window.closeMoreMenu(); } catch (_e) { /* ignore */ }
-    if (!role.doctor && !role.admin) return;   // belt and braces: nothing opens for a non-staff account
-    var t = tab === 'pay' && role.admin ? 'pay' : (role.doctor ? 'inbox' : 'pay');
+    var u = null; try { u = firebase.auth().currentUser; } catch (_e) { /* ignore */ }
+    if (!u) return;
+    if (role.checked && !role.doctor && !role.admin) return;   // confirmed not staff: nothing opens
+    // Role not confirmed yet (slow signal)? Still go: doctor.html checks the role itself and shows a clear message if the account is not staff.
+    var d = role.doctor, a = role.admin || !role.checked;
+    var t = tab === 'cre' && a ? 'cre' : (tab === 'pay' && a ? 'pay' : (d ? 'inbox' : 'pay'));
     window.location.href = 'doctor.html#' + t;
   };
 

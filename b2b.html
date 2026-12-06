@@ -30,6 +30,10 @@
   h3.pg { margin:30px 0 2px; font-size:18px; } .pgs { margin-bottom:10px; } .plan { display:flex; flex-direction:column; }
   .callout { margin:6px 0 14px; padding:12px 14px; border:1px solid rgba(52,211,153,.4); background:rgba(52,211,153,.08); border-radius:14px; font-size:14px; line-height:1.5; color:#d1fae5; } .callout b { color:#6ee7b7; }
   .plan.pioneer { border-color:rgba(52,211,153,.5); background:linear-gradient(180deg,rgba(52,211,153,.10),rgba(255,255,255,.03)); } .ribbon { align-self:flex-start; margin:0 0 10px; padding:4px 10px; border-radius:999px; background:rgba(52,211,153,.18); color:#6ee7b7; font-size:11.5px; font-weight:800; letter-spacing:.3px; }
+  .cta { margin-top:14px; text-align:center; width:100%; }
+  header nav a { text-decoration:none; padding:6px 2px; font-weight:600; } header nav a:hover { text-decoration:underline; }
+  .hero-cta { display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 4px; } .hero-cta .btn { margin:0; }
+  .plan .btn.cta { box-sizing:border-box; }
   .tag { font-size:11.5px; color:var(--green); font-weight:700; }
   .card:has(table) { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); } th { color:var(--mut); font-weight:600; }
   .note { font-size:13px; color:var(--mut); margin-top:10px; }
@@ -40,11 +44,12 @@
 </style>
 </head>
 <body>
-<header><a href="/"><img src="logo-header.png" alt="Sentra-X"></a><nav><a href="#pricing">Pricing</a><a href="#apply">Talk to us</a><a href="/portal">Partner sign in</a></nav></header>
+<header><a href="/"><img src="logo-header.png" alt="Sentra-X"></a><nav><a href="#pricing">Pricing</a><a href="#apply">Talk to us</a><a href="/portal?signup=1">Register</a><a href="/portal">Partner sign in</a></nav></header>
 <main class="w">
   <h1>One patient. One Medical Passport. Your facility in the circle of care.</h1>
   <p class="sub">Sentra-X is a caregiver-connected preventive health app. Hospitals, HMOs and laboratories can connect to it without replacing any system they already use, and patients decide what each partner can see.</p>
-  <a class="btn" href="#apply">Request a conversation</a> <a class="btn ghost" href="/portal">Partner sign in</a>
+  <div class="hero-cta"><a class="btn" href="/portal?signup=1">Register your organisation</a> <a class="btn ghost" href="#apply">Talk to us</a> <a class="btn ghost" href="/portal">Partner sign in</a></div>
+  <p class="note">Register in about two minutes. Pick your plan on this page or inside the portal, upload your documents, and the Sentra-X team verifies you. Choosing a plan never charges you.</p>
 
   <h2>What each partner gets</h2>
   <div class="grid" id="segs"></div>
@@ -58,7 +63,7 @@
   <div class="card"><table><thead><tr><th>Service</th><th>From</th><th>Notes</th></tr></thead><tbody id="impl"></tbody></table></div>
 
   <h2 id="docs">Documents we verify</h2>
-  <p class="sub">Before we verify a hospital or pharmacy we check these. You upload them in the partner portal after you register.</p>
+  <p class="sub">Before we verify an organisation we check these. You upload them in the partner portal after you register.</p>
   <div class="grid" id="docsinfo"></div>
 
   <h2 id="apply">Talk to us</h2>
@@ -90,15 +95,16 @@
     ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
   ];
   $('segs').innerHTML = SEGS.map(function (s) { return '<div class="card"><h3>' + esc(s[0]) + '</h3><p>' + esc(s[1]) + '</p></div>'; }).join('');
-  function planCard(p) { return '<div class="card plan' + (p.pioneer ? ' pioneer' : '') + '">' + (p.pioneer ? '<span class="ribbon">Pioneer programme \u00B7 ' + C.pioneer.slots + ' places</span>' : '') + '<h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.priceYearly ? '<div class="alt">or ' + fmt(p.priceYearly) + ' a year (12 months)</div>' : (p.price > 0 && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '')) + planBody(p) + '</div>'; }
+  function planCard(p) { return '<div class="card plan' + (p.pioneer ? ' pioneer' : '') + '">' + (p.pioneer ? '<span class="ribbon">Pioneer programme \u00B7 ' + C.pioneer.slots + ' places</span>' : '') + '<h3>' + esc(p.name) + '</h3><div class="price">' + (p.price == null ? 'Custom' : (p.price === 0 ? 'Free' : fmt(p.price))) + '<small>' + esc(p.unit) + (p.discountPct ? ' \u00B7 ' + p.discountPct + '% volume discount' : '') + '</small></div>' + (p.priceYearly ? '<div class="alt">or ' + fmt(p.priceYearly) + ' a year (12 months)</div>' : (p.price > 0 && !p.every && !p.min ? '<div class="alt">or ' + fmt(p.price * C.annualMonthsPaid) + ' a year when billed annually</div>' : '')) + planBody(p) + cta(p) + '</div>'; }
+  function cta(p) { if (p.id === 'enterprise') return '<a class="btn ghost cta" href="#apply">Talk to us</a>'; var seg = p.seg === 'all' ? '' : p.seg; return '<a class="btn cta" href="/portal?signup=1&type=' + encodeURIComponent(seg) + '&plan=' + encodeURIComponent(p.id) + '">Choose this plan</a>'; }
   function planBody(p) { return p.includes ? '<ul class="inc">' + p.includes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' + (p.pay ? '<p class="pay">' + esc(p.pay) + '</p>' : '') : '<p>' + esc(p.note) + '</p>'; }
-  function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { return C.plans[k]; }).filter(function (p) { return !p.hidden && !p.invite && p.seg === t && (!g || p.group === g); }); }
+  function plansOf(t, g) { return Object.keys(C.plans).map(function (k) { var q = Object.assign({}, C.plans[k]); q.id = k; return q; }).filter(function (p) { return !p.hidden && !p.invite && p.seg === t && (!g || p.group === g); }); }
   function block(title, blurb, ps, extra) { return '<h3 class="pg">' + esc(title) + '</h3><p class="sub pgs">' + esc(blurb) + '</p>' + (extra || '') + '<div class="grid">' + ps.map(planCard).join('') + '</div>'; }
-  $('docsinfo').innerHTML = ['hospital', 'pharmacy'].map(function (t) { return '<div class="card"><h3>' + esc(C.types[t]) + '</h3><ul class="inc">' + (C.documents[t] || []).map(function (d) { return '<li><b>' + esc(d.name) + '.</b> ' + esc(d.why) + '</li>'; }).join('') + '</ul></div>'; }).join('');
+  $('docsinfo').innerHTML = Object.keys(C.documents || {}).map(function (t) { return '<div class="card"><h3>' + esc(C.types[t]) + '</h3><ul class="inc">' + (C.documents[t] || []).map(function (d) { return '<li><b>' + esc(d.name) + '.</b> ' + esc(d.why) + '</li>'; }).join('') + '</ul></div>'; }).join('');
   $('plans').innerHTML = ['clinic', 'hospital', 'lab', 'pharmacy', 'hmo'].map(function (t) { return block(C.types[t], C.typeBlurb[t], plansOf(t), ''); }).join('') +
     block('Schools', 'Priced by number of staff. Churches and other community groups can ask us which tier fits.', plansOf('workplace', 'school')) +
     block('Companies', 'Companies managing the health vitals of their people (blood pressure, heart rate), priced by company size.', plansOf('workplace', 'company')) +
-    block('Larger groups and government', C.typeBlurb.gov, [C.plans.enterprise]);
+    block('Larger groups and government', C.typeBlurb.gov, [Object.assign({ id: 'enterprise' }, C.plans.enterprise)]);
   $('smsnote').textContent = 'Text messages (SMS) beyond a plan\u2019s monthly bundle are billed at ' + fmt(C.smsOverage) + ' each. Email, WhatsApp and in-app alerts are not charged per message.';
   $('impl').innerHTML = C.implementation.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td>' + (r.from ? fmt(r.from) : 'Included') + '</td><td>' + esc(r.note) + '</td></tr>'; }).join('');
   $('l-type').innerHTML = '<option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('');
@@ -109,7 +115,7 @@
     firebase.firestore().collection('b2bLeads').add({
       org: $('l-name').value.trim(), type: $('l-type').value, contact: $('l-contact').value.trim(), email: $('l-email').value.trim().toLowerCase(),
       phone: $('l-phone').value.trim(), message: $('l-msg').value.trim(), at: Date.now(), status: 'new'
-    }).then(function () { out.style.color = '#6ee7b7'; out.textContent = 'Thank you. We will reply by email.'; $('lead').reset(); })
+    }).then(function () { out.style.color = '#6ee7b7'; out.innerHTML = 'Thank you. We will reply by email. Ready to start now? <a href="/portal?signup=1">Register your organisation</a>.'; $('lead').reset(); })
       .catch(function () { out.style.color = '#fca5a5'; out.textContent = 'Could not send right now. Please email us from the Contact page.'; })
       .then(function () { $('l-go').disabled = false; });
   });

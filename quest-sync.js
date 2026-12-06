@@ -41,7 +41,7 @@
     bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0b1220;border-bottom:1px solid rgba(255,255,255,.1);';
     bar.innerHTML = '<button type="button" id="quest-close" style="width:auto;margin:0;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#93c5fd;font-weight:700;font-size:14px;">← Back to Sentra-X</button><span style="font-size:12px;color:#94a3b8;text-align:right;"></span>';
     var f = document.createElement('iframe'); f.src = 'exergame.html?embed=1'; f.title = 'Sentra Quest';
-    f.setAttribute('allow', 'camera; accelerometer; gyroscope; autoplay'); f.style.cssText = 'flex:1;width:100%;border:0;background:#0f172a;';
+    f.setAttribute('allow', 'camera; accelerometer; gyroscope; autoplay; xr-spatial-tracking; fullscreen'); f.style.cssText = 'flex:1;width:100%;border:0;background:#0f172a;';
     box.appendChild(bar); box.appendChild(f); document.body.appendChild(box);
     bar.querySelector('button').addEventListener('click', close);
     window.addEventListener('message', onMsg);

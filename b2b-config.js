@@ -127,7 +127,35 @@ window.SX_B2B = {
       { id: 'premises', name: 'Pharmacists Council of Nigeria (PCN) Premises License', why: 'License for the pharmacy shop', number: 'Premises licence number', expiry: true, file: true },
       { id: 'superintendent', name: 'Superintendent Pharmacist\u2019s PCN License', why: 'Valid annual practicing license of the pharmacist in charge', number: 'PCN licence number', expiry: true, file: true },
       { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
+    ],
+    clinic: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the clinic is a registered business', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'facility', name: 'Medical Facility License', why: 'Current state license to operate a clinic or practice', number: 'Licence number', expiry: true, file: true },
+      { id: 'director', name: 'Lead Doctor\u2019s License', why: 'Valid Medical and Dental Council of Nigeria (MDCN) practicing license', number: 'MDCN number', expiry: true, file: true }
+    ],
+    lab: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the laboratory is a registered business', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'facility', name: 'MLSCN Laboratory License', why: 'Medical Laboratory Science Council of Nigeria (MLSCN) licence to operate', number: 'Licence number', expiry: true, file: true },
+      { id: 'director', name: 'Lead Laboratory Scientist\u2019s License', why: 'Valid MLSCN practicing license of the person in charge', number: 'MLSCN number', expiry: true, file: true }
+    ],
+    hmo: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the organisation is a registered business', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'facility', name: 'NHIA or NAICOM Operating License', why: 'Current licence to operate as an HMO or insurer', number: 'Licence number', expiry: true, file: true },
+      { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
+    ],
+    workplace: [
+      { id: 'cac', name: 'CAC or Ministry of Education Registration', why: 'Proof the school, church or company is a registered body', number: 'Registration number', expiry: false, file: true }
     ]
+  };
+  // What a partner gets once verified. Shown on the portal Overview so every organisation sees its benefits from day one.
+  C.benefits = {
+    pharmacy: ['A verified partner listing patients can find in the Sentra-X app', 'Refill requests from patients, with a status reply (ready, not available) you send back', 'Medicine availability you control, so patients do not make wasted trips', 'Your own patient code: patients who enter it become linked care-partner patients'],
+    hospital: ['Your own patient code to link patients to your facility', 'Verified staff accounts with roles', 'Patient-consented sharing of records, started and stopped by the patient', 'Secure document uploads and an audit trail'],
+    clinic:   ['Your own patient code to link patients to your practice', 'Verified staff accounts with roles', 'Caregiver follow-up for patients who opt in', 'Secure document uploads and an audit trail'],
+    lab:      ['Your own patient code so results can reach the right Medical Passport', 'Results marked lab-verified once connected', 'Delivery by secure upload, CSV or API', 'An audit trail of every upload'],
+    hmo:      ['Your own member code so enrolled members can link to you', 'Consented adherence and alert updates, with no access to private records', 'Anonymised insight across your members', 'A single place to manage staff and billing'],
+    workplace:['Your own member code for staff, students or congregation', 'Health reminders and consented summaries for your group', 'Coordinator accounts with roles', 'Group quest challenges on Sentra Quest'],
+    gov:      ['Programme-level onboarding agreed as a contract', 'Anonymised public-health insight', 'Dedicated support']
   };
   // keep Enterprise last
   var e = C.plans.enterprise; delete C.plans.enterprise; C.plans.enterprise = e;

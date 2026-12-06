@@ -528,13 +528,26 @@
   function pickMoves(n) {
     var p = (window.SentraMoves && SentraMoves.pick('quest', state.mode, n)) || [];
     if (p.length === n) return p;
-    var list = MOVES[state.mode], out = [];                         // safety net: the built-in list
+    var list = MOVES[state.mode].slice(), out = [];                 // safety net: the built-in list, in a fresh order each time
+    for (var j = list.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)), t = list[j]; list[j] = list[k]; list[k] = t; }
     for (var i = 0; i < n; i++) out.push({ name: list[i % list.length][0], tip: list[i % list.length][1], anim: '' });
     return out;
   }
+  var WARMUPS = [
+    ['Warm-up', 'Gentle marching and shoulder rolls. Breathe easily.'],
+    ['Warm-up: loosen up', 'Easy arm swings and slow ankle rolls. Keep your breathing calm.'],
+    ['Warm-up: wake up your body', 'Slow shoulder circles and a few deep breaths in through the nose.'],
+    ['Warm-up: easy sway', 'Sway gently from side to side and let your arms swing loose.']
+  ];
+  function pickWarm() {                                              // a different warm-up from the last quest
+    var last = -1; try { last = parseInt(localStorage.getItem('sentra_quest_warm') || '-1', 10); } catch (e) {}
+    var i = Math.floor(Math.random() * WARMUPS.length); if (i === last) i = (i + 1) % WARMUPS.length;
+    try { localStorage.setItem('sentra_quest_warm', String(i)); } catch (e) {}
+    return WARMUPS[i];
+  }
   function buildPlan() {
     var n = state.len === 10 ? 10 : 5, picked = pickMoves(n); plan = [];
-    plan.push({ type: 'warm', dur: WARM, name: 'Warm-up', tip: 'Gentle marching and shoulder rolls. Breathe easily.' });
+    var wu = pickWarm(); plan.push({ type: 'warm', dur: WARM, name: wu[0], tip: wu[1] });
     for (var i = 0; i < n; i++) {
       var m = picked[i];
       plan.push({ type: 'work', dur: WORK, name: m.name, tip: m.tip, anim: m.anim || '', mv: m });
@@ -777,5 +790,6 @@
 })();
 </script>
 <script src="quest-3d.js"></script>
+<script src="quest-vr.js"></script>
 </body>
 </html>
