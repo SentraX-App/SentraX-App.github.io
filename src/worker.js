@@ -23,6 +23,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const p = url.pathname.replace(/\/+$/, '') || '/';
+    // Both addresses serve both pages, so a person is never moved to another address (a login only works on the address it was made on).
+    // care.sentra-x.app opens on the care dashboard; partners.sentra-x.app opens on the partner page. /portal and /care work on either.
     if (p === '/portal') return asset(env, request, url, '/partner.html');
     if (p === '/care' || (CARE_HOST.test(url.hostname) && p === '/')) return asset(env, request, url, '/care.html');
     if (PARTNER_HOST.test(url.hostname) && p === '/') return asset(env, request, url, '/b2b.html');
