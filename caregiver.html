@@ -107,7 +107,7 @@
 
       <div id="join-form">
         <p class="hint">Create your own caregiver account using the invite code the patient shared with you.</p>
-        <input type="text" id="cg-code" placeholder="Invite code, e.g. AB12CD" maxlength="10">
+        <input type="text" id="cg-code" placeholder="Invite code, e.g. AB12CD34EF" maxlength="24" autocapitalize="characters" autocomplete="off" spellcheck="false">
         <input type="email" id="cg-join-email" placeholder="Your email address">
         <input type="password" id="cg-join-password" placeholder="Choose a password">
         <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:#94a3b8;margin:10px 0;text-align:left;width:100%;box-sizing:border-box;">
@@ -210,13 +210,37 @@
   let medHistExpanded = false;
   const inviteCodeFromUrl = new URLSearchParams(window.location.search).get('code');
   if (inviteCodeFromUrl) {
-    const codeUpper = inviteCodeFromUrl.trim().toUpperCase();
+    const codeUpper = cgCleanCode(inviteCodeFromUrl);
     document.getElementById('cg-code').value = codeUpper;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(codeUpper).catch(function () {});
     }
   }
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+
+  // Pasted codes often carry spaces, dashes or a trailing newline: keep letters and digits only.
+  function cgCleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+  // Plain-language messages instead of raw Firebase text such as "(auth/invalid-credential)".
+  function cgFriendlyError(e, joining) {
+    const code = (e && e.code) || '';
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return joining
+          ? 'This email already has a Sentra-X account, and that password does not match it. Type the password you already use for that account, or use a different email address.'
+          : 'Wrong email or password. Please check them and try again.';
+      case 'auth/invalid-email': return 'That email address does not look right. Please check it.';
+      case 'auth/weak-password': return 'Please choose a password with at least 6 characters.';
+      case 'auth/too-many-requests': return 'Too many attempts. Please wait a few minutes, then try again.';
+      case 'auth/network-request-failed': return 'No internet connection. Check your signal and try again.';
+      case 'auth/user-disabled': return 'This account has been disabled. Please contact Sentra-X support.';
+      case 'auth/operation-not-allowed': return 'Email sign-up is not available right now. Please try again later.';
+      case 'unavailable': return 'Could not reach the server. Check your signal and try again.';
+    }
+    return (e && e.message) ? e.message.replace(/^Firebase:\s*/i, '').replace(/\s*\(auth\/[a-z-]+\)\.?$/i, '') : 'Something went wrong. Please try again.';
+  }
 
   function cgSwitchTab(which) {
     document.getElementById('tab-join').classList.toggle('active', which === 'join');
@@ -249,12 +273,12 @@
       })
       .catch(function (e) {
         isLinking = false;
-        err.textContent = e.message;
+        err.textContent = cgFriendlyError(e, false);
       });
   }
 
   function cgSignUpWithCode() {
-    const code = document.getElementById('cg-code').value.trim().toUpperCase();
+    const code = cgCleanCode(document.getElementById('cg-code').value);
     const email = document.getElementById('cg-join-email').value.trim();
     const password = document.getElementById('cg-join-password').value;
     const err = document.getElementById('cg-join-error');
@@ -268,9 +292,12 @@ const consentEl = document.getElementById('cg-join-consent');
     isLinking = true;
     let newUid = null;
 
+    let signedInExisting = false;
     firebase.auth().createUserWithEmailAndPassword(email, password)
       .catch(function (e) {
         if (e.code === 'auth/email-already-in-use') {
+          // The email already has an account (for example the caregiver also uses Sentra-X themselves): sign in with it instead.
+          signedInExisting = true;
           return firebase.auth().signInWithEmailAndPassword(email, password);
         }
         throw e;
@@ -288,6 +315,7 @@ const consentEl = document.getElementById('cg-join-consent');
         if (invite.usedBy && invite.usedBy !== newUid) throw new Error('That invite code has already been used.');
         if (invite.expiresAt && Date.now() > invite.expiresAt) throw new Error('That invite code has expired — ask for a new one.');
         const patientUid = invite.patientUid;
+        if (patientUid === newUid) throw new Error('This invite was created by your own account. Send it to the person who should be your caregiver, and ask them to open it on their phone.');
 
         // Skip re-claiming the invite itself if this exact account already
         // claimed it — the invite can only move from unclaimed to claimed
@@ -333,9 +361,11 @@ const consentEl = document.getElementById('cg-join-consent');
       })
       .catch(function (e) {
         isLinking = false;
+        // A failed attempt must never leave a half signed-in session behind (the sign-in view would then look logged in).
+        if (firebase.auth().currentUser && !(window.__cgLinks && window.__cgLinks.length)) { firebase.auth().signOut().catch(function () {}); }
         err.textContent = (e.code === 'permission-denied')
           ? 'Could not link your account. This patient may have reached their maximum number of caregivers, or the code is no longer valid. Please double-check with them or try a new invite.'
-          : e.message;
+          : cgFriendlyError(e, signedInExisting);
         btn.disabled = false;
         btn.textContent = 'Link My Account';
       });

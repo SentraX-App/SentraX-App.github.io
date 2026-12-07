@@ -184,11 +184,18 @@
     for (var i = 0; i < v.length; i++) if (v[i] >= 254.5) clip++;
     return clip <= 0.6 * v.length;
   }
+  // A channel that sits almost at 255 (a pale fingertip under the flash) has its pulse flattened away, so its "no pulse" says nothing
+  // about the other channel. Such a channel must neither veto a clean pulse in the other one nor count as a second witness.
+  function nearClipped(v) {
+    var m = mean(v), clip = 0;
+    for (var i = 0; i < v.length; i++) if (v[i] >= 250) clip++;
+    return m > 250 || clip > 0.15 * v.length;
+  }
   function plausible(ch) { return !!ch && ch.pi >= 0.0008 && ch.f0 > LO + 0.08 && ch.f0 < HI - 0.15; }
   function bestChannel(list) {
     var ok = list.filter(plausible);
     var pool = ok.length ? ok : list;
-    pool.sort(function (a, b) { return (b.name === 'r' ? 0.03 : 0) + b.snr - ((a.name === 'r' ? 0.03 : 0) + a.snr); });   // red is the steadier channel on a flash-lit fingertip: it wins close calls
+    pool.sort(function (a, b) { return (b.name === 'r' ? 0.03 : 0) - (b.sat ? 0.25 : 0) + b.snr - ((a.name === 'r' ? 0.03 : 0) - (a.sat ? 0.25 : 0) + a.snr); });   // red is the steadier channel on a flash-lit fingertip: it wins close calls
     return pool[0];
   }
 
@@ -226,23 +233,26 @@
       var v = buf[c].slice(i0);
       if (!usable(v, c === 'r' ? MIN_RED : MIN_GREEN)) return;
       var inf = channelInfo(ts, v, 0.002);
-      if (inf) { inf.name = c; infos.push(inf); }
+      if (inf) { inf.name = c; inf.sat = nearClipped(v); infos.push(inf); }
     });
     if (!infos.length) return { ok: false, reason: 'weak' };
+    // A near-saturated channel that still moves together with the other one is a real second witness and is treated as before.
+    // Only when it does NOT agree (its pulse is flattened away) does it become neutral instead of vetoing the other channel.
+    if (infos.length === 2 && (infos[0].sat || infos[1].sat) && Math.abs(corr(infos[0].filt, infos[1].filt)) >= 0.45) { infos[0].sat = false; infos[1].sat = false; }
     var ch = bestChannel(infos), f0 = ch.f0;
     if (ch.pi > 0.12) return { ok: false, reason: 'unsteady', snr: ch.snr };
     // A real fingertip pulse shows up in BOTH red and green at the same moments, so their filtered signals move together.
     // Camera noise, auto-exposure swings and light flicker hit each channel on its own and do not. When both channels are
     // usable and both carry a signal, they must agree; otherwise the number is rejected (this was the source of the
     // false 54 / 56 / 58 readings: a slow wobble in one channel looked like a calm pulse).
-    if (infos.length === 2 && infos[0].pi >= 0.0006 && infos[1].pi >= 0.0004) {
+    if (infos.length === 2 && !infos[0].sat && !infos[1].sat && infos[0].pi >= 0.0006 && infos[1].pi >= 0.0004) {
       var cc = Math.abs(corr(infos[0].filt, infos[1].filt));
       if (cc < 0.45) return { ok: false, reason: 'unsteady', snr: ch.snr };
     }
     // Red and green both see the same pulse. If the other channel also shows a clear pulse at a clearly different rate, the signal is not a clean pulse.
     for (var oi = 0; oi < infos.length; oi++) {
       var oc = infos[oi];
-      if (oc !== ch && oc.snr >= 0.45 && plausible(oc) && Math.abs(oc.f0 - f0) * 60 > 10) return { ok: false, reason: 'unsteady', snr: ch.snr };
+      if (oc !== ch && !oc.sat && oc.snr >= 0.45 && plausible(oc) && Math.abs(oc.f0 - f0) * 60 > 10) return { ok: false, reason: 'unsteady', snr: ch.snr };
     }
     var relaxed = !!opts.relaxed;   // second, stricter-consensus chance for weaker signals (see script.js)
     if (ch.snr < (relaxed ? 0.45 : 0.55) || ch.pi < 0.0008 || ch.pkRatio < (relaxed ? 11 : 14)) return { ok: false, reason: 'weak', snr: ch.snr };
@@ -319,7 +329,7 @@
     // Same idea for readings in the low 50s and 60s: a calm-looking number that is really a slow wobble or exposure drift.
     // They are shown only when the signal is clearly clean, and never from the relaxed (weaker) second pass.
     if (bpm < 50 && ch.snr < 0.85) return { ok: false, reason: 'weak', snr: ch.snr };
-    if (bpm < 64 && (relaxed || ch.snr < 0.75 || ch.pkRatio < 20 || ch.pi < 0.0015 || infos.length < 2)) return { ok: false, reason: 'weak', snr: ch.snr };
+    if (bpm < 64 && (relaxed || ch.snr < 0.75 || ch.pkRatio < 20 || ch.pi < 0.0015 || infos.filter(function (q) { return !q.sat; }).length < 2)) return { ok: false, reason: 'weak', snr: ch.snr };
     return { ok: true, bpm: bpm, peaks: kept.map(function (j) { return Math.round((t0s + pk[j]) * 1000); }), beats: beats, snr: ch.snr, channel: ch.name, method: method, seconds: dur, bpmBeats: bpmTime };
   }
 
