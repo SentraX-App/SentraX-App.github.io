@@ -108,14 +108,20 @@
 
   auth.onAuthStateChanged(function (u) {
     S.u = u; clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; }
-    if (!u) { show('v-auth'); return; }
+    if (!u) { S.ctx = null; S.eps = []; S.sel = null; $('who').textContent = 'Home-care dashboard'; $('lnk-portal').hidden = true; $('statusbar').hidden = true; $('alertbar').hidden = true; $('list').innerHTML = ''; $('detail').innerHTML = ''; document.title = 'Sentra-X Care: home-care dashboard'; show('v-auth'); return; }
     loadCtx(u).then(function (c) {
       S.ctx = c;
       var who = (c.org ? c.org.name + ' \u00B7 ' : '') + (c.doctor ? 'Doctor' : (c.role || 'Staff')); $('who').textContent = who; $('lnk-portal').hidden = !c.org;
       var who2 = u.email || '';
       if (!c.canOrg && !c.doctor) {
         if (c.org && c.role === 'billing') return msg('No access to patient care', 'You are signed in as ' + who2 + ' with the Billing role. Ask your organisation admin to give you the Staff role in the portal Team tab.', [['Open the portal', '/portal', true]]);
-        if (c.org) return msg('Care is for hospitals and clinics', c.org.name + ' is registered as a ' + (c.org.type || 'partner') + ', which does not use the home-care dashboard. Pharmacies and labs manage their patients from their own tabs in the portal.', [['Open the portal', '/portal']]);
+        if (c.org) {
+          var ty = c.org.type, so = c.org.status, acts = [];
+          if (ty === 'pharmacy') acts.push(['Refill requests and stock', '/portal#pharmacy']); else if (ty === 'lab') acts.push(['Home collections and results', '/portal#lab']);
+          acts.push(['Team, documents and billing', '/portal', acts.length > 0]);
+          var nm = { pharmacy: 'Pharmacy', lab: 'Laboratory', hmo: 'HMO', workplace: 'Workplace', gov: 'Public health' }[ty] || 'Partner';
+          return msg(c.org.name, nm + ' account' + (c.role ? ' (' + c.role + ')' : '') + '. Your patients, requests and results are managed from the portal.' + (so === 'verified' ? '' : (so === 'pending' ? ' Your organisation is waiting for verification, so patient features open once it is verified.' : ' Your organisation is ' + (so || 'not active') + '. Please contact Sentra-X support to resolve it.')), acts);
+        }
         return msg('No organisation is linked to ' + who2, 'This email is not part of a registered hospital or clinic yet. Register your organisation (it takes about two minutes), or ask your admin to invite this email from the portal Team tab. Use the same email and password you sign in with here.', [['Register my hospital or clinic', '/portal?signup=1&type=clinic'], ['Sign in with another email', '#signout', true]]);
       }
       var st = c.org && c.org.status;

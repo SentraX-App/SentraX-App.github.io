@@ -85,7 +85,7 @@
   function show(id) { $('auth').style.display = id === 'auth' ? 'flex' : 'none'; $('app').style.display = id === 'app' ? 'block' : 'none'; }
   function chip(st) { var c = st === 'verified' || st === 'active' || st === 'live' || st === 'paid' ? 'g' : (st === 'rejected' || st === 'suspended' ? 'r' : 'a'); return '<span class="chip ' + c + '">' + esc(st) + '</span>'; }
   function audit(orgId, action) { return db.collection('partnerOrgs').doc(orgId).collection('audit').add({ uid: S.u.uid, action: String(action).slice(0, 120), at: Date.now() }).catch(function () {}); }
-  function msgOf(e) { var c = e && e.code; return c === 'permission-denied' ? 'Not allowed. Your organisation may not be verified yet, or your role does not permit this.' : (c === 'auth/email-already-in-use' ? 'That email already has an account. Sign in instead.' : (c === 'auth/weak-password' ? 'Choose a password of at least 8 characters.' : (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' ? 'Email or password is not correct.' : (c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes.' : 'Something went wrong. Please try again.')))); }
+  function msgOf(e) { var c = e && e.code; if (c === 'x-linked') return 'This account already belongs to an organisation. Reload this page, or sign in with the email you registered with.'; return c === 'permission-denied' ? 'Not allowed. Your organisation may not be verified yet, or your role does not permit this.' : (c === 'auth/email-already-in-use' ? 'That email already has an account. Sign in instead.' : (c === 'auth/weak-password' ? 'Choose a password of at least 8 characters.' : (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' ? 'Email or password is not correct.' : (c === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes.' : 'Something went wrong. Please try again.')))); }
 
   /* ---- what the organisation picked on the B2B page (carried through sign-up and email verification) ---- */
   var INTENT = (function () {
@@ -167,7 +167,8 @@
       if (S.admin) tabs.push(['review', 'Review']);
       $('tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
       document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-t')); }; });
-      go(S.org ? 'overview' : 'review');
+      var hashTab = (location.hash || '').replace('#', ''), startTab = S.org ? (tabs.some(function (t) { return t[0] === hashTab; }) ? hashTab : 'overview') : 'review';
+      go(startTab);
       settleIntent();
     });
   }
@@ -197,13 +198,29 @@
       var wantPlan = INTENT && INTENT.plan && C.plans[INTENT.plan] && (C.plans[INTENT.plan].seg === d.type || C.plans[INTENT.plan].seg === 'all') ? INTENT.plan : '';
       var mem = Math.max(0, parseInt($('r-mem').value, 10) || 0);
       if (wantPlan && d.type === 'hmo' && wantPlan !== 'enterprise' && !mem) { $('r-go').disabled = false; $('r-err').textContent = 'Enter the expected number of enrolled members for your plan.'; return; }
-      b.commit().then(function () {
+      refreshAuth().then(function () { return healStale(S.u.uid); }).then(function (st) { if (st === 'linked') throw { code: 'x-linked' }; return b.commit(); }).then(function () {
         audit(ref.id, 'Organisation registered');
         if (!wantPlan) { boot(); return; }
         INTENT.members = mem; saveIntent();
         return sendPlanRequest(ref.id, wantPlan, mem).then(function (ok) { if (ok) { clearIntent(); toast('Registered. Your plan request is with the Sentra-X team.'); } boot(); });
       }).catch(function (e) { $('r-go').disabled = false; $('r-err').textContent = msgOf(e); });
     };
+  }
+  // A fresh sign-in token (so a just-verified email is recognised), and removal of a dangling account link: an old partnerUsers record that
+  // points at an organisation that no longer exists, or that this account is not a member of, would otherwise block every new registration.
+  function refreshAuth() { return S.u.reload().then(function () { return S.u.getIdToken(true); }).catch(function () { return null; }); }
+  function healStale(uid) {
+    var ref = db.collection('partnerUsers').doc(uid);
+    return ref.get().then(function (u) {
+      if (!u.exists) return 'none';
+      return db.collection('partnerOrgs').doc(u.data().orgId).get().then(function (o) {
+        if (o.exists) return 'linked';
+        return ref.delete().then(function () { return 'healed'; });
+      }, function (e) {
+        if (e && e.code === 'permission-denied') return ref.delete().then(function () { return 'healed'; });
+        throw e;
+      });
+    }).catch(function (e) { if (e && e.code === 'x-linked') throw e; return 'unknown'; });
   }
   function inviteView() {
     $('view').innerHTML = '<div class="card"><h3>You have been invited</h3><p class="mut">Join <b>' + esc(S.invite.orgName) + '</b> as <b>' + esc(C.roles[S.invite.role] || S.invite.role) + '</b>.</p><button id="ia">Accept invitation</button> <button class="ghost" id="ix">Register a different organisation</button></div>';
@@ -287,14 +304,14 @@
         (S.org.status === 'verified' ? '<a id="care-open" href="care.html"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">You stay signed in with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
       return;
     }
-    if (S.org.status !== 'verified') { box.innerHTML = '<div class="card"><h3>Connect your patients</h3><p class="mut">When you are verified you get a patient code. Patients type it in the Sentra-X app (More, then Partner pharmacies and care partners) to link with you, and can unlink at any time. Linking shares no health record.</p></div>'; return; }
+    if (S.org.status !== 'verified') { box.innerHTML = '<div class="card"><h3>Connect your patients</h3><p class="mut">When you are verified you get a patient code. Patients type it in the Sentra-X app (More, then My care team) to link with you, and can unlink at any time. Linking shares no health record.</p></div>'; return; }
     Promise.all([db.collection('partnerCodes').where('orgId', '==', S.orgId).get(), db.collection('partnerLinks').where('orgId', '==', S.orgId).get().catch(function () { return null; })]).then(function (r) {
       if (S.tab !== 'overview') return;
       var code = r[0].docs.length ? r[0].docs[0].id : '', n = r[1] ? r[1].size : 0;
       box.innerHTML = '<div class="card"><h3>Connect your patients</h3>' + (code
-        ? '<div class="row"><span><b style="font-size:22px;letter-spacing:2px">' + esc(code) + '</b><small>Your patient code</small></span><button class="ghost" id="lk-copy">Copy invite</button></div><div class="row"><span><b style="font-size:20px">' + n + '</b><small>linked patient' + (n === 1 ? '' : 's') + '</small></span></div><p class="mut" style="margin:8px 0 0">Tell patients: open Sentra-X, tap More, then Partner pharmacies and care partners, and enter ' + esc(code) + '. Linking shares no health record. Patients can unlink at any time.</p>'
+        ? '<div class="row"><span><b style="font-size:22px;letter-spacing:2px">' + esc(code) + '</b><small>Your patient code</small></span><button class="ghost" id="lk-copy">Copy invite</button></div><div class="row"><span><b style="font-size:20px">' + n + '</b><small>linked patient' + (n === 1 ? '' : 's') + '</small></span></div><p class="mut" style="margin:8px 0 0">Tell patients: open Sentra-X, tap More, then My care team, and enter ' + esc(code) + '. Linking shares no health record. Patients can unlink at any time.</p>'
         : (isMgr() ? '<p class="mut">Create your patient code so patients can link to ' + esc(S.org.name) + ' in the Sentra-X app.</p><button id="lk-new">Create my patient code</button>' : '<p class="mut">Ask an owner or admin to create the patient code.</p>')) + '</div>';
-      if ($('lk-copy')) $('lk-copy').onclick = function () { var t = 'Link with ' + S.org.name + ' on Sentra-X: open the app, tap More, then Partner pharmacies and care partners, and enter ' + code; if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Invite copied.'); }, function () { window.prompt('Copy this invite:', t); }); else window.prompt('Copy this invite:', t); };
+      if ($('lk-copy')) $('lk-copy').onclick = function () { var t = 'Link with ' + S.org.name + ' on Sentra-X: open the app, tap More, then My care team, and enter ' + code; if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Invite copied.'); }, function () { window.prompt('Copy this invite:', t); }); else window.prompt('Copy this invite:', t); };
       if ($('lk-new')) $('lk-new').onclick = function () {
         var tries = 0; $('lk-new').disabled = true;
         (function attempt() { var c = randCode(); db.collection('partnerCodes').doc(c).set({ orgId: S.orgId, orgName: S.org.name, type: S.org.type, at: Date.now() }).then(function () { audit(S.orgId, 'Created patient code'); linkCard(); }).catch(function (e) { if (++tries < 3 && e && e.code !== 'permission-denied') attempt(); else { $('lk-new').disabled = false; toast(msgOf(e)); } }); })();
