@@ -7,6 +7,7 @@
 // (partner.html). Every other host and path is served exactly as before.
 
 const PARTNER_HOST = /^partners\./i;
+const CARE_HOST = /^care\./i;               // care.sentra-x.app: the home-care dashboard for nurses and doctors (ADDED)
 
 async function asset(env, request, url, path) {
   const u = new URL(url); u.pathname = path;
@@ -23,6 +24,7 @@ export default {
     const url = new URL(request.url);
     const p = url.pathname.replace(/\/+$/, '') || '/';
     if (p === '/portal') return asset(env, request, url, '/partner.html');
+    if (p === '/care' || (CARE_HOST.test(url.hostname) && p === '/')) return asset(env, request, url, '/care.html');
     if (PARTNER_HOST.test(url.hostname) && p === '/') return asset(env, request, url, '/b2b.html');
     return env.ASSETS.fetch(request);
   },
