@@ -40,6 +40,8 @@
   body:has(#s-play:not([hidden])) .d-wrap{padding-bottom:16px;}
   /* Coach Sentra sits as a small window in the top-right corner of the camera view (the corners stay clear of the dancer) */
   .d-arena #dance3d{position:absolute;top:8px;right:8px;width:34%;height:auto;aspect-ratio:1/1.1;margin:0;z-index:6;border-radius:16px;background:rgba(2,6,23,.55);box-shadow:0 4px 16px rgba(0,0,0,.45);}
+  /* Avatar size: large by default so it is easy to follow; compact leaves more of the camera view free. */
+  .d-arena.av-big #dance3d{width:46%;aspect-ratio:1/1.3;background:rgba(2,6,23,.45);}
   .d-arena #dance3d .cap{display:none;}
   .d-arena #dance3d .beats{left:6px;top:6px;gap:4px;}
   .d-arena .d-time{left:10px;top:10px;font-size:20px;padding:4px 10px;z-index:5;}
@@ -99,6 +101,8 @@
       <div class="d-seg" id="seg-tempo"><button data-v="slow" aria-pressed="true">Easy tempo</button><button data-v="med" aria-pressed="false">Lively tempo</button></div>
       <label class="d-toggle"><input type="checkbox" id="o-cam" checked> Use camera for live coaching</label>
       <label class="d-toggle"><input type="checkbox" id="o-pose"> Body tracking: joint-by-joint form tips, running quietly in the background. Downloads about 10 MB the first time.</label>
+      <label class="d-toggle"><input type="checkbox" id="o-mirror"> Avatar copies my moves live. Needs body tracking, so it turns that on. Best with your whole body in view.</label>
+      <div class="d-seg" id="seg-avatar"><button data-v="big" aria-pressed="true">Large avatar</button><button data-v="small" aria-pressed="false">Compact avatar</button></div>
       <label class="d-toggle"><input type="checkbox" id="o-music" checked> Play beat music</label>
       <div class="d-row" style="margin-top:6px;">
         <button class="d-btn alt" id="mu-pick" style="margin:0;font-size:14px;padding:12px;">Use my music</button>
@@ -291,6 +295,25 @@
     prev = g;
   }
 
+  /* ---------- avatar size and "avatar copies me" (saved on this phone) ---------- */
+  var AV_KEY = 'sentra_dance_avatar_v1', av = { mirror: false, size: 'big' };
+  try { var avs = JSON.parse(localStorage.getItem(AV_KEY) || 'null'); if (avs) { av.mirror = !!avs.mirror; av.size = avs.size === 'small' ? 'small' : 'big'; } } catch (e) { /* defaults */ }
+  function avSave() { try { localStorage.setItem(AV_KEY, JSON.stringify(av)); } catch (e) { /* ignore */ } }
+  function avApply() {
+    var ar = document.querySelector('.d-arena'); if (ar) { ar.classList.toggle('av-big', av.size === 'big'); }
+    [].forEach.call(document.querySelectorAll('#seg-avatar button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-v') === av.size ? 'true' : 'false'); });
+    var m = $('o-mirror'); if (m) m.checked = av.mirror;
+    try { if (window.SentraDance3D) SentraDance3D.setMirror(av.mirror); } catch (e) { /* ignore */ }
+  }
+  [].forEach.call(document.querySelectorAll('#seg-avatar button'), function (b) { b.addEventListener('click', function () { av.size = b.getAttribute('data-v'); avSave(); avApply(); }); });
+  if ($('o-mirror')) $('o-mirror').addEventListener('change', function () {
+    av.mirror = this.checked; avSave();
+    if (av.mirror && $('o-pose') && !$('o-pose').checked) { $('o-pose').checked = true; $('o-pose').dispatchEvent(new Event('change', { bubbles: true })); }
+    avApply();
+  });
+  if ($('o-pose')) $('o-pose').addEventListener('change', function () { setTimeout(avApply, 0); });
+  setTimeout(avApply, 0);
+
   /* ---------- optional body tracking (beta): MoveNet via TensorFlow.js ---------- */
   var poseOn = false, detector = null, poseBusy = false, poseHist = [], poseMsg = null, sessionId = 0, ov = $('ov'), ovx = ov.getContext('2d');
   var TF_URLS = ['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js', 'https://fastly.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js', 'https://unpkg.com/@tensorflow/tfjs@4.22.0/dist/tf.min.js'];
@@ -351,10 +374,11 @@
   function chip(txt, cls) { var c = $('pose-chip'); if (!c) return; if (!txt) { c.hidden = true; return; } c.hidden = false; c.textContent = txt; c.className = 'd-chip' + (cls ? ' ' + cls : ''); }
   var lastSeen = 0;
   function handlePose(p) {
-    if (!p || !p.keypoints) { if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn'); return; }
+    if (!p || !p.keypoints) { try { if (window.SentraDance3D) SentraDance3D.feed(null); } catch (e) { /* ignore */ } if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn'); return; }
     var seen = p.keypoints.filter(function (k) { return k.score > 0.3; }).length;
     if (seen >= 5) { lastSeen = Date.now(); var fc = frameCheck(p); chip(fc.ok ? 'Full body in view ✓' : fc.msg, fc.ok ? 'ok' : 'warn'); if (fc.ok) { if (!okSince) okSince = Date.now(); else if (Date.now() - okSince > 1500) guideOff(); } else okSince = 0; } else if (Date.now() - lastSeen > 2500) chip('Body tracking: step back into view', 'warn');
     drawPose(p);
+    try { if (window.SentraDance3D) { SentraDance3D.setMirror(av.mirror); SentraDance3D.feed(p.keypoints); } } catch (e) { /* the avatar just keeps dancing */ }
     var m = plan && plan[idx]; if (!m) return; var t = formTips(p, m.f);
     if (t === 'ok') poseMsg = { text: 'Great form! Nice and tall.', t: Date.now(), good: true }; else if (t) poseMsg = { text: t, t: Date.now() };
   }

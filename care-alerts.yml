@@ -1,0 +1,32 @@
+name: Sentra-X Care danger alerts
+
+# Alerts the assigned doctor (or the organisation's registered contact) when a home-care patient shows danger signs.
+# Runs every 5 minutes. GitHub may delay scheduled runs by a few minutes, so the care dashboard also alerts instantly while it is open.
+# Needs the same repository secrets the old alert checker used (FIREBASE_SERVICE_ACCOUNT, EMAILJS_*, TERMII_*).
+# Optional: CARE_EMAILJS_TEMPLATE_ID for a doctor-specific email template, CARE_DASHBOARD_URL for the link in messages.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  care-alerts:
+    runs-on: ubuntu-latest
+    concurrency: care-alerts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install firebase-admin
+      - run: node care-alerts.cjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EMAILJS_SERVICE_ID: ${{ secrets.EMAILJS_SERVICE_ID }}
+          EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
+          CARE_EMAILJS_TEMPLATE_ID: ${{ secrets.CARE_EMAILJS_TEMPLATE_ID }}
+          EMAILJS_PUBLIC_KEY: ${{ secrets.EMAILJS_PUBLIC_KEY }}
+          EMAILJS_PRIVATE_KEY: ${{ secrets.EMAILJS_PRIVATE_KEY }}
+          TERMII_API_KEY: ${{ secrets.TERMII_API_KEY }}
+          TERMII_SENDER_ID: ${{ secrets.TERMII_SENDER_ID }}
+          CARE_DASHBOARD_URL: ${{ secrets.CARE_DASHBOARD_URL }}

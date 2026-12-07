@@ -89,8 +89,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return C.currency + Number(n).toLocaleString('en-NG'); }
   var SEGS = [
-    ['Hospitals and clinics', 'Register your facility, add verified staff, receive records patients choose to share, and upload clinical documents. Connect your EMR by FHIR when you are ready.'],
-    ['Diagnostic centres and labs', 'Send results straight to the patient\u2019s Medical Passport, marked as lab-verified, by upload, CSV or API.'],
+    ['Hospitals, clinics and home-care teams', 'Follow patients at home after discharge. Nurses and doctors record vital signs at each visit, danger signs show on one dashboard, and patients and families see the same readings. Sentra-X sits beside your EMR: records export as standard HL7 FHIR.'],
+    ['Diagnostic centres and labs', 'Offer sample collection at patients\u2019 homes. Requests come from patients and home-care nurses, and results go straight back to the patient and their care team, by upload, CSV or API.'],
     ['Pharmacies', 'Become a verified partner pharmacy, receive refill requests that patients send, and show reported availability. A licensed pharmacist always verifies and dispenses. Rolling out with our founding pharmacies first.'],
     ['HMOs and insurers', 'Support enrolled members between visits with consented adherence and alert updates and anonymised insight, without access to private records.']
   ];

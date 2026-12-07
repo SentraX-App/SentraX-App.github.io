@@ -526,5 +526,127 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
+
+    // ====================================================================
+    // HOME CARE (care.html and mycare.html) - ADDED.
+    //  careEpisodes        : one patient's period of home care after discharge, owned by a verified hospital or clinic
+    //  careEpisodes/vitals : the visit log (immutable): readings, symptom flags, notes, and the OK / WATCH / DANGER level
+    //  careCodes           : look-up of a care code (get only, never list) so a patient can link without reading the episode first
+    //  careLinks           : the patient's consent to be followed by this episode. The patient can remove it at any time, which ends their access.
+    //  labListings, labRequests : partner labs offering home sample collection, and the requests and results
+    // Access: the owning organisation's Owner, Admin and Staff (not Billing), a registered doctor the organisation assigned by email,
+    // and the linked patient or family member. Nobody else, including Sentra-X admins, can read an episode.
+    // ====================================================================
+    function pCare(org) { return pRole(org) in ['owner', 'admin', 'staff']; }
+    function emailOk() { return signedIn() && request.auth.token.email_verified == true; }
+    function assignedDoctor(ep) { return isDoctor() && emailOk() && ep.doctorEmail == request.auth.token.email.lower(); }
+
+    match /careEpisodes/{eid} {
+      function linked() { return signedIn() && exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid)); }
+      allow read: if signedIn() && (pCare(resource.data.orgId) || assignedDoctor(resource.data) || linked());
+      allow create: if signedIn() && pCare(request.resource.data.orgId) && pVerified(request.resource.data.orgId)
+                    && get(/databases/$(database)/documents/partnerOrgs/$(request.resource.data.orgId)).data.type in ['hospital', 'clinic']
+                    && request.resource.data.keys().hasOnly(['orgId', 'orgName', 'patientName', 'age', 'sex', 'phone', 'address', 'condition', 'dischargeDate', 'dischargeNote', 'doctorEmail', 'doctorPhone', 'inviteCode', 'consent', 'consentAt', 'status', 'createdBy', 'at', 'alert', 'alertReason', 'lastVitalsAt', 'lastBy', 'reviewedAt', 'reviewedBy'])
+                    && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() == 8
+                    && request.resource.data.createdBy == request.auth.uid && request.resource.data.status == 'active' && request.resource.data.consent == true
+                    && request.resource.data.patientName is string && request.resource.data.patientName.size() >= 2 && request.resource.data.patientName.size() <= 80
+                    && request.resource.data.condition is string && request.resource.data.condition.size() <= 120
+                    && (!('age' in request.resource.data) || (request.resource.data.age is number && request.resource.data.age >= 0 && request.resource.data.age <= 120))
+                    && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 30))
+                    && (!('address' in request.resource.data) || (request.resource.data.address is string && request.resource.data.address.size() <= 200))
+                    && (!('dischargeNote' in request.resource.data) || (request.resource.data.dischargeNote is string && request.resource.data.dischargeNote.size() <= 500))
+                    && (!('doctorEmail' in request.resource.data) || (request.resource.data.doctorEmail is string && request.resource.data.doctorEmail.size() <= 120))
+                    && (!('doctorPhone' in request.resource.data) || (request.resource.data.doctorPhone is string && request.resource.data.doctorPhone.size() <= 30));
+      allow update: if signedIn() && (
+                      (pCare(resource.data.orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy', 'reviewedAt', 'reviewedBy', 'status', 'doctorEmail', 'doctorPhone', 'condition', 'dischargeNote', 'phone', 'address']))
+                   || (assignedDoctor(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy', 'reviewedAt', 'reviewedBy']))
+                   || (linked() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy'])));
+      allow delete: if false;
+
+      match /vitals/{vid} {
+        function ep() { return get(/databases/$(database)/documents/careEpisodes/$(eid)).data; }
+        function numOk(k, lo, hi) { return !(k in request.resource.data) || (request.resource.data[k] is number && request.resource.data[k] >= lo && request.resource.data[k] <= hi); }
+        allow read: if signedIn() && (pCare(ep().orgId) || assignedDoctor(ep()) || exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid)));
+        allow create: if signedIn() && request.resource.data.by == request.auth.uid && ep().status == 'active'
+                      && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'byRole', 'kind', 'sys', 'dia', 'pulse', 'spo2', 'temp', 'rr', 'glucose', 'weight', 'pain', 'flags', 'note', 'level', 'reasons'])
+                      && request.resource.data.kind in ['visit', 'self', 'note'] && request.resource.data.level in ['ok', 'watch', 'danger']
+                      && request.resource.data.at is number && request.resource.data.byName is string && request.resource.data.byName.size() <= 60
+                      && request.resource.data.byRole is string && request.resource.data.byRole.size() <= 24
+                      && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 600))
+                      && (!('flags' in request.resource.data) || (request.resource.data.flags is list && request.resource.data.flags.size() <= 14))
+                      && (!('reasons' in request.resource.data) || (request.resource.data.reasons is list && request.resource.data.reasons.size() <= 14))
+                      && numOk('sys', 40, 300) && numOk('dia', 20, 200) && numOk('pulse', 20, 250) && numOk('spo2', 50, 100) && numOk('temp', 30, 45)
+                      && numOk('rr', 4, 70) && numOk('glucose', 1, 60) && numOk('weight', 2, 400) && numOk('pain', 0, 10)
+                      && (pCare(ep().orgId) || assignedDoctor(ep())
+                          || (request.resource.data.kind == 'self' && exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid))));
+        allow update, delete: if false;
+      }
+    }
+    match /careCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && pCare(request.resource.data.epOrgId) && request.resource.data.keys().hasOnly(['eid', 'epOrgId', 'orgName', 'at'])
+                    && get(/databases/$(database)/documents/careEpisodes/$(request.resource.data.eid)).data.orgId == request.resource.data.epOrgId;
+      allow update: if false;
+      allow delete: if signedIn() && pCare(resource.data.epOrgId);
+    }
+    match /careLinks/{lid} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'eid', 'epOrgId', 'orgName', 'patientName', 'code', 'at'])
+                    && request.resource.data.uid == request.auth.uid && lid == request.resource.data.eid + '_' + request.auth.uid
+                    && exists(/databases/$(database)/documents/careCodes/$(request.resource.data.code))
+                    && get(/databases/$(database)/documents/careCodes/$(request.resource.data.code)).data.eid == request.resource.data.eid
+                    && get(/databases/$(database)/documents/careCodes/$(request.resource.data.code)).data.epOrgId == request.resource.data.epOrgId;
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || pCare(resource.data.epOrgId));
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /labListings/{orgId} {
+      function labOk() {
+        return request.resource.data.keys().hasOnly(['name', 'state', 'address', 'phone', 'hours', 'homeCollection', 'homeFee', 'tests', 'active', 'updatedAt'])
+            && request.resource.data.name == get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.name
+            && request.resource.data.state is string && request.resource.data.state.size() <= 40
+            && request.resource.data.address is string && request.resource.data.address.size() <= 200
+            && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+            && request.resource.data.hours is string && request.resource.data.hours.size() <= 120
+            && request.resource.data.homeFee is string && request.resource.data.homeFee.size() <= 80
+            && request.resource.data.homeCollection is bool && request.resource.data.active is bool
+            && request.resource.data.tests is list && request.resource.data.tests.size() <= 80;
+      }
+      allow read: if signedIn();
+      allow create: if pMgr(orgId) && pVerified(orgId) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'lab' && labOk();
+      allow update: if (pMgr(orgId) && pVerified(orgId) && labOk()) || isAdmin();
+      allow delete: if pMgr(orgId) || isAdmin();
+    }
+    match /labRequests/{id} {
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['patientUid', 'patientName', 'phone', 'address', 'labOrgId', 'labName', 'tests', 'note', 'preferredDate', 'status', 'episodeId', 'episodeOrgId', 'requestedBy', 'requestedByName', 'at'])
+                    && request.resource.data.status == 'requested' && request.resource.data.requestedBy == request.auth.uid
+                    && exists(/databases/$(database)/documents/labListings/$(request.resource.data.labOrgId))
+                    && get(/databases/$(database)/documents/labListings/$(request.resource.data.labOrgId)).data.active == true
+                    && get(/databases/$(database)/documents/labListings/$(request.resource.data.labOrgId)).data.homeCollection == true
+                    && request.resource.data.tests is string && request.resource.data.tests.size() >= 2 && request.resource.data.tests.size() <= 400
+                    && request.resource.data.note is string && request.resource.data.note.size() <= 300
+                    && request.resource.data.patientName is string && request.resource.data.patientName.size() <= 80
+                    && request.resource.data.phone is string && request.resource.data.phone.size() >= 6 && request.resource.data.phone.size() <= 30
+                    && request.resource.data.address is string && request.resource.data.address.size() >= 5 && request.resource.data.address.size() <= 200
+                    && request.resource.data.preferredDate is string && request.resource.data.preferredDate.size() <= 20
+                    && request.resource.data.labName is string && request.resource.data.labName.size() <= 120
+                    && request.resource.data.at is number
+                    && (request.resource.data.patientUid == request.auth.uid
+                        || (request.resource.data.episodeId != '' && pCare(request.resource.data.episodeOrgId)
+                            && get(/databases/$(database)/documents/careEpisodes/$(request.resource.data.episodeId)).data.orgId == request.resource.data.episodeOrgId
+                            && (request.resource.data.patientUid == '' || exists(/databases/$(database)/documents/careLinks/$(request.resource.data.episodeId + '_' + request.resource.data.patientUid)))));
+      allow read: if signedIn() && (resource.data.patientUid == request.auth.uid || pCare(resource.data.labOrgId)
+                    || (resource.data.episodeOrgId != '' && pCare(resource.data.episodeOrgId))
+                    || (resource.data.episodeId != '' && exists(/databases/$(database)/documents/careLinks/$(resource.data.episodeId + '_' + request.auth.uid))));
+      allow update: if signedIn() && (
+                      (pCare(resource.data.labOrgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'scheduledFor', 'results', 'resultNote', 'updatedAt'])
+                        && request.resource.data.status in ['scheduled', 'collected', 'resulted', 'cancelled']
+                        && (!('results' in request.resource.data) || (request.resource.data.results is list && request.resource.data.results.size() <= 40)))
+                   || ((resource.data.requestedBy == request.auth.uid || resource.data.patientUid == request.auth.uid)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled' && resource.data.status == 'requested'));
+      allow delete: if false;
+    }
   }
 }

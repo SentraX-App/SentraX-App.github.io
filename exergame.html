@@ -60,6 +60,8 @@
   .q-tabs button[aria-selected="true"]{background:#3b82f6;color:#fff;}
   #h-avatar svg{width:64px;height:64px;}
   body.embed .lib-bar{display:none;}
+  body.embed .q-tabs{top:0;margin-top:0;}
+  .q-tabs{top:var(--q-top,0px);}
   .q-more{margin:14px 0;}
   .q-more summary{cursor:pointer;list-style:none;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);color:#e2e8f0;font-weight:700;font-size:15px;}
   .q-more summary::-webkit-details-marker{display:none;}
@@ -279,6 +281,7 @@
   }
   var EMBED = window.parent !== window && /[?&]embed=1/.test(location.search), syncT = null;
   if (EMBED) document.body.classList.add('embed');
+  (function () { function fix() { var b = document.querySelector('.lib-bar'), h = 0; if (b && !EMBED) { var cs = getComputedStyle(b); if (cs.display !== 'none') h = Math.round(b.getBoundingClientRect().height); } document.documentElement.style.setProperty('--q-top', h + 'px'); } fix(); window.addEventListener('resize', fix); window.addEventListener('load', fix); })();
   function save(noSync) { state.ts = noSync === true ? state.ts : Date.now(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (noSync !== true) queueSync(); }
   /* ---- account sync bridge (only active when opened inside the Sentra-X app) ---- */
   function payload() { return { xp: state.xp, sessions: state.sessions, blocks: state.blocks, days: state.days.slice(-120), log: (state.log || []).slice(-120), badges: state.badges, coins: state.coins, theme: state.theme, owned: state.owned, name: state.name || '', ts: state.ts || 0 }; }

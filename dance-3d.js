@@ -308,7 +308,7 @@
       var a = r.sh[i]; q = P.a[i];
       a.sh.position.set(0.40 * a.side, 0.74 + P.sy[i], P.sz[i]);
       a.sh.rotation.set(q.x, 0, a.side * q.z);
-      a.el.rotation.set(q.e, 0, 0);
+      a.el.rotation.set(q.e, 0, a.side * (q.ez || 0));
       var g = r.lg[i]; q = P.l[i];
       g.hp.rotation.set(q.h, 0, g.side * q.z);
       g.kn.rotation.set(q.k, 0, 0);
@@ -393,6 +393,52 @@
     if (n === lastBeat) return; lastBeat = n;
     for (var i = 0; i < beatDots.length; i++) { beatDots[i].className = i === n ? (n === 0 ? 'on one' : 'on') : ''; }
   }
+
+  /* ---------- "Avatar copies me": the body-tracking joints (MoveNet, 17 points) drive the avatar live ----------
+     This is camera-based motion capture from one phone camera: it follows arms, legs and sideways lean well. It cannot see depth, hands or fingers,
+     so forward and backward movement is estimated from how much a limb looks shorter. Off unless the person turns it on. */
+  var LIVE = { mirror: false, sm: {}, at: 0, ref: {} };
+  var LNAMES = ['left_shoulder', 'right_shoulder', 'left_elbow', 'right_elbow', 'left_wrist', 'right_wrist', 'left_hip', 'right_hip', 'left_knee', 'right_knee', 'left_ankle', 'right_ankle'];
+  function liveFeed(kps) {
+    if (!kps) { LIVE.sm = {}; LIVE.at = 0; return; }
+    var now = Date.now(), n = 0;
+    kps.forEach(function (k) {
+      if (LNAMES.indexOf(k.name) < 0 || !(k.score > 0.3)) return;
+      var x = -k.x, p = LIVE.sm[k.name];                                 // the camera picture is shown mirrored, so flip x to match the screen
+      LIVE.sm[k.name] = p && now - p.t < 700 ? { x: p.x + 0.55 * (x - p.x), y: p.y + 0.55 * (k.y - p.y), t: now } : { x: x, y: k.y, t: now };
+      n++;
+    });
+    if (n >= 4) LIVE.at = now;
+  }
+  function J(n) { var p = LIVE.sm[n]; return p && Date.now() - p.t < 700 ? p : null; }
+  function liveApply(P, s) {
+    var ls = J('left_shoulder'), rs = J('right_shoulder'); if (!ls || !rs) return false;
+    var lh = J('left_hip'), rh = J('right_hip'), sm = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 }, hm = lh && rh ? { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 } : null;
+    var T = hm ? Math.hypot(sm.x - hm.x, sm.y - hm.y) : Math.abs(ls.x - rs.x) * 1.4; if (!(T > 5)) return false;
+    if (hm) P.tz = clamp(-Math.atan2(sm.x - hm.x, hm.y - sm.y), -0.6, 0.6);
+    var A = [['right_shoulder', 'right_elbow', 'right_wrist'], ['left_shoulder', 'left_elbow', 'left_wrist']], i, o, a, b, c, th;
+    for (i = 0; i < 2; i++) {                                              // index 0 is the limb on the right of the screen
+      o = i === 0 ? 1 : -1; a = J(A[i][0]); b = J(A[i][1]); c = J(A[i][2]);
+      if (a && b) {
+        th = Math.atan2(o * (b.x - a.x), b.y - a.y); P.a[i].z = clamp(th, -0.5, 3.05); P.a[i].x = 0; P.a[i].e = 0;
+        P.a[i].ez = c ? clamp(Math.atan2(o * (c.x - b.x), c.y - b.y) - P.a[i].z, -2.6, 2.6) : 0;
+      }
+    }
+    if (!s && hm) {
+      var L = [['right_hip', 'right_knee', 'right_ankle'], ['left_hip', 'left_knee', 'left_ankle']], len, ref, flex, len2, ref2, key;
+      for (i = 0; i < 2; i++) {
+        o = i === 0 ? 1 : -1; a = J(L[i][0]); b = J(L[i][1]); c = J(L[i][2]);
+        if (!(a && b)) continue;
+        P.l[i].z = clamp(Math.atan2(o * (b.x - a.x), b.y - a.y), -0.3, 1.1);
+        key = 't' + i; len = Math.hypot(b.x - a.x, b.y - a.y); ref = Math.max((LIVE.ref[key] || 0) * 0.998, len); LIVE.ref[key] = ref;
+        flex = Math.acos(clamp(len / ref, 0.3, 1)); P.l[i].h = -flex;
+        if (c) { key = 's' + i; len2 = Math.hypot(c.x - b.x, c.y - b.y); ref2 = Math.max((LIVE.ref[key] || 0) * 0.998, len2); LIVE.ref[key] = ref2; P.l[i].k = Math.max(0, flex - Math.acos(clamp(len2 / ref2, 0.3, 1))); } else P.l[i].k = flex;
+      }
+    }
+    return true;
+  }
+  window.SentraDance3D = { feed: liveFeed, setMirror: function (on) { on = !!on; if (!on && LIVE.mirror) { LIVE.sm = {}; LIVE.ref = {}; } LIVE.mirror = on; }, isCopying: function () { return LIVE.mirror && Date.now() - LIVE.at < 700; } };
+
   function frame(now) {
     raf = 0;
     if (!running || dead) return;
@@ -403,6 +449,7 @@
       classify();
       if (!paused()) t += dt;
       var b = t * bpm / 60, P = danceP(kind, b, seated);
+      if (LIVE.mirror && Date.now() - LIVE.at < 700) { var N = neutral(seated); if (liveApply(N, seated)) P = N; }   // copy the person while they are tracked; otherwise the avatar dances as before
       setBeat(b);
       if (mode === '3d') { try { render3d(P); } catch (e) { back2d(); render2d(P); } } else render2d(P);
     } catch (e) { dropAll(); }

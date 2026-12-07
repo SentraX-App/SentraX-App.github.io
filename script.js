@@ -2097,7 +2097,9 @@ const BAYELSA_EMERGENCY_EMAIL = ''; // fill in once Ministry confirms a monitore
 // Ministry-confirmed as SMS-capable — enabled. If real-world delivery
 // doesn't match this confirmation once tested live, flip back to false
 // and treat the earlier toll-free caution as the working assumption again.
-const SOS_SEND_TO_STATE_LINE = true;
+// TURNED OFF: Sentra-X is not linked to the state emergency line, so the SOS alert goes to the person's own caregivers only.
+// People who need emergency services call them (the Call buttons). Flip to true only if a signed agreement and a monitored route exist.
+const SOS_SEND_TO_STATE_LINE = false;
 
 // --- User's state: chosen once, saved on the device and on their account ----
 const NIGERIAN_STATES = ['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT (Abuja)','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara','Outside Nigeria'];
@@ -2470,7 +2472,7 @@ function showWhatsAppSOSButton(phone, message) {
 async function triggerSOS() {
   const isOffline = await isReallyOffline();
   const confirmMsg = (isOffline ? '⚠️ You appear to be offline — SMS, email, and WhatsApp may not send until you have signal. If possible, move toward network coverage or call for help directly.\n\n' : '') +
-    'This will automatically send an SOS alert with your location to all your saved caregivers by SMS and email, and also prepare a WhatsApp message for your primary caregiver (one tap to send)' +
+    'This sends an SOS alert with your location to your saved caregivers by SMS and email, and prepares a WhatsApp message for your primary caregiver (one tap to send). It does NOT contact emergency services: if you need them, call 112' + (getEmergencyTarget(null).bayelsa ? ' or the state emergency line' : '') +
     (SOS_SEND_TO_STATE_LINE && isInBayelsa(null) ? ', and notify the Bayelsa State emergency line' : '') +
     '. Continue?' + ((window.SXCare && SXCare.sosSmsNote) ? SXCare.sosSmsNote() : '');
   const confirmed = confirm(confirmMsg);

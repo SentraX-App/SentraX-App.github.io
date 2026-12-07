@@ -20,9 +20,9 @@ window.SX_B2B = {
   // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
   pioneer: { slots: 2 },
   costModel: { smsCost: 20, infraPerPatient: 5, fixedPlatformShare: 40000 },
-  types: { hospital: 'Hospital', clinic: 'Clinic', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health' },
+  types: { hospital: 'Hospital', clinic: 'Clinic or home-care provider', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health' },
   typeBlurb: {
-    clinic:   'Private clinics, specialist practices and primary care centres.',
+    clinic:   'Private clinics, specialist practices, primary care centres and home-care nursing providers.',
     hospital: 'General and specialist hospitals, priced by size so a district hospital and a teaching hospital each pay what fits.',
     lab:      'Laboratories and imaging centres, priced by monthly result volume and number of branches.',
     pharmacy: 'Licensed community and hospital pharmacies. Prescriptions are always verified and dispensed by a licensed pharmacist; Sentra-X never prescribes, renews or substitutes medicines.',
@@ -150,9 +150,9 @@ window.SX_B2B = {
   // What a partner gets once verified. Shown on the portal Overview so every organisation sees its benefits from day one.
   C.benefits = {
     pharmacy: ['A verified partner listing patients can find in the Sentra-X app', 'Refill requests from patients, with a status reply (ready, not available) you send back', 'Medicine availability you control, so patients do not make wasted trips', 'Your own patient code: patients who enter it become linked care-partner patients'],
-    hospital: ['Your own patient code to link patients to your facility', 'Verified staff accounts with roles', 'Patient-consented sharing of records, started and stopped by the patient', 'Secure document uploads and an audit trail'],
-    clinic:   ['Your own patient code to link patients to your practice', 'Verified staff accounts with roles', 'Caregiver follow-up for patients who opt in', 'Secure document uploads and an audit trail'],
-    lab:      ['Your own patient code so results can reach the right Medical Passport', 'Results marked lab-verified once connected', 'Delivery by secure upload, CSV or API', 'An audit trail of every upload'],
+    hospital: ['Home-care dashboard: follow discharged patients, record vital signs at home visits and see danger signs in one place', 'A care code per patient so they and their family see the readings, with consent they can withdraw', 'Order home lab tests from partner labs and receive the results in the patient record', 'Export to your EMR as standard HL7 FHIR, so Sentra-X sits beside your EMR instead of replacing it', 'Verified staff accounts with roles, and an audit trail'],
+    clinic:   ['Home-care dashboard for nurses and doctors: vital signs at every home visit, with danger signs flagged', 'A care code per patient so they and their family see the readings, with consent they can withdraw', 'Order home lab tests from partner labs and receive the results in the patient record', 'Export to any EMR as standard HL7 FHIR', 'Verified staff accounts with roles, and an audit trail'],
+    lab:      ['A verified listing patients and home-care teams can find, with your test menu and prices', 'Home sample collection requests from patients and nurses, with scheduling you control', 'Results sent straight to the patient and their care team', 'Delivery by secure upload, CSV or API, and an audit trail'],
     hmo:      ['Your own member code so enrolled members can link to you', 'Consented adherence and alert updates, with no access to private records', 'Anonymised insight across your members', 'A single place to manage staff and billing'],
     workplace:['Your own member code for staff, students or congregation', 'Health reminders and consented summaries for your group', 'Coordinator accounts with roles', 'Group quest challenges on Sentra Quest'],
     gov:      ['Programme-level onboarding agreed as a contract', 'Anonymised public-health insight', 'Dedicated support']
