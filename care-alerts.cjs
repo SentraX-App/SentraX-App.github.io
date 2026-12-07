@@ -9,7 +9,7 @@
 'use strict';
 
 const HOUR = 3600000;
-const DASHBOARD_URL = process.env.CARE_DASHBOARD_URL || 'https://sentra-x.app/care';
+const DASHBOARD_URL = process.env.CARE_DASHBOARD_URL || 'https://care.sentra-x.app';
 
 // Pure decision: should this episode alert now, and is it the first alert or the one-hour reminder?
 function decide(ep, now) {

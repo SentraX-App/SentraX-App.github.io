@@ -41,6 +41,9 @@
   .spark { width:100%; height:44px; } .charts { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; } .charts .card { margin:0; padding:10px; } .charts small { display:block; color:var(--mut); font-size:12px; }
   .code { font-size:26px; letter-spacing:3px; font-weight:800; color:#6ee7b7; }
   .note { font-size:12.5px; color:var(--mut); margin-top:20px; }
+  .hint { margin-top:14px; padding:12px 14px; border-radius:14px; background:rgba(59,130,246,.1); border:1px solid rgba(59,130,246,.25); font-size:13.5px; color:#cbd5e1; } .hint a { color:var(--blue2); font-weight:700; }
+  #v-auth .card { padding:24px; border-radius:22px; } #v-auth h2 { font-size:24px; } #v-auth .brand { display:flex; align-items:center; gap:10px; margin-bottom:14px; } #v-auth .brand img { height:34px; border-radius:8px; } #v-auth .brand span { font-weight:800; font-size:18px; }
+  .statusbar { margin:0 0 10px; border-radius:14px; padding:12px 14px; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.5); color:#fde68a; font-size:14.5px; } .statusbar a { color:#fff; font-weight:800; text-decoration:underline; margin-left:6px; }
   .alertbar { position:sticky; top:58px; z-index:15; margin:0 0 10px; border-radius:14px; padding:10px 14px; background:rgba(127,29,29,.92); border:1px solid rgba(239,68,68,.8); color:#fee2e2; box-shadow:0 8px 24px rgba(0,0,0,.4); }
   .alertbar b { color:#fff; } .alertbar a { color:#fff; font-weight:800; text-decoration:underline; cursor:pointer; margin-right:10px; } .alertbar button { min-height:34px; padding:4px 12px; margin-top:6px; }
   [hidden] { display:none !important; }
@@ -54,15 +57,16 @@
 <div class="wrap">
   <div id="v-auth" class="center" hidden>
     <div class="card" style="width:100%;max-width:420px">
-      <h2>Sign in to Sentra-X Care</h2>
+      <div class="brand"><img src="logo-header.png" alt=""><span>Sentra-X Care</span></div><h2>Sign in</h2>
       <p class="mut">For nurses, doctors and care teams of verified hospitals and clinics. Patients and families use <b>My home care</b> in the Sentra-X app.</p>
       <input id="em" type="email" placeholder="Work email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
       <button id="go" style="width:100%;margin-top:6px">Sign in</button><div class="err" id="auth-err" role="alert"></div>
-      <p class="mut" style="margin:6px 0 0"><a href="#" id="forgot" style="color:var(--blue2)">Forgot password</a> &middot; New here? <a href="/portal?signup=1&type=clinic" style="color:var(--blue2)">Register your hospital or clinic</a>, then invite your nurses and doctors from the portal Team tab.</p>
+      <p class="mut" style="margin:8px 0 0"><a href="#" id="forgot" style="color:var(--blue2)">Forgot password</a></p><div class="hint"><b>New organisation?</b> <a id="reg-link" href="/portal?signup=1&type=clinic">Register your hospital or clinic</a> here, on this same site, with the email you will sign in with. Then invite your nurses and doctors from the portal Team tab and they sign in here too.</div>
     </div>
   </div>
-  <div id="v-msg" class="center" hidden><div class="card" style="max-width:520px"><h3 id="msg-t"></h3><p class="mut" id="msg-b"></p></div></div>
+  <div id="v-msg" class="center" hidden><div class="card" style="max-width:540px"><h3 id="msg-t"></h3><p class="mut" id="msg-b"></p><div class="bar" id="msg-a"></div></div></div>
   <div id="v-app" hidden>
+    <div class="statusbar" id="statusbar" hidden></div>
     <div class="alertbar" id="alertbar" role="alert" aria-live="assertive" hidden></div>
     <div class="stats" id="stats"></div>
     <div class="grid list" id="grid">
@@ -88,7 +92,7 @@
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function show(id) { ['v-auth', 'v-msg', 'v-app'].forEach(function (x) { $(x).hidden = x !== id; }); $('out').hidden = id === 'v-auth'; }
-  function msg(t, b) { $('msg-t').textContent = t; $('msg-b').textContent = b; show('v-msg'); }
+  function msg(t, b, acts) { $('msg-t').textContent = t; $('msg-b').textContent = b; $('msg-a').innerHTML = (acts || []).map(function (a) { return '<a href="' + a[1] + '"><button' + (a[2] ? ' class="ghost"' : '') + '>' + a[0] + '</button></a>'; }).join(''); show('v-msg'); }
   function fmtD(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   var HOUR = 3600000;
 
@@ -99,6 +103,7 @@
     auth.signInWithEmailAndPassword(e, p).catch(function (x) { $('auth-err').textContent = /user-not-found|wrong-password|invalid-credential/.test((x && x.code) || '') ? 'Email or password is not right.' : 'Could not sign in. Check your connection and try again.'; }).then(function () { $('go').disabled = false; });
   };
   $('forgot').onclick = function (ev) { ev.preventDefault(); var e = $('em').value.trim(); if (!e) { $('auth-err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(e).then(function () { $('auth-err').className = 'err okmsg'; $('auth-err').textContent = 'Password reset email sent.'; }).catch(function () { $('auth-err').textContent = 'Could not send the email.'; }); };
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#signout"]'); if (a) { e.preventDefault(); $('out').click(); } });
   $('out').onclick = function () { clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; } auth.signOut(); };
 
   auth.onAuthStateChanged(function (u) {
@@ -107,10 +112,18 @@
     loadCtx(u).then(function (c) {
       S.ctx = c;
       var who = (c.org ? c.org.name + ' \u00B7 ' : '') + (c.doctor ? 'Doctor' : (c.role || 'Staff')); $('who').textContent = who; $('lnk-portal').hidden = !c.org;
+      var who2 = u.email || '';
       if (!c.canOrg && !c.doctor) {
-        if (c.org && c.role === 'billing') return msg('No access to patient care', 'Your role is Billing. Ask your organisation admin to give you the Staff role in the partner portal.');
-        if (c.org) return msg('Care is for hospitals and clinics', 'Your organisation type does not use the home-care dashboard. Labs and pharmacies serve patients from their own portal tabs.');
-        return msg('This account is not a registered care provider', 'Sign in with the account you registered with at the partner portal, or ask your clinic admin to invite you as Staff. Registered doctors need an assignment by email from a clinic.');
+        if (c.org && c.role === 'billing') return msg('No access to patient care', 'You are signed in as ' + who2 + ' with the Billing role. Ask your organisation admin to give you the Staff role in the portal Team tab.', [['Open the portal', '/portal', true]]);
+        if (c.org) return msg('Care is for hospitals and clinics', c.org.name + ' is registered as a ' + (c.org.type || 'partner') + ', which does not use the home-care dashboard. Pharmacies and labs manage their patients from their own tabs in the portal.', [['Open the portal', '/portal']]);
+        return msg('No organisation is linked to ' + who2, 'This email is not part of a registered hospital or clinic yet. Register your organisation (it takes about two minutes), or ask your admin to invite this email from the portal Team tab. Use the same email and password you sign in with here.', [['Register my hospital or clinic', '/portal?signup=1&type=clinic'], ['Sign in with another email', '#signout', true]]);
+      }
+      var st = c.org && c.org.status;
+      $('statusbar').hidden = !(c.org && st !== 'verified');
+      if (c.org && st !== 'verified') {
+        $('statusbar').innerHTML = (st === 'pending'
+          ? '<b>Your organisation is registered and waiting for verification.</b> You can look around, but you can add patients only after the Sentra-X team verifies ' + esc(c.org.name) + '. Upload your documents in the portal to speed it up.'
+          : '<b>Your organisation is ' + esc(st || 'not active') + '.</b> You cannot add patients. Open the portal to see why.') + ' <a href="/portal">Open the portal</a>';
       }
       $('new').hidden = !c.canCreate; show('v-app'); listen();
     });
