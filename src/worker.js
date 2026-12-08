@@ -15,14 +15,13 @@
 //                           organisations sign in to see their own patients and care team.
 //                             /        -> care.html      (professional dashboard)
 //
-// A page that belongs to the other address is redirected there (query string kept), so nobody
-// ends up on a page that is signed in somewhere else. Hosts with no partners./care. prefix
-// (the apex domain, *.workers.dev previews, localhost) serve every page exactly as before.
+// The two sites never link or redirect to each other: a page from the other one sends you to this
+// address's own front page. Other hosts (apex, previews, localhost) serve every page as before.
 
 const SUB = /^(partners|care)\.(.+)$/i;
 
 // Which page each public path serves, and which address owns it.
-const PARTNER_PATHS = { '/': '/b2b.html', '/portal': '/partner.html', '/register': '/partner.html', '/partner.html': '/partner.html', '/b2b.html': '/b2b.html' };
+const PARTNER_PATHS = { '/': '/b2b.html', '/portal': '/partner.html', '/register': '/partner.html', '/partner.html': '/partner.html', '/b2b.html': '/b2b.html', '/partner': '/partner.html', '/b2b': '/b2b.html' };
 const CARE_PATHS = { '/': '/care.html', '/care': '/care.html', '/care.html': '/care.html' };
 
 async function asset(env, request, url, path) {
@@ -42,11 +41,8 @@ function privatise(res) {
   return out;
 }
 
-function hop(url, role, root, path) {
-  const u = new URL(url);
-  u.hostname = role + '.' + root;
-  u.pathname = path;
-  return Response.redirect(u.toString(), 302);   // 302 (not 301) so a later change of plan is never stuck in browser caches
+function home(url) {
+  return Response.redirect(new URL('/', url).toString(), 302);   // stays on the same address
 }
 
 export default {
@@ -55,23 +51,21 @@ export default {
     const p = url.pathname.replace(/\/+$/, '') || '/';
     const m = SUB.exec(url.hostname);
     const role = m ? m[1].toLowerCase() : null;   // 'partners', 'care' or null
-    const root = m ? m[2] : null;
 
     if (role === 'partners') {
       if (PARTNER_PATHS[p]) {
         const res = await asset(env, request, url, PARTNER_PATHS[p]);
         return PARTNER_PATHS[p] === '/b2b.html' ? res : privatise(res);   // the B2B front page stays public and searchable; the portal does not
       }
-      // Clinical-staff pages live on the care address.
-      if (p === '/care' || p === '/care.html') return hop(url, 'care', root, '/');
+      // Never show or link to the care site from here.
+      if (p === '/care' || p === '/care.html') return home(url);
       return env.ASSETS.fetch(request);
     }
 
     if (role === 'care') {
       if (CARE_PATHS[p]) return privatise(await asset(env, request, url, CARE_PATHS[p]));
-      // Organisation pages live on the partners address.
-      if (p === '/portal' || p === '/register' || p === '/partner.html') return hop(url, 'partners', root, p === '/partner.html' ? '/portal' : p);
-      if (p === '/b2b.html') return hop(url, 'partners', root, '/');
+      // Never show or link to the organisation site from here.
+      if (PARTNER_PATHS[p]) return home(url);
       return env.ASSETS.fetch(request);
     }
 
