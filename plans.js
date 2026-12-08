@@ -21,7 +21,7 @@
     family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
     tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550 },   // weekly: one payment = 7 days (no yearly option)
     /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
-       visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = home-care caregivers assigned. */
+       visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = professional home carers assigned. */
     basic:      { id: 'basic',      name: 'Basic',    who: 'Stable & low risk',                seats: 1, price: 10000, yearly: 115000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
     premium:    { id: 'premium',    name: 'Premium',  who: 'Mild risk / early warning',        seats: 1, price: 15000, yearly: 179999, visitMins: 15, visitsPerWeek: 3, caregivers: 1 },
     pro:        { id: 'pro',        name: 'Pro',      who: 'Moderate / chronic condition',     seats: 1, price: 25000, yearly: 299999, visitMins: 25, visitsPerWeek: 3, caregivers: 2 },
@@ -42,7 +42,7 @@
   function tierFacts(p) {
     if (p.id === 'tele') return ['Doctor appointments', 'Chat with Sentra-X doctors', 'Expires every week'];
     if (!p.visitMins) return [];
-    var f = ['Home-care visit: ' + p.visitMins + ' minutes' + (p.visitOptional ? ' (optional)' : ''), p.visitsPerWeek + ' home-care visit' + (p.visitsPerWeek === 1 ? '' : 's') + ' a week', p.caregivers + ' home-care caregiver' + (p.caregivers === 1 ? '' : 's')];
+    var f = ['Home-care visit: ' + p.visitMins + ' minutes' + (p.visitOptional ? ' (optional)' : ''), p.visitsPerWeek + ' home-care visit' + (p.visitsPerWeek === 1 ? '' : 's') + ' a week', p.caregivers + ' professional home carer' + (p.caregivers === 1 ? '' : 's')];
     return f.concat(TIER_CORE);
   }
 

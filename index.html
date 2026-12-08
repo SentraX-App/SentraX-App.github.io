@@ -41,7 +41,7 @@
 <noscript>
   <main style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:sans-serif;color:#e2e8f0;background:#0f172a;">
     <h1>Sentra-X</h1>
-    <p>Sentra-X is a home care app with preventive health built in. It connects patients and families with their care team, and helps people living with conditions like hypertension and diabetes log blood pressure readings, keep medication on schedule, and let a trusted caregiver check in without daily phone calls.</p>
+    <p>Sentra-X is a home care app with preventive health built in. It connects patients and families with their professional care team, and helps people living with conditions like hypertension and diabetes log blood pressure readings, keep medication on schedule, and let a trusted caregiver check in without daily phone calls.</p>
     <p>Sentra-X needs JavaScript to run the app. You can still read our <a href="articles-public.html">free health articles</a>, learn how to <a href="download.html">download the Android app</a>, or review our <a href="privacy.html">privacy policy</a>.</p>
   </main>
 </noscript>
@@ -475,7 +475,8 @@
 
   <div class="screen" id="family-screen">
     <div class="card">
-      <h3>Your Care Team</h3>
+      <h3>Your Family Caregivers</h3>
+      <p style="color:#93c5fd; font-size:13px;">Family or friends you choose. Your nurses and clinic are separate, under More, then My care team.</p>
       <p style="color:#94a3b8; font-size:14px;">Save family members so medication and BP alerts reach every one of them by email, and by SMS within your monthly allowance. Your Primary Caregiver also gets an instant WhatsApp message when SOS is used.</p>
       <div id="cg-list"></div>
       <div id="cg-form" style="display:none;">
@@ -485,11 +486,11 @@
         <button onclick="saveCaregiverForm()">Save</button>
         <button class="secondary" onclick="cancelCaregiverForm()" style="margin-top:8px;">Cancel</button>
       </div>
-      <button id="cg-add-btn" class="ghost cg-add-btn" onclick="openAddCaregiverForm()">+ Add Caregiver</button>
+      <button id="cg-add-btn" class="ghost cg-add-btn" onclick="openAddCaregiverForm()">+ Add Family Caregiver</button>
       <div id="cg-saved-note" style="font-size:13px;color:#6ee7b7;margin-top:6px;"></div>
     </div>
     <div class="card">
-  <h3>Invite a Caregiver</h3>
+  <h3>Invite a Family Caregiver</h3>
   <p style="color:#94a3b8;font-size:14px;">Generate a one-time link so a caregiver can create their own account and view your health data — no shared passwords.</p>
   <button onclick="generateInviteCode()">Generate Invite Code</button>
   <div id="invite-code-box" style="display:none;margin-top:14px;text-align:center;">
@@ -646,7 +647,7 @@
 <label style="font-size:12px;color:#93c5fd;">Weight (kg)</label>
 <input type="number" id="pp-weight" placeholder="e.g. 70">
 
-<p class="pp-section-label">Care Team &amp; Emergency</p>
+<p class="pp-section-label">Doctor &amp; Emergency</p>
 <label style="font-size:12px;color:#93c5fd;">Primary Physician</label>
 <input type="text" id="pp-physician" placeholder="Doctor's name">
 <label style="font-size:12px;color:#93c5fd;">Insurance Info</label>

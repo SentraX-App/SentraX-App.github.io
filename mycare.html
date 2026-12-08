@@ -45,7 +45,7 @@
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
 <main>
   <h1>My care team</h1>
-  <p class="sub">The people and places you chose for your care: your favourite pharmacies and labs, and any home-care team you linked. You decide who is here and can remove them at any time.</p>
+  <p class="sub">The people and places you chose for your care: your favourite pharmacies and labs, and any home-care team you linked. You decide who is here and can remove them at any time. Family caregivers are separate and are not listed here.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
   <div id="app" hidden>
     <div class="card">
@@ -158,7 +158,7 @@
       var e = d.exists ? d.data() : null, t = e && TIERS[e.plan]; if (!t) return;
       var live = Number(e.expiresAt || 0) > Date.now();
       el.innerHTML = '<div class="card"><h3 style="margin:0 0 4px">Your plan: ' + esc(t[0]) + (live ? '' : ' (ended)') + '</h3>' +
-        '<p class="mut" style="margin:0">' + (live ? 'Home care included: ' : 'It included: ') + t[2] + ' visit' + (t[2] === 1 ? '' : 's') + ' a week, ' + t[1] + ' minutes each' + (t[4] ? ' (optional)' : '') + ', with ' + t[3] + ' home-care caregiver' + (t[3] === 1 ? '' : 's') + '.' + (live ? ' Valid until ' + dd(e.expiresAt) + '.' : ' Renew it under More, then Doctor Care.') + '</p></div>';
+        '<p class="mut" style="margin:0">' + (live ? 'Home care included: ' : 'It included: ') + t[2] + ' visit' + (t[2] === 1 ? '' : 's') + ' a week, ' + t[1] + ' minutes each' + (t[4] ? ' (optional)' : '') + ', with ' + t[3] + ' professional home carer' + (t[3] === 1 ? '' : 's') + '.' + (live ? ' Valid until ' + dd(e.expiresAt) + '.' : ' Renew it under More, then Doctor Care.') + '</p></div>';
     }).catch(function () { /* the allowance card is optional */ });
   }
 
