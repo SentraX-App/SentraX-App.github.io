@@ -484,7 +484,7 @@ service cloud.firestore {
             && request.resource.data.meds is list && request.resource.data.meds.size() <= 60;
       }
       allow read: if signedIn();
-      allow create: if pMgr(orgId) && pVerified(orgId) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'pharmacy' && listOk();
+      allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId))) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'pharmacy' && listOk();
       allow update: if (pMgr(orgId) && pVerified(orgId) && listOk()) || isAdmin();
       allow delete: if pMgr(orgId) || isAdmin();
     }
@@ -631,8 +631,27 @@ service cloud.firestore {
             && request.resource.data.tests is list && request.resource.data.tests.size() <= 80;
       }
       allow read: if signedIn();
-      allow create: if pMgr(orgId) && pVerified(orgId) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'lab' && labOk();
+      allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId))) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'lab' && labOk();
       allow update: if (pMgr(orgId) && pVerified(orgId) && labOk()) || isAdmin();
+      allow delete: if pMgr(orgId) || isAdmin();
+    }
+    // Hospitals and clinics shown to patients in My care team. Same idea as the pharmacy and lab listings: only a verified organisation
+    // (its owner or admin, or a Sentra-X admin) can create or change its listing, every signed-in person can read it.
+    match /facilityListings/{orgId} {
+      function facOk() {
+        return request.resource.data.keys().hasOnly(['name', 'type', 'state', 'address', 'phone', 'hours', 'active', 'updatedAt'])
+            && request.resource.data.name == get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.name
+            && request.resource.data.type == get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type
+            && request.resource.data.state is string && request.resource.data.state.size() <= 40
+            && request.resource.data.address is string && request.resource.data.address.size() <= 200
+            && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+            && request.resource.data.hours is string && request.resource.data.hours.size() <= 120
+            && request.resource.data.active is bool;
+      }
+      allow read: if signedIn();
+      allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId)))
+                    && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type in ['hospital', 'clinic'] && facOk();
+      allow update: if (pMgr(orgId) && pVerified(orgId) && facOk()) || isAdmin();
       allow delete: if pMgr(orgId) || isAdmin();
     }
     match /labRequests/{id} {
