@@ -104,12 +104,13 @@
     }).catch(function () { $('pharm').innerHTML = '<p class="mut">Could not load pharmacies. Check your connection.</p>'; });
   }
   $('q').addEventListener('input', function () { drawPharm(); });
+  function hits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
   function drawPharm(only) {
     var q = $('q').value.trim().toLowerCase();
     var rows = LIST.filter(function (p) {
       if (only) return p.id === only;
       if (!q) return true; var x = p.x;
-      return (x.name + ' ' + x.state + ' ' + x.address).toLowerCase().indexOf(q) > -1 || (x.meds || []).some(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; });
+      return hits(x.name + ' ' + x.state + ' ' + x.address, q) || (x.meds || []).some(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; });
     }).sort(function (a, b) { return (isFav(b.id) ? 1 : 0) - (isFav(a.id) ? 1 : 0) || String(a.x.name).localeCompare(String(b.x.name)); });
     ROWS = rows;
     if (!rows.length) { $('pharm').innerHTML = '<div class="card"><div class="empty">' + (LIST.length ? 'No pharmacy matches your search.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>'; return; }

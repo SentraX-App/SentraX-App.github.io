@@ -19,7 +19,7 @@
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
     duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
     family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
-    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 },
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550 },   // weekly: one payment = 7 days (no yearly option)
     /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
        visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = home-care caregivers assigned. */
     basic:      { id: 'basic',      name: 'Basic',    who: 'Stable & low risk',                seats: 1, price: 10000, yearly: 115000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
@@ -40,7 +40,7 @@
   // Every current tier includes these (from the plan notes).
   var TIER_CORE = ['Blood pressure logs', 'Emergency SOS', 'Doctor appointments', 'Health AI Assistant', 'Medical Passport with scanning'];
   function tierFacts(p) {
-    if (p.id === 'tele') return ['Doctor appointments', 'Chat with a Sentra-X doctor', 'Access for ' + (st.cycle === 'yearly' && p.yearly ? 'a full year' : '30 days') + ' per payment'];
+    if (p.id === 'tele') return ['Doctor appointments', 'Chat with Sentra-X doctors', 'Expires every week'];
     if (!p.visitMins) return [];
     var f = ['Home-care visit: ' + p.visitMins + ' minutes' + (p.visitOptional ? ' (optional)' : ''), p.visitsPerWeek + ' home-care visit' + (p.visitsPerWeek === 1 ? '' : 's') + ' a week', p.caregivers + ' home-care caregiver' + (p.caregivers === 1 ? '' : 's')];
     return f.concat(TIER_CORE);
@@ -179,7 +179,7 @@
       var multi = p.seats > 1;
       return '<div class="care-plan">' + ribbon +
         '<div class="care-plan-top"><div><h4>' + p.name + '</h4><div class="care-who">' + p.who + '</div></div>' +
-        '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : 'month') + '</span></div></div>' +
+        '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : (id === 'tele' ? 'week' : 'month')) + '</span></div></div>' +
         '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
         (BEST_FOR[id] ? '<div class="care-for"><div class="care-for-t">Best for</div><ul>' + BEST_FOR[id].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
         '<ul class="care-plan-facts">' + tierFacts(p).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (multi ? '<li>A private doctor chat for each person</li>' : '') +
@@ -203,7 +203,7 @@
       '<div class="care-until">Active until <b>' + fmtDate(e.expiresAt) + '</b> \u00B7 ' + left + ' day' + (left === 1 ? '' : 's') + ' left</div>' +
       '<button type="button" class="care-open" data-act="chat">\uD83D\uDCAC Open doctor chat<span id="care-unread" class="care-unread" style="display:none;"></span></button>' +
       '<button type="button" class="ghost" data-act="report">\uD83D\uDCC4 Make a health report</button>' +
-      (st.isOwner ? cycleHtml(e.plan) + '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? (st.cycle === 'yearly' && PLANS[e.plan].yearly ? PLANS[e.plan].yearly : PLANS[e.plan].price) : 0) + (st.cycle === 'yearly' && PLANS[e.plan] && PLANS[e.plan].yearly ? ' a year' : ' a month') + '</button>' : '') + '</div>';
+      (st.isOwner ? cycleHtml(e.plan) + '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? (st.cycle === 'yearly' && PLANS[e.plan].yearly ? PLANS[e.plan].yearly : PLANS[e.plan].price) : 0) + (st.cycle === 'yearly' && PLANS[e.plan] && PLANS[e.plan].yearly ? ' a year' : (e.plan === 'tele' ? ' a week' : ' a month')) + '</button>' : '') + '</div>';
     if (st.isOwner && (e.seats || 1) > 1) h += membersHtml();
     if (!st.isOwner) h += '<div class="card"><h3>Shared plan</h3><p class="care-small">You are on ' + esc(e.ownerName || 'a family member') + '\u2019s ' + esc(p.name) + ' plan. You have your own private chat with the doctor.</p></div>';
     h += '<details class="card care-more"><summary>What your plan includes</summary><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';

@@ -63,6 +63,13 @@
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a href="pharmacy.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Find a pharmacy</button></a><a href="labs.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Book a lab test</button></a></div>
     </div>
 
+    <div class="card">
+      <h3>Hospitals &amp; clinics</h3>
+      <p class="mut" style="margin:0 0 6px">Verified hospitals and clinics on Sentra-X. Search by name, state or town, for example Yenagoa or Bayelsa. Linking with one needs the code they give you above.</p>
+      <input id="fq" placeholder="Search by name, state or town" autocomplete="off" aria-label="Search hospitals and clinics">
+      <div id="fac"><p class="mut">Loading&hellip;</p></div>
+    </div>
+
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
       <div id="allow"></div>
@@ -94,8 +101,26 @@
 
   auth.onAuthStateChanged(function (u) {
     U = u; $('gate').hidden = !!u; $('app').hidden = !u;
-    if (u) { loadTeam(); loadAllowance(); loadLinks().then(loadEps); }
+    if (u) { loadTeam(); loadAllowance(); loadFacilities(); loadLinks().then(loadEps); }
   });
+
+  /* ---------- hospitals and clinics that are verified on Sentra-X ---------- */
+  var FAC = [];
+  function facHits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
+  function drawFac() {
+    var q = $('fq').value.trim(), rows = FAC.filter(function (f) { return !q || facHits(f.name + ' ' + f.state + ' ' + f.address + ' ' + (TYPES[f.type] || ''), q); })
+      .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    $('fac').innerHTML = rows.length ? rows.map(function (f) {
+      return '<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(f.name) + '</h3><span class="chip">' + esc(TYPES[f.type] || 'Facility') + '</span></div>' +
+        '<p class="mut" style="margin:2px 0">' + esc([f.address, f.state].filter(Boolean).join(', ')) + (f.hours ? '<br>' + esc(f.hours) : '') + '</p>' +
+        (f.phone ? '<a href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '" style="color:#93c5fd;font-weight:700">Call ' + esc(f.phone) + '</a>' : '') + '</div>';
+    }).join('') : '<p class="mut">' + (FAC.length ? 'No hospital or clinic matches your search.' : 'No hospitals or clinics are listed yet.') + '</p>';
+  }
+  function loadFacilities() {
+    db.collection('facilityListings').where('active', '==', true).get().then(function (s) { FAC = s.docs.map(function (d) { return d.data(); }); drawFac(); })
+      .catch(function () { $('fac').innerHTML = '<p class="mut">Could not load hospitals and clinics. Check your connection.</p>'; });
+  }
+  $('fq').addEventListener('input', drawFac);
 
   /* ---------- one code box: a home-care code or a partner code ---------- */
   $('link-go').onclick = function () {

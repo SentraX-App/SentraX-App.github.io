@@ -238,6 +238,7 @@
   function tile(l, v, t) { return '<div class="tile"><div class="tl">' + l + '</div><div class="tv">' + v + '</div><div class="ts">' + t + '</div></div>'; }
   function overview() {
     var o = S.org, oref = db.collection('partnerOrgs').doc(S.orgId), tn = C.types[o.type] || o.type;
+    if (isMgr() && o.status === 'verified') publishListing(S.orgId, o, false).catch(function () { /* the listing can still be saved by hand */ });
     $('view').innerHTML = '<div class="hero"><div class="logo">' + esc((o.name || '?').charAt(0).toUpperCase()) + '</div><div class="hm"><h2>' + esc(o.name) + '</h2><div class="hs">' + esc(tn) + (o.state ? ' \u00B7 ' + esc(o.state) : '') + ' \u00B7 Licence ' + esc(o.regNo) + '</div></div>' + chip(o.status) + '</div>' +
       '<div class="tiles" id="tiles">' + tile('Plan', '\u2026', '&nbsp;') + tile('Team', '\u2026', '&nbsp;') + tile('Connections', '\u2026', '&nbsp;') + tile('Open requests', '\u2026', '&nbsp;') + '</div><div id="next"></div><div id="docs-nudge"></div><div id="linkcard"></div>' + benefitsCard(o) +
       '<div class="card"><h3>Your journey</h3><div class="stepper" id="steps"></div></div>' +
@@ -322,6 +323,27 @@
   }
 
   /* ---- pharmacy: listing, medicine availability and refill requests ---- */
+  /* ---- patient-app listing ----
+     A verified pharmacy, lab, hospital or clinic is shown to patients automatically. Before, nothing appeared until someone opened the
+     Pharmacy or Lab tab and pressed Save listing, so a verified organisation could stay invisible. Existing listings are never overwritten. */
+  var LIST_COL = { pharmacy: 'pharmacyListings', lab: 'labListings', hospital: 'facilityListings', clinic: 'facilityListings' };
+  function listingDefaults(o) {
+    var b = { name: o.name, state: String(o.state || '').slice(0, 40), address: String(o.address || '').slice(0, 200), phone: String(o.phone || '').slice(0, 30), hours: '', active: true, updatedAt: Date.now() };
+    if (o.type === 'pharmacy') { b.acceptsRefills = true; b.meds = []; }
+    else if (o.type === 'lab') { b.homeCollection = false; b.homeFee = ''; b.tests = []; }
+    else b.type = o.type;
+    return b;
+  }
+  function publishListing(id, o, force) {
+    var col = LIST_COL[o.type];
+    if (!col || o.status !== 'verified') return Promise.resolve(false);
+    var ref = db.collection(col).doc(id);
+    return ref.get().then(function (sn) {
+      if (!sn.exists) return ref.set(listingDefaults(o)).then(function () { return true; });
+      if (force && sn.data().active === false) return ref.update({ active: true, updatedAt: Date.now() }).then(function () { return true; });
+      return false;
+    });
+  }
   var STK = { in: 'In stock', low: 'Running low', out: 'Out of stock' };
   function pharmacy() {
     var ver = S.org.status === 'verified', can = isMgr() && ver, lref = db.collection('partnerOrgs').doc(S.orgId) && db.collection('pharmacyListings').doc(S.orgId);
@@ -511,10 +533,11 @@
     Promise.all([oref.get(), oref.collection('planRequests').orderBy('at', 'desc').limit(10).get(), oref.collection('integrations').orderBy('at', 'desc').limit(10).get(), oref.collection('documents').get().catch(function () { return null; })]).then(function (r) {
       var o = r[0].data(), pr = r[1].docs, ig = r[2].docs, dc = r[3] ? r[3].docs : [];
       box.innerHTML = '<div class="card"><h3>' + esc(o.name) + ' ' + chip(o.status) + '</h3><p class="mut">' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + ' \u00B7 ' + esc(o.state || '') + ' \u00B7 ' + esc(o.contactName || '') + ' \u00B7 ' + esc(o.contactEmail || '') + ' \u00B7 ' + esc(o.phone || '') + '</p>' +
-        '<button class="ok" data-s="verified">Verify</button> <button class="bad" data-s="rejected">Reject</button> <button class="ghost" data-s="suspended">Suspend</button>' + (o.type === 'pharmacy' && o.status === 'verified' ? ' <button class="ghost" data-pioneer="1">Grant Pioneer (free)</button>' : '') +
+        '<button class="ok" data-s="verified">Verify</button> <button class="bad" data-s="rejected">Reject</button> <button class="ghost" data-s="suspended">Suspend</button>' + (o.type === 'pharmacy' && o.status === 'verified' ? ' <button class="ghost" data-pioneer="1">Grant Pioneer (free)</button>' : '') + (LIST_COL[o.type] && o.status === 'verified' ? ' <button class="ok" data-publish="1">Show in patient app</button>' : '') +
         docsAdminHtml(o, dc) + '<h3 style="margin-top:16px">Plan requests</h3>' + (pr.length ? pr.map(function (d) { var p = d.data(); return '<div class="row"><span>' + esc((C.plans[p.plan] || {}).name || p.plan) + '<small>' + esc(p.billing) + (p.members ? ' \u00B7 ' + Number(p.members).toLocaleString('en-NG') + ' members' : '') + ' \u00B7 ' + dd(p.at) + '</small></span><span>' + chip(p.status) + (p.status === 'pending' ? abtn(d.id, p, false) : '') + '</span></div>'; }).join('') : '<p class="mut">None.</p>') +
         '<h3 style="margin-top:16px">Connections</h3>' + (ig.length ? ig.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind) + '<small>' + esc(x.baseUrl || '') + ' \u00B7 ' + esc(x.note || '') + '</small></span><span>' + chip(x.status) + ' <select data-i="' + d.id + '" style="width:auto"><option value="">Set status</option><option>in review</option><option>sandbox</option><option>live</option><option>paused</option></select></span></div>'; }).join('') : '<p class="mut">None.</p>') + '</div>';
-      box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); var lack = st === 'verified' ? docsLacking(o, dc) : 0; if (lack && !window.confirm(lack + ' required document(s) are not verified yet. Verify the organisation anyway?')) return; oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { if (st !== 'verified') db.collection('pharmacyListings').doc(id).update({ active: false }).catch(function () { /* no listing */ }); audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
+      box.querySelectorAll('button[data-publish]').forEach(function (b) { b.onclick = function () { b.disabled = true; publishListing(id, o, true).then(function (changed) { toast(changed ? 'Listed. Patients can now find ' + o.name + '.' : 'Already listed in the patient app.'); b.disabled = false; }).catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
+      box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); var lack = st === 'verified' ? docsLacking(o, dc) : 0; if (lack && !window.confirm(lack + ' required document(s) are not verified yet. Verify the organisation anyway?')) return; oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { var lc = LIST_COL[o.type]; if (st !== 'verified') { if (lc) db.collection(lc).doc(id).update({ active: false }).catch(function () { /* no listing */ }); } else { publishListing(id, Object.assign({}, o, { status: 'verified' }), true).catch(function () { toast('Verified, but the patient-app listing could not be created. Use Show in patient app.'); }); } audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
       box.querySelectorAll('button[data-doc]').forEach(function (b) { b.onclick = function () {
         var act = b.getAttribute('data-doc'), did = b.getAttribute('data-did');
         if (act === 'view') { oref.collection('documentFiles').doc(did).get().then(function (f) { if (!f.exists) { toast('No file was uploaded.'); return; } openDataUrl(f.data().data); }).catch(function (e) { toast(msgOf(e)); }); return; }

@@ -427,10 +427,10 @@
     var c = claims.filter(function (x) { return x.reference === ref; })[0]; if (!c) return;
     var pl = PLANS[c.plan]; if (!pl) { toast('Unknown plan on this payment.'); return; }
     var promoLeft = promo ? Math.max(0, (promo.limit || 0) - (promo.claimed || 0)) : 0, yearly = c.cycle === 'yearly', wantsPromo = !yearly && c.plan === 'duo' && c.promo, usePromo = wantsPromo && promoLeft > 0;
-    var expected = yearly ? pl.yearly : (usePromo ? pl.promoPrice : pl.price), periodMs = yearly ? 365 * 86400000 : PERIOD_MS;
+    var expected = yearly ? pl.yearly : (usePromo ? pl.promoPrice : pl.price), periodMs = yearly ? 365 * 86400000 : (c.plan === 'tele' ? 7 * 86400000 : PERIOD_MS);
     if (wantsPromo && !usePromo && !window.confirm('The launch offer is already full, so the Duo price is ' + fmt(pl.price) + ' but they paid ' + fmt(c.amount) + '. Approve anyway?')) return;
     if (c.amount < expected && !(wantsPromo && !usePromo) && !window.confirm('They paid ' + fmt(c.amount) + ' but this plan costs ' + fmt(expected) + '. Approve anyway?')) return;
-    if (!window.confirm('Approve ' + (c.userName || 'this patient') + '\u2019s ' + pl.name + ' plan for ' + (yearly ? '1 year' : '30 days') + '?\n\nConfirm the reference ' + c.reference + ' is in Paystack first.')) return;
+    if (!window.confirm('Approve ' + (c.userName || 'this patient') + '\u2019s ' + pl.name + ' plan for ' + (yearly ? '1 year' : (c.plan === 'tele' ? '7 days' : '30 days')) + '?\n\nConfirm the reference ' + c.reference + ' is in Paystack first.')) return;
     btn.disabled = true;
     var entRef = db.collection('entitlements').doc(c.uid), claimRef = db.collection('paymentClaims').doc(ref), promoRef = db.collection('promos').doc('duo'), refRef = db.collection('referrals').doc(c.uid), convRef = db.collection('conversions').doc(ref);
     db.runTransaction(function (tx) {
