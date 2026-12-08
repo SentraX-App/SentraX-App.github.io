@@ -19,7 +19,8 @@
     pulse: svg('<polyline points="3 12 7 12 10 4 14 20 17 12 21 12"/>'),
     pill: svg('<path d="M10.5 20.5a5 5 0 0 1-7-7l9-9a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>'),
     alert: svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.1"/>'),
-    shield: svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>')
+    shield: svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+    link: svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>')
   };
 
   /* ---------- 1. quick actions ---------- */
@@ -82,9 +83,9 @@
     card.innerHTML = '<div class="sx-staff-t">' + ICON.shield + '<span>Staff access</span></div>' +
       '<p>You are signed in as a Sentra-X ' + who + '. Your tools open in the staff dashboard.</p>' +
       '<div class="sx-staff-btns">' +
-      (d ? '<button type="button" data-staff="inbox">' + 'Open doctor inbox</button>' : '') +
-      (a ? '<button type="button" data-staff="pay" class="' + (d ? 'ghost' : '') + '">Open payments &amp; creators</button>' : '') +
-      (a ? '<button type="button" data-staff="cre">Creator links</button><button type="button" data-staff="partners">Partner portal</button>' : '') +
+      (a ? '<button type="button" data-staff="cre" class="sx-staff-main">' + ICON.link + '<span>Creator links</span></button>' : '') +
+      (d ? '<button type="button" data-staff="inbox" class="' + (a ? 'ghost' : 'sx-staff-main') + '">Open doctor inbox</button>' : '') +
+      (a ? '<button type="button" data-staff="pay" class="ghost">Payments</button><button type="button" data-staff="partners" class="ghost">Partner portal</button>' : '') +
       '</div>';
     card.hidden = false;
     var btns = card.querySelectorAll('[data-staff]');
@@ -133,9 +134,18 @@
     window.location.href = 'doctor.html#' + t;
   };
 
+  function recheckRole() {
+    try {
+      var u = firebase.auth().currentUser;
+      if (u && !role.checked) checkRole(u);
+    } catch (_e) { /* ignore */ }
+  }
+
   function start() {
     buildQuick();
     applyStaff();
+    window.addEventListener('online', recheckRole);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) recheckRole(); });
     if (typeof firebase !== 'undefined' && firebase.auth) {
       firebase.auth().onAuthStateChanged(function (u) { var cg = $('sx-cg-card'); if (cg) cg.remove(); clearRole(); if (u) checkRole(u); });
     }

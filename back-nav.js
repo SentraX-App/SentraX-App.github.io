@@ -33,6 +33,30 @@
     }
     function ownsEntry(state) { return !!state && Object.keys(state).some(function (k) { return OWN.test(k); }); }
 
+    /* ---------- a visible Back button on every screen opened from the More menu ----------
+       It does exactly what the phone's Back button does (see __sxHandleBack below), so the two can never disagree:
+       it returns to the screen you came from, and falls back to Home if there is nothing to return to. */
+    var MORE_SCREENS = /^(care|ai|firstaid|maternal|tips|passport|articles|marketplace|rewards)$/;
+    function goBack() {
+      var handled = false;
+      try { handled = !!(window.__sxHandleBack && window.__sxHandleBack()); } catch (_e) { handled = false; }
+      if (!handled) { try { window.showScreen('vitals'); } catch (_e) { /* ignore */ } }
+    }
+    function ensureBackBar(name) {
+      var scr = document.getElementById(name + '-screen');
+      if (!scr) return;
+      var head = document.querySelector('header');
+      if (head && head.offsetHeight) document.documentElement.style.setProperty('--sx-head-h', head.offsetHeight + 'px');   // keeps the bar just under the top bar
+      for (var i = 0; i < scr.children.length; i++) if (scr.children[i].classList && scr.children[i].classList.contains('sx-back-bar')) return;
+      var bar = document.createElement('div'), b = document.createElement('button');
+      bar.className = 'sx-back-bar';
+      b.type = 'button'; b.className = 'sx-back-btn'; b.setAttribute('aria-label', 'Back');
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span>';
+      b.addEventListener('click', goBack);
+      bar.appendChild(b);
+      scr.insertBefore(bar, scr.firstChild);
+    }
+
     /* ---------- screens ---------- */
     var original = window.showScreen;
     window.showScreen = function (name) {
@@ -46,6 +70,7 @@
         }
       } catch (_e) { /* never block navigation */ }
       var result = original.apply(this, arguments);
+      try { if (MORE_SCREENS.test(name)) ensureBackBar(name); } catch (_e) { /* the screen works without the button */ }
       try {
         if (!restoring && !tracked && name === 'vitals' && stack.length) {   // going home: drop the trail
           var n = stack.length; stack = []; unwinding = true; history.go(-n);

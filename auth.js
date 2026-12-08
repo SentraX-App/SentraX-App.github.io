@@ -539,15 +539,10 @@
           window.__sentraxCaregiverLinks = links;
           const navSwitch = document.getElementById('nav-caregiver-switch');
           if (navSwitch) navSwitch.style.display = '';
-          const vitals = document.getElementById('vitals-screen');
-          if (vitals && !document.getElementById('sx-cg-card')) {
-            const cg = document.createElement('button');
-            cg.type = 'button';
-            cg.id = 'sx-cg-card';
-            cg.textContent = 'Switch to caregiver view';
-            cg.onclick = function () { window.switchToCaregiverView(); };
-            vitals.insertBefore(cg, vitals.firstChild);
-          }
+          // The switch now lives in the More menu only (nav-caregiver-switch above), so the top of Home
+          // stays free for the admin tools. Clear any older top button left from a previous version.
+          const oldCgCard = document.getElementById('sx-cg-card');
+          if (oldCgCard) oldCgCard.remove();
 
           // First time ever seeing this account, there's no saved preference
           // yet — default to caregiver mode (unchanged behavior for anyone

@@ -13,7 +13,7 @@
 
   var PAYSTACK_PUBLIC_KEY = 'pk_live_a6b2acb7e65e0b4eb742f559d1ce231345df3e8d';   // same public key the marketplace uses
   var PERIOD_DAYS = 30;                   // one payment = 30 days of access
-  var DOCTOR = { name: 'Your Sentra-X doctor', role: 'Assigned to you when you pay for a plan' };   // no personal names: a doctor is assigned after payment
+  var DOCTOR = { name: 'Your Sentra-X doctor', role: 'Assigned to you' };   // no personal names; shown only once a plan is active
 
   var PLANS = {
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
@@ -163,7 +163,7 @@
   function heroHtml() {
     var doc = '<div class="care-doc"><div class="care-avatar" aria-hidden="true">\u271A</div><div><div class="care-doc-name">' + esc(DOCTOR.name) + '</div><div class="care-doc-role">' + esc(DOCTOR.role) + '</div></div></div>';
     if (st.ent && st.active) return '<div class="card care-hero care-hero-compact">' + doc + '</div>';
-    return '<div class="card care-hero">' + doc + '<h2>Talk to a real doctor, and get more from Sentra-X</h2><p>Pick a plan below. Once you pay, a Sentra-X doctor is assigned to you. You can chat with them, ask the Health Assistant, scan documents and print a doctor-ready report.</p></div>';
+    return '';   // before a plan is active there is no doctor card at all: nothing about a doctor shows until after subscription
   }
 
   function pendingHtml() {

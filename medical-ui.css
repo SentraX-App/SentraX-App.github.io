@@ -426,3 +426,14 @@ button .sx-ei { width: 1.25em; height: 1.25em; }
 nav button, nav button:hover, nav button:active, nav button:focus, nav button:focus-visible { outline: none; box-shadow: none; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
 nav button:focus-visible .icon { outline: 2px solid #fff; outline-offset: 2px; }
 #vitals-screen > #sx-cg-card { order: 2; margin: 0 0 14px; }
+
+/* staff card: the Creator links button leads, full width, in the spot the caregiver switch used to take */
+#sx-staff-card .sx-staff-btns .sx-staff-main { flex: 1 1 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#sx-staff-card .sx-staff-main svg { width: 19px; height: 19px; flex: 0 0 19px; }
+
+/* Back button at the top of every screen opened from More */
+.screen > .sx-back-bar { position: sticky; top: var(--sx-head-h, 62px); z-index: 9; display: flex; align-items: center; margin: 0 0 10px; padding: 6px 0; background: var(--m-bg); }
+.screen > .sx-back-bar .sx-back-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 40px; margin: 0; padding: 8px 16px 8px 10px; border-radius: 999px; border: 1px solid var(--m-line-strong); background: var(--m-surface-2); color: #cfe0f2; font-size: 15px; font-weight: 700; box-shadow: none; }
+.screen > .sx-back-bar .sx-back-btn svg { width: 20px; height: 20px; flex: 0 0 20px; }
+.screen > .sx-back-bar .sx-back-btn:active { background: var(--m-surface); transform: scale(0.97); }
+.screen > .sx-back-bar .sx-back-btn:focus-visible { outline: 2px solid #7db8ff; outline-offset: 2px; }
