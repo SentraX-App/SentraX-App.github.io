@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const ALERT_LIMITS = { free: 10, normal: 40, duo: 50, family: 60 };
+const ALERT_LIMITS = { free: 10, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
 const CRITICAL_RESERVE = 5;
 // Safety nets against a runaway bill: no one person can trigger more than DAILY_LIMIT automatic alert SMS in a day (a high blood pressure
 // alert may use CRITICAL_DAILY_RESERVE more), and one run of the checker never sends more than MAX_SMS_PER_RUN (critical BP alerts are exempt).

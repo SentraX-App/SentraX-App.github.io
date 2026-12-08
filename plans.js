@@ -19,9 +19,23 @@
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
     duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
     family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
-    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 }
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 },
+    /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
+       visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = home-care caregivers assigned. */
+    basic:      { id: 'basic',      name: 'Basic',    who: 'For one person',                   seats: 1, price: 10000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
+    premium:    { id: 'premium',    name: 'Premium',  who: 'For one person',                   seats: 1, price: 15000, visitMins: 15, visitsPerWeek: 3, caregivers: 1 },
+    pro:        { id: 'pro',        name: 'Pro',      who: 'For one person',                   seats: 1, price: 25000, visitMins: 25, visitsPerWeek: 3, caregivers: 2 },
+    advanced:   { id: 'advanced',   name: 'Advanced', who: 'For stage 2 hypertension',         seats: 1, price: 30000, visitMins: 30, visitsPerWeek: 4, caregivers: 3 },
+    familyplus: { id: 'familyplus', name: 'Family',   who: 'For your whole family (Premium for each person)', seats: 6, price: 55000, visitMins: 45, visitsPerWeek: 3, caregivers: 2 }
   };
-  var ORDER = ['normal', 'duo', 'family', 'tele'];
+  var ORDER = ['basic', 'premium', 'pro', 'advanced', 'familyplus'];
+  // Every current tier includes these (from the plan notes).
+  var TIER_CORE = ['Blood pressure logs', 'Emergency SOS', 'Doctor appointments', 'Health AI Assistant', 'Medical Passport with scanning'];
+  function tierFacts(p) {
+    if (!p.visitMins) return [];
+    var f = ['Home-care visit: ' + p.visitMins + ' minutes' + (p.visitOptional ? ' (optional)' : ''), p.visitsPerWeek + ' home-care visit' + (p.visitsPerWeek === 1 ? '' : 's') + ' a week', p.caregivers + ' home-care caregiver' + (p.caregivers === 1 ? '' : 's')];
+    return f.concat(TIER_CORE);
+  }
 
   var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
   var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
@@ -31,8 +45,8 @@
   var ENT_CACHE = 'sxcare_ent_cache', USE_KEY = 'sxcare_use_v1';
   // Caregiver SMS costs real money, so it has a monthly allowance by plan (Duo and Family: per person). Email, WhatsApp, the emergency call
   // button and the state emergency line are never limited. Keep ALERT_SMS in step with ALERT_LIMITS in sms-allowance.js (server side).
-  var SOS_SMS = { free: 6, normal: 20, duo: 25, family: 30 };
-  var ALERT_SMS = { free: 10, normal: 40, duo: 50, family: 60 };
+  var SOS_SMS = { free: 6, normal: 20, duo: 25, family: 30, basic: 20, premium: 25, pro: 30, advanced: 30, familyplus: 30 };
+  var ALERT_SMS = { free: 10, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
 
   var INCLUDED = [
     'Chat with a Sentra-X doctor inside the app',
@@ -62,12 +76,13 @@
   function activeOf(e) { return !!(e && e.status === 'active' && e.expiresAt > Date.now()); }
   function priceFor(id, cycle) {
     cycle = cycle || st.cycle;
-    if (cycle === 'yearly') return PLANS[id].yearly;
+    if (cycle === 'yearly' && PLANS[id].yearly) return PLANS[id].yearly;
     // The launch price is for a first purchase only, never for a renewal, and only on monthly billing.
     if (id === 'duo' && !st.ent && st.promoLeft > 0) return PLANS.duo.promoPrice;
     return PLANS[id].price;
   }
-  function cycleHtml() {
+  function cycleHtml(forId) {
+    if (forId ? !(PLANS[forId] && PLANS[forId].yearly) : !ORDER.some(function (i) { return PLANS[i].yearly; })) return '';   // monthly-only plans: no Monthly/Yearly switch
     function b(c, label) { return '<button type="button" class="' + (st.cycle === c ? 'on' : '') + '" data-act="cycle" data-cycle="' + c + '" aria-pressed="' + (st.cycle === c) + '">' + label + '</button>'; }
     return '<div class="care-cycle" role="group" aria-label="Billing period">' + b('monthly', 'Monthly') + b('yearly', 'Yearly') + '</div>';
   }
@@ -149,20 +164,20 @@
 
   function plansHtml() {
     var cards = ORDER.map(function (id) {
-      var p = PLANS[id], yearly = st.cycle === 'yearly', price = priceFor(id), promo = !yearly && id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats), saves = p.price * 12 - p.yearly;
-      var ribbon = promo ? '<div class="care-ribbon">Launch offer \u00B7 ' + st.promoLeft + ' of ' + p.promoLimit + ' left</div>' : (id === 'family' ? '<div class="care-ribbon alt">Best value</div>' : '');
-      var seats = p.seats === 1 ? '1 person' : (id === 'family' ? 'Up to ' + p.seats + ' people' : p.seats + ' people');
+      var p = PLANS[id], yearly = st.cycle === 'yearly' && !!p.yearly, price = priceFor(id), promo = !yearly && id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats), saves = p.yearly ? p.price * 12 - p.yearly : 0;
+      var ribbon = promo ? '<div class="care-ribbon">Launch offer \u00B7 ' + st.promoLeft + ' of ' + p.promoLimit + ' left</div>' : (id === 'familyplus' ? '<div class="care-ribbon alt">Best value</div>' : (id === 'advanced' ? '<div class="care-ribbon alt">Closest care</div>' : ''));
+      var seats = p.seats === 1 ? '1 person' : ((id === 'family' || id === 'familyplus') ? 'Up to ' + p.seats + ' people' : p.seats + ' people');
       var multi = p.seats > 1;
-      return '<div class="care-plan' + (id === 'duo' ? ' featured' : '') + '">' + ribbon +
+      return '<div class="care-plan' + (id === 'premium' ? ' featured' : '') + '">' + ribbon +
         '<div class="care-plan-top"><div><h4>' + p.name + '</h4><div class="care-who">' + p.who + '</div></div>' +
         '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : 'month') + '</span></div></div>' +
         '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
-        '<ul class="care-plan-facts">' + (multi ? '<li>A private doctor chat for each person</li>' : '') +
+        '<ul class="care-plan-facts">' + tierFacts(p).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (multi ? '<li>A private doctor chat for each person</li>' : '') +
         (id === 'tele' ? '<li>Doctor appointments</li><li>Access expires every week</li>' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
         '<button type="button" class="care-choose" data-act="choose" data-plan="' + id + '">' + (st.ent ? 'Renew with ' : 'Choose ') + p.name + '</button></div>';
     }).join('');
     return '<div class="care-sect">Choose a plan</div>' + cycleHtml() + cards +
-      '<div class="card care-incl"><h3>Normal, Duo and Family include</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      '<div class="card care-incl"><h3>Every plan includes</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
 
   function expiredHtml() {
@@ -177,7 +192,7 @@
       '<div class="care-until">Active until <b>' + fmtDate(e.expiresAt) + '</b> \u00B7 ' + left + ' day' + (left === 1 ? '' : 's') + ' left</div>' +
       '<button type="button" class="care-open" data-act="chat">\uD83D\uDCAC Open doctor chat<span id="care-unread" class="care-unread" style="display:none;"></span></button>' +
       '<button type="button" class="ghost" data-act="report">\uD83D\uDCC4 Make a health report</button>' +
-      (st.isOwner ? cycleHtml() + '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? (st.cycle === 'yearly' ? PLANS[e.plan].yearly : PLANS[e.plan].price) : 0) + (st.cycle === 'yearly' ? ' a year' : ' a month') + '</button>' : '') + '</div>';
+      (st.isOwner ? cycleHtml(e.plan) + '<button type="button" class="' + (soon ? 'care-renew' : 'ghost') + '" data-act="choose" data-plan="' + e.plan + '">Renew ' + esc(p.name) + ' \u00B7 ' + fmt(PLANS[e.plan] ? (st.cycle === 'yearly' && PLANS[e.plan].yearly ? PLANS[e.plan].yearly : PLANS[e.plan].price) : 0) + (st.cycle === 'yearly' && PLANS[e.plan] && PLANS[e.plan].yearly ? ' a year' : ' a month') + '</button>' : '') + '</div>';
     if (st.isOwner && (e.seats || 1) > 1) h += membersHtml();
     if (!st.isOwner) h += '<div class="card"><h3>Shared plan</h3><p class="care-small">You are on ' + esc(e.ownerName || 'a family member') + '\u2019s ' + esc(p.name) + ' plan. You have your own private chat with the doctor.</p></div>';
     h += '<details class="card care-more"><summary>What your plan includes</summary><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
@@ -205,7 +220,7 @@
     if (st.pending && !window.confirm('You already have a payment waiting to be confirmed. Pay again anyway?')) return;
     if (typeof PaystackPop === 'undefined') { st.notice = 'Card payment could not load. Check your connection or turn off ad-blocking for Sentra-X, then try again.'; render(); return; }
     if (st.busy) return; st.busy = true;
-    var cycle = st.cycle, price = priceFor(planId, cycle), promo = cycle !== 'yearly' && planId === 'duo' && price === PLANS.duo.promoPrice;
+    var cycle = (st.cycle === 'yearly' && PLANS[planId].yearly) ? 'yearly' : 'monthly', price = priceFor(planId, cycle), promo = cycle !== 'yearly' && planId === 'duo' && price === PLANS.duo.promoPrice;
     var ref = 'SXC-' + planId.toUpperCase() + '-' + st.user.uid.slice(0, 6) + '-' + Date.now();
     var settled = false, loaded = false;
     function done() { st.busy = false; }

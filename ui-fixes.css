@@ -98,3 +98,7 @@
 #more-sheet:not([style*="none"]) button { justify-content: center; gap: 8px; padding: 8px 4px; }
 #more-sheet button .icon { align-self: center; }
 #more-sheet button .icon svg { display: block; margin: 0; flex: none; }
+
+/* New Care & support tiles */
+#nav-pharmacy .icon { --g1: var(--g-green-1); --g2: var(--g-teal-2); }
+#nav-labs .icon { --g1: var(--g-violet-1); --g2: var(--g-blue-2); }

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex, nofollow">
+<title>Pharmacy | Sentra-X</title>
+<link rel="icon" href="icon-192-1.png">
+<style>
+  :root { --panel:rgba(255,255,255,0.06); --line:rgba(255,255,255,0.11); --txt:#e5e7eb; --mut:#94a3b8; --blue:#3b82f6; --blue2:#93c5fd; }
+  * { box-sizing:border-box; }
+  html { background:#0b1220; }
+  body { margin:0; min-height:100vh; font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif; color:var(--txt); background:radial-gradient(circle at 20% 0%,#1e3a8a 0%,#0f172a 45%,#0b1220 100%) fixed; -webkit-font-smoothing:antialiased; line-height:1.5; padding-bottom:env(safe-area-inset-bottom,0); }
+  header { display:flex; align-items:center; gap:12px; padding:calc(12px + env(safe-area-inset-top,0)) 16px 12px; background:rgba(15,23,42,0.82); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; backdrop-filter:blur(10px); }
+  header a { color:var(--blue2); text-decoration:none; font-weight:700; font-size:15px; } header img { height:26px; margin-left:auto; border-radius:6px; }
+  main { max-width:640px; margin:0 auto; padding:14px 16px 48px; }
+  h1 { font-size:26px; margin:10px 0 4px; line-height:1.15; }
+  .sub, .mut { color:var(--mut); font-size:14px; } .sub { margin:0 0 10px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; margin:10px 0; } .card h3 { margin:0 0 2px; font-size:17px; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:12px; padding:11px 16px; font-weight:700; color:#fff; background:linear-gradient(135deg,#3b82f6,#2563eb); min-height:44px; }
+  button.ghost { background:rgba(59,130,246,0.15); color:var(--blue2); } button.bad { background:rgba(248,113,113,0.15); color:#fca5a5; } button.ok { background:linear-gradient(135deg,#34d399,#059669); } button:disabled { opacity:.55; cursor:default; }
+  input, textarea, select { width:100%; font:inherit; font-size:16px; color:#f1f5f9; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px 14px; margin:5px 0; } select option { color:#0f172a; }
+  :focus-visible { outline:2px solid var(--blue2); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); } .row:last-child { border-bottom:0; } .row small { display:block; color:var(--mut); }
+  .chip { font-size:11.5px; font-weight:800; padding:3px 10px; border-radius:999px; white-space:nowrap; background:rgba(96,165,250,0.18); color:#bfdbfe; } .chip.danger, .chip.r { background:rgba(239,68,68,.22); color:#fecaca; } .chip.watch, .chip.a { background:rgba(245,158,11,.2); color:#fde68a; } .chip.ok, .chip.g { background:rgba(52,211,153,.18); color:#6ee7b7; }
+  .code { text-transform:uppercase; letter-spacing:3px; font-weight:800; font-size:18px; text-align:center; }
+  .msg { min-height:20px; font-size:14px; margin-top:6px; } .okm { color:#6ee7b7; } .err { color:#fca5a5; }
+  .tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:5px; margin:18px 0 4px; background:rgba(255,255,255,0.05); border:1px solid var(--line); border-radius:16px; position:sticky; top:calc(56px + env(safe-area-inset-top,0)); z-index:9; backdrop-filter:blur(10px); }
+  .tabs button { background:transparent; color:var(--mut); min-height:42px; padding:8px 6px; font-size:14px; position:relative; border-radius:12px; } .tabs button[aria-selected="true"] { background:linear-gradient(135deg,#3b82f6,#2563eb); color:#fff; }
+  .tabs .dot { position:absolute; top:7px; right:10px; width:9px; height:9px; border-radius:50%; background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.25); } .tabs .dot.w { background:#f59e0b; box-shadow:0 0 0 3px rgba(245,158,11,.25); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; margin:8px 0; } .tile { border-radius:14px; padding:10px; background:rgba(255,255,255,.05); border:1px solid var(--line); } .tile b { display:block; font-size:21px; } .tile span { font-size:12px; color:var(--mut); }
+  .tile.l1 { border-color:rgba(245,158,11,.6); background:rgba(245,158,11,.1); } .tile.l2 { border-color:rgba(239,68,68,.7); background:rgba(239,68,68,.14); } .tile.l2 b { color:#fecaca; } .tile.l1 b { color:#fde68a; }
+  .alert { border-radius:14px; padding:12px 14px; margin:8px 0; font-size:14.5px; } .alert.danger { background:rgba(239,68,68,.16); border:1px solid rgba(239,68,68,.6); color:#fecaca; } .alert.watch { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.5); color:#fde68a; } .alert b { display:block; }
+  .f3 { display:grid; grid-template-columns:repeat(3,1fr); gap:0 8px; } .fl { font-size:12px; color:var(--mut); margin-top:6px; display:block; }
+  .chk { display:flex; gap:8px; align-items:flex-start; padding:6px 0; font-size:14.5px; } .chk input { width:20px; height:20px; margin:2px 0 0; flex:0 0 20px; }
+  .meds { margin:8px 0 0; padding:0; list-style:none; font-size:14px; } .meds li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
+  details summary { cursor:pointer; color:var(--blue2); font-weight:700; font-size:14px; margin-top:8px; }
+  .partners { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .partners:empty { display:none; } .msg:empty { min-height:0; margin:0; } .pchip { display:inline-flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:13px; } .pchip button { min-height:28px; padding:2px 10px; font-size:12px; border-radius:999px; }
+  .empty { text-align:center; padding:22px 10px; color:var(--mut); font-size:14px; }
+  .note { font-size:12.5px; color:var(--mut); margin-top:26px; } [hidden] { display:none !important; }
+
+  .star { background:rgba(251,191,36,.14); color:#fde68a; min-height:38px; padding:6px 12px; font-size:13.5px; } .star.on { background:rgba(251,191,36,.28); color:#fef3c7; }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 2px; padding:0; list-style:none; counter-reset:s; } .steps li { counter-increment:s; font-size:12.5px; color:var(--mut); background:rgba(255,255,255,.05); border:1px solid var(--line); border-radius:999px; padding:4px 10px; } .steps li::before { content:counter(s) '. '; font-weight:800; color:var(--blue2); }
+  .sect { margin:18px 0 2px; font-size:15px; font-weight:800; }
+  .favrow { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; } .favrow:empty { display:none; }
+  .favbtn { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--txt); font-weight:700; min-height:40px; padding:8px 14px; border-radius:999px; }
+</style>
+</head>
+<body>
+<header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
+<main>
+  <h1>Pharmacy</h1>
+  <p class="sub">Get your medications from a verified pharmacy, straight from the app. A licensed pharmacist checks and prepares every order.</p>
+  <ol class="steps" aria-label="How it works"><li>Pick a pharmacy</li><li>Star it to add it to your care team</li><li>Order your medicines</li></ol>
+  <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
+  <div id="app" hidden>
+    <div class="sect" id="fav-h" hidden>My pharmacies</div>
+    <div class="favrow" id="favs"></div>
+    <input id="q" type="search" placeholder="Search by pharmacy, state or medicine" aria-label="Search pharmacies" style="margin-top:12px">
+    <div id="pharm"><p class="mut">Loading&hellip;</p></div>
+    <div class="sect">My orders</div>
+    <div id="reqs"><p class="mut">Loading&hellip;</p></div>
+    <p class="note">Sentra-X does not diagnose anything. Prices and stock are reported by each pharmacy, so confirm with them before you travel. If you feel very unwell, call emergency services (112) or go to the nearest hospital.</p>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="care-favs.js"></script>
+<script>
+(function () {
+  'use strict';
+  firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
+  var auth = firebase.auth(), db = firebase.firestore(), U = null, FAVS = [];
+  function $(i) { return document.getElementById(i); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(id, t, ok) { var e = $(id); if (!e) return; e.textContent = t; e.className = 'msg ' + (ok ? 'okm' : 'err'); }
+  function dd(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+  function isFav(id) { return FAVS.some(function (f) { return f.orgId === id; }); }
+
+  var STK = { in: 'In stock', low: 'Running low', out: 'Out of stock' };
+  var STATUS_TXT = { new: 'Sent', seen: 'Seen by pharmacy', ready: 'Ready for pickup', unavailable: 'Not available', collected: 'Collected', cancelled: 'Cancelled' };
+  function stColor(s) { return s === 'ready' || s === 'collected' ? 'g' : (s === 'unavailable' || s === 'cancelled' ? 'r' : 'a'); }
+  var LIST = [], ROWS = [];
+
+  auth.onAuthStateChanged(function (u) {
+    U = u; $('gate').hidden = !!u; $('app').hidden = !u;
+    if (u) { loadFavs().then(loadPharmacies); loadRequests(); }
+  });
+
+  function loadFavs() {
+    return SXFavs.list(db, U.uid).then(function (all) {
+      FAVS = all.filter(function (f) { return f.type === 'pharmacy'; });
+      $('fav-h').hidden = !FAVS.length;
+      $('favs').innerHTML = FAVS.map(function (f) { return '<button type="button" class="favbtn" data-go="' + esc(f.orgId) + '">\u2605 ' + esc(f.orgName) + '</button>'; }).join('');
+      [].forEach.call(document.querySelectorAll('button[data-go]'), function (b) { b.onclick = function () { $('q').value = ''; drawPharm(b.getAttribute('data-go')); }; });
+    });
+  }
+  function loadPharmacies() {
+    db.collection('pharmacyListings').where('active', '==', true).get().then(function (s) {
+      LIST = s.docs.map(function (d) { return { id: d.id, x: d.data() }; });
+      drawPharm();
+    }).catch(function () { $('pharm').innerHTML = '<p class="mut">Could not load pharmacies. Check your connection.</p>'; });
+  }
+  $('q').addEventListener('input', function () { drawPharm(); });
+  function drawPharm(only) {
+    var q = $('q').value.trim().toLowerCase();
+    var rows = LIST.filter(function (p) {
+      if (only) return p.id === only;
+      if (!q) return true; var x = p.x;
+      return (x.name + ' ' + x.state + ' ' + x.address).toLowerCase().indexOf(q) > -1 || (x.meds || []).some(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; });
+    }).sort(function (a, b) { return (isFav(b.id) ? 1 : 0) - (isFav(a.id) ? 1 : 0) || String(a.x.name).localeCompare(String(b.x.name)); });
+    ROWS = rows;
+    if (!rows.length) { $('pharm').innerHTML = '<div class="card"><div class="empty">' + (LIST.length ? 'No pharmacy matches your search.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>'; return; }
+    $('pharm').innerHTML = (only ? '<p class="mut" style="margin:8px 0 0"><a href="#" id="showall" style="color:var(--blue2);font-weight:700">Show all pharmacies</a></p>' : '') + rows.map(function (p, i) {
+      var x = p.x, meds = x.meds || [], hit = q ? meds.filter(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; }) : [], fav = isFav(p.id);
+      return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(x.name) + '</h3><span class="chip' + (fav ? ' g' : '') + '">' + (fav ? 'In your care team' : 'Verified') + '</span></div>' +
+        '<p class="mut" style="margin:2px 0">' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '</p>' +
+        (x.phone ? '<a href="tel:' + esc(x.phone.replace(/[^0-9+]/g, '')) + '" style="color:var(--blue2);font-weight:700">Call ' + esc(x.phone) + '</a>' : '') +
+        (hit.length ? '<ul class="meds">' + hit.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 \u20A6' + Number(m.p).toLocaleString('en-NG') : '') + '</span></li>'; }).join('') + '</ul>' : '') +
+        (meds.length ? '<details><summary>All medicines (' + meds.length + ')</summary><ul class="meds">' + meds.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 \u20A6' + Number(m.p).toLocaleString('en-NG') : '') + '</span></li>'; }).join('') + '</ul></details>' : '') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+        (x.acceptsRefills !== false ? '<button type="button" data-rf="' + i + '" style="flex:1">Order medicines</button>' : '') +
+        '<button type="button" class="star' + (fav ? ' on' : '') + '" data-fav="' + i + '" aria-pressed="' + fav + '">' + (fav ? '\u2605 In my care team' : '\u2606 Add to my care team') + '</button></div>' +
+        (x.acceptsRefills !== false ? '' : '<p class="mut" style="margin:10px 0 0">This pharmacy is not taking orders in the app right now.</p>') + '<div data-form="' + i + '" hidden></div></div>';
+    }).join('');
+    var sa = $('showall'); if (sa) sa.onclick = function (e) { e.preventDefault(); drawPharm(); };
+    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { openForm(rows[+b.getAttribute('data-rf')], b.getAttribute('data-rf'), b); }; });
+    [].forEach.call(document.querySelectorAll('button[data-fav]'), function (b) { b.onclick = function () { toggleFav(rows[+b.getAttribute('data-fav')], b, only); }; });
+  }
+  function toggleFav(p, b, only) {
+    b.disabled = true;
+    var go = isFav(p.id) ? SXFavs.remove(db, U.uid, p.id) : SXFavs.add(db, U.uid, { orgId: p.id, orgName: p.x.name, type: 'pharmacy' });
+    go.then(function () { return loadFavs(); }).then(function () { drawPharm(only); });
+  }
+  function myMeds() { try { var a = JSON.parse(localStorage.getItem('meds') || '[]'); return a.map(function (m) { return m && m.name; }).filter(Boolean).slice(0, 30); } catch (e) { return []; } }
+  function openForm(p, i, btn) {
+    var f = document.querySelector('[data-form="' + i + '"]'); btn.hidden = true; f.hidden = false;
+    var nm = ''; try { nm = localStorage.getItem('sx_refill_name') || ''; } catch (e) { /* ignore */ }
+    var mine = myMeds();
+    f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc($('q').value.trim()) + '"><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Quantity or note for the pharmacist (optional)"></textarea>' +
+      '<p class="mut" style="margin:2px 0 8px;font-size:12.5px">Your name, phone and note go to ' + esc(p.x.name) + ' only, so they can answer you. You pay the pharmacy when you collect.</p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send order</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
+    function g(k) { return f.querySelector('[data-f="' + k + '"]').value.trim(); }
+    f.querySelector('[data-cancel]').onclick = function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; };
+    f.querySelector('[data-send]').onclick = function () {
+      var m = f.querySelector('[data-msg]'), s = f.querySelector('[data-send]');
+      if (g('med').length < 2) { m.className = 'msg err'; m.textContent = 'Type the medicine name.'; return; }
+      if (g('phone').length < 6) { m.className = 'msg err'; m.textContent = 'Add a phone number so the pharmacy can reach you.'; return; }
+      s.disabled = true; try { localStorage.setItem('sx_refill_name', g('name')); } catch (e) { /* ignore */ }
+      db.collection('refillRequests').add({ patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone'), status: 'new', at: Date.now() })
+        .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Order sent. Send another'; loadRequests(); })
+        .catch(function () { s.disabled = false; m.className = 'msg err'; m.textContent = 'Could not send. This pharmacy may have paused orders. Try calling them.'; });
+    };
+  }
+  function loadRequests() {
+    db.collection('refillRequests').where('patientUid', '==', U.uid).get().then(function (s) {
+      var rows = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).sort(function (a, b) { return (b.x.at || 0) - (a.x.at || 0); }).slice(0, 30);
+      $('reqs').innerHTML = rows.length ? '<div class="card">' + rows.map(function (r) { var x = r.x, open = x.status === 'new' || x.status === 'seen';
+        return '<div class="row"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.orgName) + ' \u00B7 ' + dd(x.at) + (x.reply && x.reply !== STATUS_TXT[x.status] ? '<br>' + esc(x.reply) : '') + '</small></span><span><span class="chip ' + stColor(x.status) + '">' + esc(STATUS_TXT[x.status] || x.status) + '</span>' + (open ? ' <button class="bad" data-cx="' + r.id + '" style="min-height:36px;padding:6px 12px">Cancel</button>' : '') + '</span></div>'; }).join('') + '</div>' : '<div class="card"><div class="empty">No orders yet.</div></div>';
+      [].forEach.call(document.querySelectorAll('button[data-cx]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('refillRequests').doc(b.getAttribute('data-cx')).update({ status: 'cancelled' }).then(loadRequests).catch(function () { b.disabled = false; }); }; });
+    }).catch(function () { $('reqs').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load your orders.</p></div>'; });
+  }
+})();
+</script>
+</body>
+</html>

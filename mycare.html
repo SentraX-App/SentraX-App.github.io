@@ -45,7 +45,7 @@
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
 <main>
   <h1>My care team</h1>
-  <p class="sub">Your home-care nurses and doctors, your pharmacy and your lab, connected in one place. You choose who is linked and can unlink at any time.</p>
+  <p class="sub">The people and places you chose for your care: your favourite pharmacies and labs, and any home-care team you linked. You decide who is here and can remove them at any time.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
   <div id="app" hidden>
     <div class="card">
@@ -56,61 +56,43 @@
       <button id="link-go" type="button" style="width:100%">Link</button><div class="msg" id="link-msg" role="status"></div>
       <div class="partners" id="mine"></div>
     </div>
-    <div class="tabs" role="tablist" aria-label="My care team sections">
-      <button type="button" role="tab" data-tab="home" aria-selected="true">Home care<span class="dot" id="home-dot" hidden></span></button>
-      <button type="button" role="tab" data-tab="pharmacy" aria-selected="false">Pharmacy</button>
-      <button type="button" role="tab" data-tab="labs" aria-selected="false">Lab tests</button>
+    <div class="card">
+      <h3>My pharmacies and labs</h3>
+      <p class="mut" style="margin:0 0 6px">The ones you added as favourites. Add or remove them in Pharmacy and Lab tests.</p>
+      <div id="team"><p class="mut">Loading&hellip;</p></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a href="pharmacy.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Find a pharmacy</button></a><a href="labs.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Book a lab test</button></a></div>
     </div>
 
+    <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
       <div id="eps"></div><div id="epview"></div>
     </section>
 
-    <section id="t-pharmacy" hidden>
-      <input id="q" type="search" placeholder="Search by pharmacy, state or medicine" aria-label="Search pharmacies" style="margin-top:12px">
-      <div id="pharm"><p class="mut">Loading&hellip;</p></div>
-      <h3 style="margin:20px 0 4px;font-size:15px">My refill requests</h3>
-      <div id="reqs"><p class="mut">Loading&hellip;</p></div>
-    </section>
-
-    <section id="t-labs" hidden>
-      <div class="card"><p class="mut" style="margin:0 0 6px">A partner lab can come to your home to collect a sample. Results appear here.</p><div id="labs"><p class="mut">Loading&hellip;</p></div><div id="labform"></div></div>
-      <div id="mylabs"></div>
-    </section>
-
-    <p class="note">For keeping track of your care. It does not diagnose anything. A licensed pharmacist always checks and dispenses your medicine, and pharmacy stock is reported by each pharmacy, so call before you travel. If you feel very unwell, call emergency services (112) or go to the nearest hospital: Sentra-X does not call emergency services for you. Only the teams you link can see what you share here.</p>
+    <p class="note">For keeping track of your care. It does not diagnose anything. If you feel very unwell, call emergency services (112) or go to the nearest hospital: Sentra-X does not call emergency services for you. Only the teams you link can see what you share here.</p>
   </div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="care-vitals.js"></script>
+<script src="care-favs.js"></script>
 <script>
 (function () {
   'use strict';
   firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
   var auth = firebase.auth(), db = firebase.firestore(), V = window.SXVitals, U = null, OPEN = null, LINKS = {}, EPS_N = 0;
   var TYPES = { hospital: 'Hospital', clinic: 'Clinic', lab: 'Laboratory', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Public health' };
-  var STK = { in: 'In stock', low: 'Running low', out: 'Out of stock' };
-  var STATUS_TXT = { new: 'Sent', seen: 'Seen by pharmacy', ready: 'Ready for pickup', unavailable: 'Not available', collected: 'Collected', cancelled: 'Cancelled' };
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function say(id, t, ok) { var e = $(id); e.textContent = t; e.className = 'msg ' + (ok ? 'okm' : 'err'); }
   function dd(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
-  function stColor(s) { return s === 'ready' || s === 'collected' ? 'g' : (s === 'unavailable' || s === 'cancelled' ? 'r' : 'a'); }
 
-  /* ---------- tabs ---------- */
-  function tab(name, noHash) {
-    if (['home', 'pharmacy', 'labs'].indexOf(name) < 0) name = 'home';
-    ['home', 'pharmacy', 'labs'].forEach(function (t) { $('t-' + t).hidden = t !== name; });
-    [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === name ? 'true' : 'false'); });
-    if (!noHash) { try { history.replaceState(null, '', '#' + name); } catch (e) { /* ignore */ } }
-  }
-  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { tab(b.getAttribute('data-tab')); }; });
+  // Old links to the pharmacy and lab tabs still work: they now open their own pages.
+  (function () { var h = (location.hash || '').replace('#', ''); if (h === 'pharmacy') location.replace('pharmacy.html'); else if (h === 'labs') location.replace('labs.html'); })();
 
   auth.onAuthStateChanged(function (u) {
     U = u; $('gate').hidden = !!u; $('app').hidden = !u;
-    if (u) { tab((location.hash || '').replace('#', ''), true); loadLinks().then(function () { loadEps(); loadPharmacies(); loadRequests(); loadLabs(); loadMyLabs(); }); }
+    if (u) { loadTeam(); loadLinks().then(loadEps); }
   });
 
   /* ---------- one code box: a home-care code or a partner code ---------- */
@@ -121,11 +103,11 @@
       var cc = r[0] && r[0].exists ? r[0].data() : null, pc = r[1] && r[1].exists ? r[1].data() : null;
       if (cc) {
         return db.collection('careLinks').doc(cc.eid + '_' + U.uid).set({ uid: U.uid, eid: cc.eid, epOrgId: cc.epOrgId, orgName: cc.orgName, patientName: $('lname').value.trim().slice(0, 80), code: c, at: Date.now() })
-          .then(function () { say('link-msg', 'Linked with ' + cc.orgName + ' for home care.', true); $('code').value = ''; tab('home'); loadEps(); });
+          .then(function () { say('link-msg', 'Linked with ' + cc.orgName + ' for home care.', true); $('code').value = ''; loadEps(); });
       }
       if (pc) {
         return db.collection('partnerLinks').doc(pc.orgId + '_' + U.uid).set({ uid: U.uid, orgId: pc.orgId, orgName: pc.orgName, type: pc.type, code: c, at: Date.now() })
-          .then(function () { say('link-msg', 'Linked with ' + pc.orgName + '.', true); $('code').value = ''; if (pc.type === 'pharmacy') tab('pharmacy'); else if (pc.type === 'lab') tab('labs'); return loadLinks().then(loadPharmacies); });
+          .then(function () { say('link-msg', 'Linked with ' + pc.orgName + '.', true); $('code').value = ''; return loadLinks(); });
       }
       say('link-msg', 'That code was not found. Check it with your care team.', false);
     }).catch(function () { say('link-msg', 'Could not link. Check the code and your connection.', false); }).then(function () { $('link-go').disabled = false; });
@@ -137,7 +119,7 @@
       LINKS = {}; var rows = [];
       s.forEach(function (d) { var x = d.data(); LINKS[x.orgId] = d.id; rows.push({ id: d.id, x: x }); });
       $('mine').innerHTML = rows.map(function (r) { return '<span class="pchip">' + esc(r.x.orgName) + ' <small class="mut">' + esc(TYPES[r.x.type] || '') + '</small><button class="bad" data-un="' + esc(r.id) + '">Unlink</button></span>'; }).join('');
-      [].forEach.call(document.querySelectorAll('button[data-un]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('partnerLinks').doc(b.getAttribute('data-un')).delete().then(function () { say('link-msg', 'Unlinked.', true); loadLinks().then(loadPharmacies); }).catch(function () { b.disabled = false; say('link-msg', 'Could not unlink right now. Try again.', false); }); }; });
+      [].forEach.call(document.querySelectorAll('button[data-un]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('partnerLinks').doc(b.getAttribute('data-un')).delete().then(function () { say('link-msg', 'Unlinked.', true); loadLinks(); }).catch(function () { b.disabled = false; say('link-msg', 'Could not unlink right now. Try again.', false); }); }; });
     }).catch(function () { $('mine').innerHTML = ''; });
   }
 
@@ -149,7 +131,7 @@
       return Promise.all(links.map(function (l) { return db.collection('careEpisodes').doc(l.eid).get().then(function (d) { return d.exists ? Object.assign({ id: d.id, link: l }, d.data()) : null; }).catch(function () { return null; }); })).then(function (eps) {
         eps = eps.filter(Boolean);
         var worst = eps.some(function (e) { return e.status !== 'closed' && e.alert === 'danger'; }) ? 'danger' : (eps.some(function (e) { return e.status !== 'closed' && e.alert === 'watch'; }) ? 'watch' : '');
-        $('home-dot').hidden = !worst; $('home-dot').className = 'dot' + (worst === 'watch' ? ' w' : '');
+        $('home-dot').hidden = !worst; $('home-dot').className = 'chip ' + (worst === 'watch' ? 'watch' : 'danger'); $('home-dot').textContent = worst === 'watch' ? 'Keep watching' : 'Needs attention';
         $('eps').innerHTML = eps.map(function (e) { var a = e.status === 'closed' ? '' : (e.alert || 'ok'); return '<div class="card" style="cursor:pointer" data-open="' + e.id + '" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(e.link.patientName || e.patientName) + '</h3><span class="chip ' + a + '">' + (e.status === 'closed' ? 'Ended' : (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track'))) + '</span></div><div class="mut">' + esc(e.orgName) + (e.condition ? ' \u00B7 ' + esc(e.condition) : '') + '<br>Last reading: ' + V.ago(e.lastVitalsAt) + '</div></div>'; }).join('');
         [].forEach.call(document.querySelectorAll('[data-open]'), function (c) { c.onclick = function () { openEp(eps.filter(function (e) { return e.id === c.getAttribute('data-open'); })[0]); }; });
         if (eps.length === 1 && !OPEN) openEp(eps[0]);
@@ -197,82 +179,14 @@
     };
   }
 
-  /* ---------- pharmacy ---------- */
-  var LIST = [];
-  function loadPharmacies() {
-    db.collection('pharmacyListings').where('active', '==', true).get().then(function (s) {
-      LIST = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).sort(function (a, b) { return (LINKS[b.id] ? 1 : 0) - (LINKS[a.id] ? 1 : 0) || String(a.x.name).localeCompare(String(b.x.name)); });
-      drawPharm();
-    }).catch(function () { $('pharm').innerHTML = '<p class="mut">Could not load pharmacies. Check your connection.</p>'; });
-  }
-  $('q').addEventListener('input', drawPharm);
-  function drawPharm() {
-    var q = $('q').value.trim().toLowerCase();
-    var rows = LIST.filter(function (p) { if (!q) return true; var x = p.x; return (x.name + ' ' + x.state + ' ' + x.address).toLowerCase().indexOf(q) > -1 || (x.meds || []).some(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; }); });
-    if (!rows.length) { $('pharm').innerHTML = '<div class="card"><div class="empty">' + (LIST.length ? 'No pharmacy matches your search.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>'; return; }
-    $('pharm').innerHTML = rows.map(function (p, i) {
-      var x = p.x, meds = x.meds || [], hit = q ? meds.filter(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; }) : [];
-      return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(x.name) + '</h3>' + (LINKS[p.id] ? '<span class="chip g">Your pharmacy</span>' : '<span class="chip">Verified</span>') + '</div>' +
-        '<p class="mut" style="margin:2px 0">' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '</p>' +
-        (x.phone ? '<a href="tel:' + esc(x.phone.replace(/[^0-9+]/g, '')) + '" style="color:var(--blue2);font-weight:700">Call ' + esc(x.phone) + '</a>' : '') +
-        (hit.length ? '<ul class="meds">' + hit.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 \u20A6' + Number(m.p).toLocaleString('en-NG') : '') + '</span></li>'; }).join('') + '</ul>' : '') +
-        (meds.length ? '<details><summary>All medicines (' + meds.length + ')</summary><ul class="meds">' + meds.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + '</span></li>'; }).join('') + '</ul></details>' : '') +
-        (x.acceptsRefills !== false ? '<div style="margin-top:10px"><button type="button" data-rf="' + i + '">Request a refill</button></div><div data-form="' + i + '" hidden></div>' : '<p class="mut" style="margin:10px 0 0">This pharmacy is not taking refill requests in the app right now.</p>') + '</div>';
-    }).join('');
-    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { openForm(rows[+b.getAttribute('data-rf')], b.getAttribute('data-rf'), b); }; });
-  }
-  function openForm(p, i, btn) {
-    var f = document.querySelector('[data-form="' + i + '"]'); btn.hidden = true; f.hidden = false;
-    var nm = ''; try { nm = localStorage.getItem('sx_refill_name') || ''; } catch (e) { /* ignore */ }
-    f.innerHTML = '<input data-f="med" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc($('q').value.trim()) + '"><input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Note for the pharmacist (optional)"></textarea>' +
-      '<p class="mut" style="margin:2px 0 8px;font-size:12.5px">Your name, phone and note go to ' + esc(p.x.name) + ' only, so they can answer you.</p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send request</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
-    function g(k) { return f.querySelector('[data-f="' + k + '"]').value.trim(); }
-    f.querySelector('[data-cancel]').onclick = function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; };
-    f.querySelector('[data-send]').onclick = function () {
-      var m = f.querySelector('[data-msg]'), s = f.querySelector('[data-send]');
-      if (g('med').length < 2) { m.className = 'msg err'; m.textContent = 'Type the medicine name.'; return; }
-      if (g('phone').length < 6) { m.className = 'msg err'; m.textContent = 'Add a phone number so the pharmacy can reach you.'; return; }
-      s.disabled = true; try { localStorage.setItem('sx_refill_name', g('name')); } catch (e) { /* ignore */ }
-      db.collection('refillRequests').add({ patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone'), status: 'new', at: Date.now() })
-        .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Request sent. Send another'; loadRequests(); })
-        .catch(function () { s.disabled = false; m.className = 'msg err'; m.textContent = 'Could not send. This pharmacy may have paused requests. Try calling them.'; });
-    };
-  }
-  function loadRequests() {
-    db.collection('refillRequests').where('patientUid', '==', U.uid).get().then(function (s) {
-      var rows = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).sort(function (a, b) { return (b.x.at || 0) - (a.x.at || 0); }).slice(0, 30);
-      $('reqs').innerHTML = rows.length ? '<div class="card">' + rows.map(function (r) { var x = r.x, open = x.status === 'new' || x.status === 'seen';
-        return '<div class="row"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.orgName) + ' \u00B7 ' + dd(x.at) + (x.reply && x.reply !== STATUS_TXT[x.status] ? '<br>' + esc(x.reply) : '') + '</small></span><span><span class="chip ' + stColor(x.status) + '">' + esc(STATUS_TXT[x.status] || x.status) + '</span>' + (open ? ' <button class="bad" data-cx="' + r.id + '" style="min-height:36px;padding:6px 12px">Cancel</button>' : '') + '</span></div>'; }).join('') + '</div>' : '<div class="card"><div class="empty">No refill requests yet.</div></div>';
-      [].forEach.call(document.querySelectorAll('button[data-cx]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('refillRequests').doc(b.getAttribute('data-cx')).update({ status: 'cancelled' }).then(loadRequests).catch(function () { b.disabled = false; }); }; });
-    }).catch(function () { $('reqs').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load your requests.</p></div>'; });
-  }
-
-  /* ---------- lab tests at home ---------- */
-  var LABS = [];
-  function loadLabs() {
-    db.collection('labListings').where('active', '==', true).get().then(function (s) {
-      LABS = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).filter(function (l) { return l.x.homeCollection; });
-      $('labs').innerHTML = LABS.length ? LABS.map(function (l, i) { var x = l.x; return '<div class="row"><span><b>' + esc(x.name) + '</b><small>' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.homeFee ? ' \u00B7 Home visit: ' + esc(x.homeFee) : '') + '</small></span><button class="ghost" data-lab="' + i + '">Request</button></div>'; }).join('') : '<div class="empty" style="padding:10px">No partner lab offers home collection yet. We are onboarding labs now.</div>';
-      [].forEach.call(document.querySelectorAll('button[data-lab]'), function (b) { b.onclick = function () { labForm(LABS[+b.getAttribute('data-lab')]); }; });
-    }).catch(function () { $('labs').innerHTML = '<p class="mut" style="margin:0">Could not load labs.</p>'; });
-  }
-  function labForm(L) {
-    var x = L.x, menu = (x.tests || []).slice(0, 12).map(function (t) { return esc(t.n); }).join(', ');
-    $('labform').innerHTML = '<div style="margin-top:10px"><b>' + esc(x.name) + '</b>' + (menu ? '<p class="mut" style="margin:2px 0">Tests offered include: ' + menu + '</p>' : '') + '<textarea id="l-tests" rows="2" maxlength="400" placeholder="Which tests? (as your doctor asked)"></textarea><input id="l-name" placeholder="Patient name" maxlength="80"><input id="l-addr" placeholder="Home address for the visit" maxlength="200"><input id="l-phone" type="tel" placeholder="Phone number" maxlength="30"><label class="fl">Preferred day</label><input id="l-date" type="date"><div style="display:flex;gap:8px;margin-top:6px"><button id="l-go" class="ok" style="flex:1">Send request</button><button class="ghost" id="l-x">Cancel</button></div><div class="msg" id="l-msg" role="alert"></div></div>';
-    $('l-x').onclick = function () { $('labform').innerHTML = ''; };
-    $('l-go').onclick = function () {
-      var t = $('l-tests').value.trim(), a = $('l-addr').value.trim(), p = $('l-phone').value.trim(); if (t.length < 2 || a.length < 5 || p.length < 6) { say('l-msg', 'Add the tests, your address and a phone number.', false); return; }
-      $('l-go').disabled = true;
-      db.collection('labRequests').add({ patientUid: U.uid, patientName: $('l-name').value.trim().slice(0, 80), phone: p, address: a, labOrgId: L.id, labName: x.name, tests: t, note: '', preferredDate: $('l-date').value || '', status: 'requested', episodeId: '', episodeOrgId: '', requestedBy: U.uid, requestedByName: '', at: Date.now() })
-        .then(function () { $('labform').innerHTML = ''; loadMyLabs(); }).catch(function () { $('l-go').disabled = false; say('l-msg', 'Could not send. The lab may have paused home visits.', false); });
-    };
-  }
-  function loadMyLabs() {
-    db.collection('labRequests').where('patientUid', '==', U.uid).get().then(function (s) {
-      var rows = s.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }).sort(function (a, b) { return b.at - a.at; }).slice(0, 20);
-      $('mylabs').innerHTML = rows.length ? '<div class="card"><h3>My lab requests</h3>' + rows.map(function (x) { return labRow(x) + (x.status === 'requested' ? '<div style="text-align:right"><button class="bad" data-cx2="' + x.id + '" style="min-height:34px;padding:4px 12px">Cancel</button></div>' : ''); }).join('') + '</div>' : '';
-      [].forEach.call(document.querySelectorAll('button[data-cx2]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('labRequests').doc(b.getAttribute('data-cx2')).update({ status: 'cancelled' }).then(loadMyLabs).catch(function () { b.disabled = false; }); }; });
-    }).catch(function () { /* none */ });
+  /* ---------- my pharmacies and labs (favourites) ---------- */
+  function loadTeam() {
+    SXFavs.list(db, U.uid).then(function (all) {
+      $('team').innerHTML = all.length ? all.map(function (f) {
+        return '<div class="row"><span><b>' + esc(f.orgName) + '</b><small>' + (f.type === 'lab' ? 'Laboratory' : 'Pharmacy') + '</small></span><span style="display:flex;gap:6px"><a href="' + (f.type === 'lab' ? 'labs.html' : 'pharmacy.html') + '" style="text-decoration:none"><button type="button" class="ghost" style="min-height:36px;padding:6px 12px">Open</button></a><button type="button" class="bad" data-rm="' + esc(f.orgId) + '" style="min-height:36px;padding:6px 12px">Remove</button></span></div>';
+      }).join('') : '<div class="empty" style="padding:12px 4px">Nothing here yet. Star a pharmacy or lab you trust and it shows up here.</div>';
+      [].forEach.call(document.querySelectorAll('button[data-rm]'), function (b) { b.onclick = function () { b.disabled = true; SXFavs.remove(db, U.uid, b.getAttribute('data-rm')).then(loadTeam); }; });
+    });
   }
 })();
 </script>
