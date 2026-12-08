@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Sentra-X",
   "short_name": "Sentra-X",
-  "description": "Family health protection - vitals, medication reminders, and caregiver alerts",
+  "description": "Home care with preventive health built in - vitals, medication reminders, and caregiver alerts",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

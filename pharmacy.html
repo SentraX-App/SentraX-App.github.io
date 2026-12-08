@@ -45,19 +45,36 @@
   .sect { margin:18px 0 2px; font-size:15px; font-weight:800; }
   .favrow { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; } .favrow:empty { display:none; }
   .favbtn { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--txt); font-weight:700; min-height:40px; padding:8px 14px; border-radius:999px; }
+
+  /* medicine-first look */
+  h1 { font-size:28px; } #q { border-radius:999px; padding:14px 18px; margin-top:12px; }
+  .drug { margin:10px 0; padding:0 14px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
+  .drug summary { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0; padding:14px 0; list-style:none; color:var(--txt); font-size:17px; }
+  .drug summary::-webkit-details-marker { display:none; }
+  .drug summary::after { content:'\25BE'; color:var(--mut); } .drug[open] summary::after { content:'\25B4'; }
+  .m-name { flex:1; min-width:0; overflow-wrap:anywhere; } .m-name small { display:block; font-weight:500; font-size:13px; color:var(--mut); }
+  .m-side { white-space:nowrap; font-weight:800; color:#6ee7b7; }
+  .offer { padding:12px 0; border-top:1px solid var(--line); } div.drug .offer { border-top:0; }
+  .o-top { display:flex; justify-content:space-between; gap:12px; } .o-who { min-width:0; font-weight:700; } .o-who small { display:block; font-weight:400; color:var(--mut); }
+  .o-price { text-align:right; white-space:nowrap; } .o-price b, .o-price small { display:block; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .acts button[data-rf] { flex:1; min-width:140px; }
+  .call { display:inline-flex; align-items:center; min-height:44px; padding:8px 18px; border-radius:12px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); font-weight:700; text-decoration:none; }
 </style>
 </head>
 <body>
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
 <main>
-  <h1>Pharmacy</h1>
-  <p class="sub">Get your medications from a verified pharmacy, straight from the app. A licensed pharmacist checks and prepares every order.</p>
-  <ol class="steps" aria-label="How it works"><li>Pick a pharmacy</li><li>Star it to add it to your care team</li><li>Order your medicines</li></ol>
+  <div class="intro">
+  <h1>Find my medicine</h1>
+  <p class="sub">Search for your medicine and see which verified pharmacy has it. A licensed pharmacist checks and prepares every order.</p>
+  <ol class="steps" aria-label="How it works"><li>Search your medicine</li><li>Choose a pharmacy</li><li>Send your order</li></ol>
+  </div>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
   <div id="app" hidden>
+    <div id="mine"></div>
     <div class="sect" id="fav-h" hidden>My pharmacies</div>
     <div class="favrow" id="favs"></div>
-    <input id="q" type="search" placeholder="Search by pharmacy, state or medicine" aria-label="Search pharmacies" style="margin-top:12px">
+    <input id="q" type="search" placeholder="Search medicine, pharmacy or state" aria-label="Search medicines" style="margin-top:12px">
     <div id="pharm"><p class="mut">Loading&hellip;</p></div>
     <div class="sect">My orders</div>
     <div id="reqs"><p class="mut">Loading&hellip;</p></div>
@@ -105,30 +122,52 @@
   }
   $('q').addEventListener('input', function () { drawPharm(); });
   function hits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
+  var OPEN = {};
+  function naira(n) { return '\u20A6' + Number(n).toLocaleString('en-NG'); }
+  function stock(m) { return '<span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + '</span>'; }
+  function offer(o, i) {
+    var x = o.p.x, m = o.m, fav = isFav(o.p.id), takes = x.acceptsRefills !== false;
+    return '<div class="offer"><div class="o-top"><div class="o-who">' + (m ? '' : '<b>') + esc(x.name) + (m ? '' : '</b>') + '<small>' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '<br>\u2713 Verified' + (fav ? ' \u00B7 In your care team' : '') + '</small></div>' +
+      (m ? '<div class="o-price">' + (m.p ? '<b>' + naira(m.p) + '</b>' : '<small>Ask for price</small>') + stock(m) + '</div>' : '') + '</div><div class="acts">' +
+      (takes && (!m || m.s !== 'out') ? '<button type="button" data-rf="' + i + '">' + (m ? 'Order' : 'Order medicines') + '</button>' : '') +
+      (x.phone ? '<a class="call" href="tel:' + esc(String(x.phone).replace(/[^0-9+]/g, '')) + '">Call</a>' : '') +
+      '<button type="button" class="star' + (fav ? ' on' : '') + '" data-fav="' + i + '" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Remove from' : 'Add to') + ' my care team">' + (fav ? '\u2605' : '\u2606') + ' Care team</button></div>' +
+      (takes ? '' : '<p class="mut">Not taking orders in the app. Call to ask.</p>') + '<div data-form="' + i + '" hidden></div></div>';
+  }
   function drawPharm(only) {
-    var q = $('q').value.trim().toLowerCase();
-    var rows = LIST.filter(function (p) {
-      if (only) return p.id === only;
-      if (!q) return true; var x = p.x;
-      return hits(x.name + ' ' + x.state + ' ' + x.address, q) || (x.meds || []).some(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; });
-    }).sort(function (a, b) { return (isFav(b.id) ? 1 : 0) - (isFav(a.id) ? 1 : 0) || String(a.x.name).localeCompare(String(b.x.name)); });
-    ROWS = rows;
-    if (!rows.length) { $('pharm').innerHTML = '<div class="card"><div class="empty">' + (LIST.length ? 'No pharmacy matches your search.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>'; return; }
-    $('pharm').innerHTML = (only ? '<p class="mut" style="margin:8px 0 0"><a href="#" id="showall" style="color:var(--blue2);font-weight:700">Show all pharmacies</a></p>' : '') + rows.map(function (p, i) {
-      var x = p.x, meds = x.meds || [], hit = q ? meds.filter(function (m) { return String(m.n).toLowerCase().indexOf(q) > -1; }) : [], fav = isFav(p.id);
-      return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(x.name) + '</h3><span class="chip' + (fav ? ' g' : '') + '">' + (fav ? 'In your care team' : 'Verified') + '</span></div>' +
-        '<p class="mut" style="margin:2px 0">' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '</p>' +
-        (x.phone ? '<a href="tel:' + esc(x.phone.replace(/[^0-9+]/g, '')) + '" style="color:var(--blue2);font-weight:700">Call ' + esc(x.phone) + '</a>' : '') +
-        (hit.length ? '<ul class="meds">' + hit.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 \u20A6' + Number(m.p).toLocaleString('en-NG') : '') + '</span></li>'; }).join('') + '</ul>' : '') +
-        (meds.length ? '<details><summary>All medicines (' + meds.length + ')</summary><ul class="meds">' + meds.map(function (m) { return '<li><span>' + esc(m.n) + '</span><span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 \u20A6' + Number(m.p).toLocaleString('en-NG') : '') + '</span></li>'; }).join('') + '</ul></details>' : '') +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
-        (x.acceptsRefills !== false ? '<button type="button" data-rf="' + i + '" style="flex:1">Order medicines</button>' : '') +
-        '<button type="button" class="star' + (fav ? ' on' : '') + '" data-fav="' + i + '" aria-pressed="' + fav + '">' + (fav ? '\u2605 In my care team' : '\u2606 Add to my care team') + '</button></div>' +
-        (x.acceptsRefills !== false ? '' : '<p class="mut" style="margin:10px 0 0">This pharmacy is not taking orders in the app right now.</p>') + '<div data-form="' + i + '" hidden></div></div>';
+    var q = $('q').value.trim().toLowerCase(), groups = {}, bare = [], offers = [];
+    LIST.forEach(function (p) {
+      if (only && p.id !== only) return;
+      var x = p.x, meds = x.meds || [], here = !q || hits(x.name + ' ' + x.state + ' ' + x.address, q);
+      if (!meds.length && here) bare.push({ p: p, m: null });
+      meds.forEach(function (m) {
+        var name = String(m.n || '').trim(), k = '$' + name.toLowerCase();
+        if (!name || !(here || k.indexOf(q) > -1)) return;
+        (groups[k] = groups[k] || { name: name, list: [] }).list.push({ p: p, m: m });
+      });
+    });
+    function rank(o) { return (isFav(o.p.id) ? 0 : 10) + (o.m && o.m.s === 'out' ? 5 : 0); }
+    function add(o) { offers.push(o); return offer(o, offers.length - 1); }
+    var keys = Object.keys(groups).sort();
+    var html = keys.map(function (k) {
+      var g = groups[k];
+      g.list.sort(function (a, b) { return rank(a) - rank(b) || (a.m.p || 1e12) - (b.m.p || 1e12); });
+      var have = g.list.filter(function (o) { return o.m.s !== 'out'; }), prices = have.map(function (o) { return o.m.p; }).filter(Boolean);
+      var from = g.list.length === 1 ? g.list[0].p.x.name : g.list.length + ' pharmacies';
+      var head = '<span class="m-name">' + esc(g.name) + '<small>' + esc(from) + (have.length ? ' \u00B7 ' + esc(STK[have.some(function (o) { return o.m.s === 'in'; }) ? 'in' : 'low']) : '') + '</small></span><span class="m-side">' + (!have.length ? '<span class="chip r">Out of stock</span>' : (prices.length ? (g.list.length > 1 ? 'from ' : '') + naira(Math.min.apply(null, prices)) : 'Ask for price')) + '</span>';
+      return '<details class="drug" data-k="' + esc(k) + '"' + (OPEN[k] || keys.length === 1 ? ' open' : '') + '><summary>' + head + '</summary>' + g.list.map(add).join('') + '</details>';
     }).join('');
+    if (bare.length) html += '<div class="sect">Pharmacies without a medicine list</div>' + bare.sort(function (a, b) { return rank(a) - rank(b); }).map(function (o) { return '<div class="drug">' + add(o) + '</div>'; }).join('');
+    ROWS = offers.map(function (o) { return o.p; });
+    if (!html) html = '<div class="card"><div class="empty">' + (LIST.length ? 'No verified pharmacy has listed that yet.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>';
+    $('pharm').innerHTML = (only ? '<p class="mut"><a href="#" id="showall" style="color:var(--blue2);font-weight:700">Show all medicines</a></p>' : '') + html;
     var sa = $('showall'); if (sa) sa.onclick = function (e) { e.preventDefault(); drawPharm(); };
-    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { openForm(rows[+b.getAttribute('data-rf')], b.getAttribute('data-rf'), b); }; });
-    [].forEach.call(document.querySelectorAll('button[data-fav]'), function (b) { b.onclick = function () { toggleFav(rows[+b.getAttribute('data-fav')], b, only); }; });
+    [].forEach.call(document.querySelectorAll('details.drug'), function (d) { d.ontoggle = function () { OPEN[d.getAttribute('data-k')] = d.open; }; });
+    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { var i = +b.getAttribute('data-rf'); openForm(offers[i].p, i, b, offers[i].m && offers[i].m.n); }; });
+    [].forEach.call(document.querySelectorAll('button[data-fav]'), function (b) { b.onclick = function () { toggleFav(offers[+b.getAttribute('data-fav')].p, b, only); }; });
+    var mine = myMeds().slice(0, 6);
+    $('mine').innerHTML = mine.length ? '<div class="sect">Refill your medicines</div><div class="favrow">' + mine.map(function (n) { return '<button type="button" class="favbtn" data-med="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
+    [].forEach.call(document.querySelectorAll('button[data-med]'), function (b) { b.onclick = function () { $('q').value = b.getAttribute('data-med'); drawPharm(); }; });
   }
   function toggleFav(p, b, only) {
     b.disabled = true;
@@ -136,11 +175,11 @@
     go.then(function () { return loadFavs(); }).then(function () { drawPharm(only); });
   }
   function myMeds() { try { var a = JSON.parse(localStorage.getItem('meds') || '[]'); return a.map(function (m) { return m && m.name; }).filter(Boolean).slice(0, 30); } catch (e) { return []; } }
-  function openForm(p, i, btn) {
+  function openForm(p, i, btn, med) {
     var f = document.querySelector('[data-form="' + i + '"]'); btn.hidden = true; f.hidden = false;
     var nm = ''; try { nm = localStorage.getItem('sx_refill_name') || ''; } catch (e) { /* ignore */ }
     var mine = myMeds();
-    f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc($('q').value.trim()) + '"><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+    f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc(med || $('q').value.trim()) + '"><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Quantity or note for the pharmacist (optional)"></textarea>' +
       '<p class="mut" style="margin:2px 0 8px;font-size:12.5px">Your name, phone and note go to ' + esc(p.x.name) + ' only, so they can answer you. You pay the pharmacy when you collect.</p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send order</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
     function g(k) { return f.querySelector('[data-f="' + k + '"]').value.trim(); }

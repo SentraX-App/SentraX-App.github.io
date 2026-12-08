@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>/* The organisation portal lives on partners. only; care. is for clinical staff. */
+(function(){var m=/^care\.(.+)$/i.exec(location.hostname);if(m)location.replace('https://partners.'+m[1]+'/portal'+location.search+location.hash);})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0f172a">
@@ -50,6 +52,14 @@
   .plans .pioneer { border-color:rgba(52,211,153,.5); }
   .pilotnote { border:1px solid rgba(52,211,153,0.4); background:rgba(52,211,153,0.08); border-radius:14px; padding:12px 14px; font-size:13.5px; margin:10px 0; color:#d1fae5; }
   @media (max-width:640px) { .tiles { grid-template-columns:repeat(2,1fr); } .hero { padding:16px; } .hero h2 { font-size:19px; } .st { font-size:11px; } }
+
+  /* pharmacy listing editor */
+  #pl-meds .row, #rr .row { padding:12px 14px; margin:8px 0; border:1px solid var(--line); border-left:4px solid var(--green); border-radius:14px; background:rgba(255,255,255,.04); }
+  #pl-meds .row > span:first-child { font-weight:700; color:#f8fafc; } #pl-meds small { font-weight:500; }
+  #pl-meds .row:has(option[value="low"]:checked) { border-left-color:var(--amber); } #pl-meds .row:has(option[value="out"]:checked) { border-left-color:var(--red); }
+  .addmed { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; align-items:center; padding:12px; margin:10px 0; border:1px dashed rgba(110,231,183,.45); border-radius:14px; }
+  #pl-save { width:100%; padding:14px; }
+  @media (max-width:640px) { .addmed { grid-template-columns:1fr 1fr; } .addmed #m-n { grid-column:1/-1; } }
 </style>
 </head>
 <body>
@@ -138,6 +148,8 @@
 
   var vpoll = null;
   // The link in the email brings the person back to this portal after verifying (this address must be in Firebase authorised domains).
+  var CH = /^(?:partners\.(.+)|(?:www\.)?(sentra-x\.app))$/i.exec(location.hostname);
+  var CARE_URL = CH ? 'https://care.' + (CH[1] || CH[2]) + '/' : 'care.html';   // previews and localhost stay as before
   function sendVerify(u) { return u.sendEmailVerification({ url: location.origin + '/portal', handleCodeInApp: false }).catch(function () { return u.sendEmailVerification(); }); }
   /* ---- find role and organisation ---- */
   function boot() {
@@ -304,7 +316,7 @@
     var box = $('linkcard'); if (!box || !S.org) return;
     if (S.org.type === 'hospital' || S.org.type === 'clinic') {
       box.innerHTML = '<div class="card"><h3>Home-care dashboard</h3><p class="mut">Follow patients at home after discharge. Nurses and doctors enter vital signs, danger signs show on the dashboard, and each patient gets their own care code so they and their family can see the readings. Records export as standard FHIR for your EMR.</p>' +
-        (S.org.status === 'verified' ? '<a id="care-open" href="care.html"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">The dashboard is on its own address, so sign in there with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
+        (S.org.status === 'verified' ? '<a id="care-open" href="' + CARE_URL + '"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">The dashboard is on its own address, so sign in there with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
       return;
     }
     if (S.org.status !== 'verified') { box.innerHTML = '<div class="card"><h3>Connect your patients</h3><p class="mut">When you are verified you get a patient code. Patients type it in the Sentra-X app (More, then My care team) to link with you, and can unlink at any time. Linking shares no health record.</p></div>'; return; }
@@ -359,7 +371,7 @@
           '<input id="pl-phone" type="tel" placeholder="Phone patients can call" maxlength="30" value="' + esc(L.phone) + '"' + (can ? '' : ' disabled') + '><input id="pl-hours" placeholder="Opening hours, for example Mon-Sat 8am-8pm" maxlength="120" value="' + esc(L.hours) + '"' + (can ? '' : ' disabled') + '>' +
           '<label class="mut" style="display:flex;gap:10px;align-items:center;margin:8px 0"><input id="pl-acc" type="checkbox" style="width:auto;margin:0"' + (L.acceptsRefills !== false ? ' checked' : '') + (can ? '' : ' disabled') + '> Accept refill requests from patients</label>' +
           '<h3 style="margin:14px 0 6px">Medicine availability</h3><div id="pl-meds">' + medRows() + '</div>' +
-          (can ? '<div class="row" style="border:0"><input id="m-n" placeholder="Medicine name" maxlength="60" style="flex:2"><select id="m-s" style="flex:1"><option value="in">In stock</option><option value="low">Running low</option><option value="out">Out of stock</option></select><input id="m-p" type="number" min="0" placeholder="Price \u20A6 (optional)" style="flex:1"><button class="ghost" id="m-add">Add</button></div><button id="pl-save">Save listing</button>' : '');
+          (can ? '<div class="addmed"><input id="m-n" placeholder="Medicine name" maxlength="60"><select id="m-s"><option value="in">In stock</option><option value="low">Running low</option><option value="out">Out of stock</option></select><input id="m-p" type="number" min="0" placeholder="Price \u20A6 (optional)"><button class="ghost" id="m-add">Add</button></div><button id="pl-save">Save listing</button>' : '');
         if (!can) return;
         $('m-add').onclick = function () { var n = $('m-n').value.trim(); if (n.length < 2) { toast('Type the medicine name.'); return; } if (meds.length >= 60) { toast('You can list up to 60 medicines.'); return; } meds.push({ n: n.slice(0, 60), s: $('m-s').value, p: Math.max(0, parseInt($('m-p').value, 10) || 0) }); $('m-n').value = ''; $('m-p').value = ''; $('pl-meds').innerHTML = medRows(); bind(); };
         function bind() { document.querySelectorAll('select[data-ms]').forEach(function (x) { x.onchange = function () { meds[+x.getAttribute('data-ms')].s = x.value; $('pl-meds').innerHTML = medRows(); bind(); }; }); document.querySelectorAll('button[data-md]').forEach(function (x) { x.onclick = function () { meds.splice(+x.getAttribute('data-md'), 1); $('pl-meds').innerHTML = medRows(); bind(); }; }); }

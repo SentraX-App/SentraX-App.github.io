@@ -97,6 +97,11 @@
   function fmtD(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   var HOUR = 3600000;
 
+  /* ---------- organisation pages live on the partners address ---------- */
+  var HM = /^care\.(.+)$/i.exec(location.hostname);
+  function toPartners(e) { var a = HM && e.target.closest && e.target.closest('a[href^="/portal"]'); if (a) a.href = 'https://partners.' + HM[1] + a.getAttribute('href'); }
+  document.addEventListener('click', toPartners, true); document.addEventListener('auxclick', toPartners, true);
+
   /* ---------- sign in ---------- */
   $('go').onclick = function () {
     $('auth-err').textContent = ''; var e = $('em').value.trim(), p = $('pw').value; if (!e || !p) { $('auth-err').textContent = 'Enter your email and password.'; return; }
@@ -121,7 +126,7 @@
           if (ty === 'pharmacy') acts.push(['Refill requests and stock', '/portal#pharmacy']); else if (ty === 'lab') acts.push(['Home collections and results', '/portal#lab']);
           acts.push(['Team, documents and billing', '/portal', acts.length > 0]);
           var nm = { pharmacy: 'Pharmacy', lab: 'Laboratory', hmo: 'HMO', workplace: 'Workplace', gov: 'Public health' }[ty] || 'Partner';
-          return msg(c.org.name, nm + ' account' + (c.role ? ' (' + c.role + ')' : '') + '. Your patients, requests and results are managed from the portal.' + (so === 'verified' ? '' : (so === 'pending' ? ' Your organisation is waiting for verification, so patient features open once it is verified.' : ' Your organisation is ' + (so || 'not active') + '. Please contact Sentra-X support to resolve it.')), acts);
+          return msg(c.org.name, nm + ' account' + (c.role ? ' (' + c.role + ')' : '') + '. This dashboard is for hospital and clinic care teams. Your work is on the Sentra-X partner portal; sign in there with the same email and password.' + (so === 'verified' ? '' : (so === 'pending' ? ' Your organisation is waiting for verification, so patient features open once it is verified.' : ' Your organisation is ' + (so || 'not active') + '. Please contact Sentra-X support to resolve it.')), acts);
         }
         return msg('No organisation is linked to ' + who2, 'This email is not part of a registered hospital or clinic yet. Register your organisation (it takes about two minutes), or ask your admin to invite this email from the portal Team tab. Use the same email and password you sign in with here.', [['Register my hospital or clinic', '/portal?signup=1&type=clinic'], ['Sign in with another email', '#signout', true]]);
       }
