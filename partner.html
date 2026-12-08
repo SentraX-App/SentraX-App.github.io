@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<script>/* The organisation portal lives on partners. only; care. is for clinical staff. */
-(function(){var m=/^care\.(.+)$/i.exec(location.hostname);if(m)location.replace('https://partners.'+m[1]+'/portal'+location.search+location.hash);})();</script>
+<script>/* The organisation portal is never shown on the care address. */
+(function(){if(/^care\./i.test(location.hostname))location.replace('/');})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0f172a">
@@ -148,8 +148,6 @@
 
   var vpoll = null;
   // The link in the email brings the person back to this portal after verifying (this address must be in Firebase authorised domains).
-  var CH = /^(?:partners\.(.+)|(?:www\.)?(sentra-x\.app))$/i.exec(location.hostname);
-  var CARE_URL = CH ? 'https://care.' + (CH[1] || CH[2]) + '/' : 'care.html';   // previews and localhost stay as before
   function sendVerify(u) { return u.sendEmailVerification({ url: location.origin + '/portal', handleCodeInApp: false }).catch(function () { return u.sendEmailVerification(); }); }
   /* ---- find role and organisation ---- */
   function boot() {
@@ -315,8 +313,7 @@
   function linkCard() {
     var box = $('linkcard'); if (!box || !S.org) return;
     if (S.org.type === 'hospital' || S.org.type === 'clinic') {
-      box.innerHTML = '<div class="card"><h3>Home-care dashboard</h3><p class="mut">Follow patients at home after discharge. Nurses and doctors enter vital signs, danger signs show on the dashboard, and each patient gets their own care code so they and their family can see the readings. Records export as standard FHIR for your EMR.</p>' +
-        (S.org.status === 'verified' ? '<a id="care-open" href="' + CARE_URL + '"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">The dashboard is on its own address, so sign in there with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
+      box.innerHTML = '';
       return;
     }
     if (S.org.status !== 'verified') { box.innerHTML = '<div class="card"><h3>Connect your patients</h3><p class="mut">When you are verified you get a patient code. Patients type it in the Sentra-X app (More, then My care team) to link with you, and can unlink at any time. Linking shares no health record.</p></div>'; return; }

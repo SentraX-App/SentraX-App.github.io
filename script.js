@@ -2332,6 +2332,7 @@ function warmUpLocation() {
   function checkLocation() {
     navigator.geolocation.getCurrentPosition(
       function (pos) {
+        localStorage.setItem('sx_loc_ok', '1');
         // Every valid reading is cached, whatever its accuracy — a live SOS
         // attempt always tries for a fresh fix first regardless (maximumAge:0
         // there), so this is purely the fallback for when that live attempt
@@ -2346,8 +2347,14 @@ function warmUpLocation() {
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
     );
   }
-  checkLocation();
-  setInterval(checkLocation, 3 * 60 * 1000); // every 3 minutes — light touch, not continuous tracking
+  // Never open a permission window just because the app started: only refresh quietly once
+  // location is already allowed. SOS still asks for it when the person uses it.
+  function quietCheck() {
+    if (localStorage.getItem('sx_loc_ok') === '1') return checkLocation();
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(function (r) { if (r.state === 'granted') checkLocation(); }).catch(function () {});
+  }
+  quietCheck();
+  setInterval(quietCheck, 3 * 60 * 1000); // every 3 minutes — light touch, not continuous tracking
 }
 warmUpLocation();
 // Push subscription sync now happens from auth.js's loadPatientFlow(),

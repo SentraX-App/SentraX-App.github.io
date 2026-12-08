@@ -52,7 +52,7 @@
 <body>
 <header>
   <img src="logo-header.png" alt="Sentra-X"><div class="t">Sentra-X Care<small id="who">Home-care dashboard</small></div><span class="sp"></span>
-  <a href="/portal" id="lnk-portal" hidden>Partner portal</a><button class="ghost" id="out" hidden>Sign out</button>
+  <button class="ghost" id="out" hidden>Sign out</button>
 </header>
 <div class="wrap">
   <div id="v-auth" class="center" hidden>
@@ -61,7 +61,7 @@
       <p class="mut">For nurses, doctors and home-care teams. This sign-in is for professional staff only. Sign in to see your patients and colleagues. Patients and families use <b>My care team</b> in the Sentra-X app.</p>
       <input id="em" type="email" placeholder="Work email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
       <button id="go" style="width:100%;margin-top:6px">Sign in</button><div class="err" id="auth-err" role="alert"></div>
-      <p class="mut" style="margin:8px 0 0"><a href="#" id="forgot" style="color:var(--blue2)">Forgot password</a></p><div class="hint"><b>New organisation?</b> <a id="reg-link" href="/portal?signup=1&type=clinic">Register your hospital or clinic</a> on the Sentra-X partner site. Once Sentra-X verifies it, invite your nurses and doctors from the portal Team tab and they sign in here with their own email.</div>
+      <p class="mut" style="margin:8px 0 0"><a href="#" id="forgot" style="color:var(--blue2)">Forgot password</a></p><div class="hint"><b>Invited by your hospital or clinic?</b> <a href="#" id="join">Create your staff account</a> with the invited email: type it above with a new password (8+ characters), then tap this link.</div>
       <div class="hint"><b>Family member or friend?</b> Do not sign in here. If a patient invited you, <a href="https://sentra-x.app/caregiver.html">open the family caregiver view</a> with their invite code. A care code from a clinic goes in the Sentra-X app under More, then My care team.</div>
     </div>
   </div>
@@ -97,10 +97,35 @@
   function fmtD(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   var HOUR = 3600000;
 
-  /* ---------- organisation pages live on the partners address ---------- */
-  var HM = /^care\.(.+)$/i.exec(location.hostname);
-  function toPartners(e) { var a = HM && e.target.closest && e.target.closest('a[href^="/portal"]'); if (a) a.href = 'https://partners.' + HM[1] + a.getAttribute('href'); }
-  document.addEventListener('click', toPartners, true); document.addEventListener('auxclick', toPartners, true);
+  /* ---------- clinical staff join here ---------- */
+  if (/^partners\./i.test(location.hostname)) location.replace('/');
+  $('join').onclick = function (ev) {
+    ev.preventDefault(); var e = $('em').value.trim(), p = $('pw').value; $('auth-err').className = 'err';
+    if (!e || p.length < 8) { $('auth-err').textContent = 'Type your invited email and a new password of 8 or more characters.'; return; }
+    auth.createUserWithEmailAndPassword(e, p).then(function (c) { return c.user.sendEmailVerification(); }).catch(function (x) { $('auth-err').textContent = x && x.code === 'auth/email-already-in-use' ? 'You already have an account. Tap Sign in.' : 'Could not create the account. Check the email and try again.'; });
+  };
+  // Someone with no organisation yet: confirm the email, then accept the invitation.
+  function joinView(u) {
+    var who = u.email || '', out = ['Sign in with another email', '#signout', true];
+    if (!u.emailVerified) return msg('Confirm your email', 'Open the verification link sent to ' + who + ' (check spam), then tap Continue.', [['Continue', '#recheck'], ['Send the email again', '#resend', true], out]);
+    var none = function () { msg('No clinical access yet', who + ' has no invitation. Ask your hospital or clinic administrator to invite this email.', [['Check again', '#recheck'], out]); };
+    db.collection('partnerInvites').doc(who.toLowerCase()).get().then(function (d) {
+      var i = d.exists ? d.data() : null;
+      if (!i || ['admin', 'staff'].indexOf(i.role) < 0) return none();
+      S.invite = i; msg('You have been invited', 'Join ' + i.orgName + ' as ' + i.role + '.', [['Accept invitation', '#accept'], out]);
+    }).catch(none);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href="#recheck"],a[href="#resend"],a[href="#accept"]'); if (!a) return;
+    e.preventDefault(); var u = auth.currentUser, h = a.getAttribute('href'); if (!u) return;
+    function fail() { $('msg-b').textContent = 'That did not work. Check your connection and try again.'; }
+    if (h === '#recheck') return u.reload().then(function () { return u.getIdToken(true); }).then(function () { location.reload(); }).catch(fail);
+    if (h === '#resend') return u.sendEmailVerification().then(function () { $('msg-b').textContent = 'Verification email sent.'; }).catch(fail);
+    var i = S.invite, email = u.email.toLowerCase(), b = db.batch();
+    b.set(db.collection('partnerOrgs').doc(i.orgId).collection('members').doc(u.uid), { uid: u.uid, role: i.role, email: email, name: '', at: Date.now() });
+    b.set(db.collection('partnerUsers').doc(u.uid), { orgId: i.orgId, role: i.role });
+    b.commit().then(function () { return db.collection('partnerInvites').doc(email).delete().catch(function () {}); }).then(function () { location.reload(); }).catch(fail);
+  });
 
   /* ---------- sign in ---------- */
   $('go').onclick = function () {
@@ -114,28 +139,21 @@
 
   auth.onAuthStateChanged(function (u) {
     S.u = u; clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; }
-    if (!u) { S.ctx = null; S.eps = []; S.sel = null; $('who').textContent = 'Home-care dashboard'; $('lnk-portal').hidden = true; $('statusbar').hidden = true; $('alertbar').hidden = true; $('list').innerHTML = ''; $('detail').innerHTML = ''; document.title = 'Sentra-X Care: home-care dashboard'; show('v-auth'); return; }
+    if (!u) { S.ctx = null; S.eps = []; S.sel = null; $('who').textContent = 'Home-care dashboard'; $('statusbar').hidden = true; $('alertbar').hidden = true; $('list').innerHTML = ''; $('detail').innerHTML = ''; document.title = 'Sentra-X Care: home-care dashboard'; show('v-auth'); return; }
     loadCtx(u).then(function (c) {
       S.ctx = c;
-      var who = (c.org ? c.org.name + ' \u00B7 ' : '') + (c.doctor ? 'Doctor' : (c.role || 'Staff')); $('who').textContent = who; $('lnk-portal').hidden = !c.org;
+      var who = (c.org ? c.org.name + ' \u00B7 ' : '') + (c.doctor ? 'Doctor' : (c.role || 'Staff')); $('who').textContent = who;
       var who2 = u.email || '';
       if (!c.canOrg && !c.doctor) {
-        if (c.org && c.role === 'billing') return msg('No access to patient care', 'You are signed in as ' + who2 + ' with the Billing role. Ask your organisation admin to give you the Staff role in the portal Team tab.', [['Open the portal', '/portal', true]]);
-        if (c.org) {
-          var ty = c.org.type, so = c.org.status, acts = [];
-          if (ty === 'pharmacy') acts.push(['Refill requests and stock', '/portal#pharmacy']); else if (ty === 'lab') acts.push(['Home collections and results', '/portal#lab']);
-          acts.push(['Team, documents and billing', '/portal', acts.length > 0]);
-          var nm = { pharmacy: 'Pharmacy', lab: 'Laboratory', hmo: 'HMO', workplace: 'Workplace', gov: 'Public health' }[ty] || 'Partner';
-          return msg(c.org.name, nm + ' account' + (c.role ? ' (' + c.role + ')' : '') + '. This dashboard is for hospital and clinic care teams. Your work is on the Sentra-X partner portal; sign in there with the same email and password.' + (so === 'verified' ? '' : (so === 'pending' ? ' Your organisation is waiting for verification, so patient features open once it is verified.' : ' Your organisation is ' + (so || 'not active') + '. Please contact Sentra-X support to resolve it.')), acts);
-        }
-        return msg('No organisation is linked to ' + who2, 'This email is not part of a registered hospital or clinic yet. Register your organisation (it takes about two minutes), or ask your admin to invite this email from the portal Team tab. Use the same email and password you sign in with here.', [['Register my hospital or clinic', '/portal?signup=1&type=clinic'], ['Sign in with another email', '#signout', true]]);
+        if (c.org) return msg('Clinical staff only', 'You are signed in as ' + who2 + '. This account does not have patient care access. This dashboard is for doctors, nurses and care staff of hospitals and clinics.', [['Sign in with another email', '#signout', true]]);
+        return joinView(u);
       }
       var st = c.org && c.org.status;
       $('statusbar').hidden = !(c.org && st !== 'verified');
       if (c.org && st !== 'verified') {
         $('statusbar').innerHTML = (st === 'pending'
-          ? '<b>Your organisation is registered and waiting for verification.</b> You can look around, but you can add patients only after the Sentra-X team verifies ' + esc(c.org.name) + '. Upload your documents in the portal to speed it up.'
-          : '<b>Your organisation is ' + esc(st || 'not active') + '.</b> You cannot add patients. Open the portal to see why.') + ' <a href="/portal">Open the portal</a>';
+          ? '<b>Your organisation is registered and waiting for verification.</b> You can look around, but you can add patients only after the Sentra-X team verifies ' + esc(c.org.name) + '.'
+          : '<b>Your organisation is ' + esc(st || 'not active') + '.</b> You cannot add patients. Ask your organisation administrator.');
       }
       $('new').hidden = !c.canCreate; show('v-app'); listen();
     });
