@@ -6,6 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [assets]
 directory = "./"
 binding = "ASSETS"
-# ADDED: run the Worker first for these two paths so partners.sentra-x.app can show the B2B page.
-# Every other path is still served straight from the static files, as before.
-run_worker_first = ["/", "/portal", "/care"]
+# The Worker runs first for these paths so that partners.sentra-x.app and care.sentra-x.app can each show
+# their own front page, and so a page that belongs to the other address is redirected to it
+# (see src/worker.js). Every other path is still served straight from the static files.
+run_worker_first = ["/", "/portal", "/register", "/care", "/care.html", "/partner.html", "/b2b.html"]

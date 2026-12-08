@@ -102,3 +102,14 @@
 /* New Care & support tiles */
 #nav-pharmacy .icon { --g1: var(--g-green-1); --g2: var(--g-teal-2); }
 #nav-labs .icon { --g1: var(--g-violet-1); --g2: var(--g-blue-2); }
+
+/* More menu: a clear title bar with a Close button that stays in view, a grab handle, breathing room under the app header,
+   and clearly separated sections, so it no longer looks like a half-cut list jammed against the top. */
+#more-sheet { max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45); }
+#more-sheet .more-head { display: none; }
+#more-sheet:not([style*="none"]) .more-head { grid-column: 1 / -1; position: sticky; top: -8px; z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: -8px -10px 0; padding: 20px 16px 10px; background: #12293f; border-bottom: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px 20px 0 0; }
+#more-sheet .more-head b { font-size: 18px; font-weight: 800; color: #f1f5f9; }
+#more-sheet .more-head .more-grab { position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }
+#more-sheet:not([style*="none"]) .more-head button.more-x { width: 36px; height: 36px; min-width: 36px; min-height: 0; margin: 0; padding: 0; flex: 0 0 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.09); color: #cbd5e1; font-size: 15px; border: 0; }
+#more-sheet:not([style*="none"]) .more-label { margin: 16px 4px 2px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 11.5px; }
+#more-sheet:not([style*="none"]) .more-head + .more-label, #more-sheet:not([style*="none"]) .more-head + .more-label[hidden] + .more-label { margin-top: 8px; padding-top: 0; border-top: 0; }

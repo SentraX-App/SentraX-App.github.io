@@ -65,6 +65,7 @@
 
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
+      <div id="allow"></div>
       <div id="eps"></div><div id="epview"></div>
     </section>
 
@@ -74,6 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="subpage-nav.js"></script>
 <script src="care-vitals.js"></script>
 <script src="care-favs.js"></script>
 <script>
@@ -92,7 +94,7 @@
 
   auth.onAuthStateChanged(function (u) {
     U = u; $('gate').hidden = !!u; $('app').hidden = !u;
-    if (u) { loadTeam(); loadLinks().then(loadEps); }
+    if (u) { loadTeam(); loadAllowance(); loadLinks().then(loadEps); }
   });
 
   /* ---------- one code box: a home-care code or a partner code ---------- */
@@ -121,6 +123,18 @@
       $('mine').innerHTML = rows.map(function (r) { return '<span class="pchip">' + esc(r.x.orgName) + ' <small class="mut">' + esc(TYPES[r.x.type] || '') + '</small><button class="bad" data-un="' + esc(r.id) + '">Unlink</button></span>'; }).join('');
       [].forEach.call(document.querySelectorAll('button[data-un]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('partnerLinks').doc(b.getAttribute('data-un')).delete().then(function () { say('link-msg', 'Unlinked.', true); loadLinks(); }).catch(function () { b.disabled = false; say('link-msg', 'Could not unlink right now. Try again.', false); }); }; });
     }).catch(function () { $('mine').innerHTML = ''; });
+  }
+
+  /* ---------- plan allowance: what the person's Doctor Care plan includes for home care (read-only) ---------- */
+  var TIERS = { basic: ['Basic', 10, 2, 1, true], premium: ['Premium', 15, 3, 1], pro: ['Pro', 25, 3, 2], advanced: ['Advanced', 30, 4, 3], familyplus: ['Family', 45, 3, 2] };
+  function loadAllowance() {
+    var el = $('allow'); if (!el || !U) return;
+    db.collection('entitlements').doc(U.uid).get().then(function (d) {
+      var e = d.exists ? d.data() : null, t = e && TIERS[e.plan]; if (!t) return;
+      var live = Number(e.expiresAt || 0) > Date.now();
+      el.innerHTML = '<div class="card"><h3 style="margin:0 0 4px">Your plan: ' + esc(t[0]) + (live ? '' : ' (ended)') + '</h3>' +
+        '<p class="mut" style="margin:0">' + (live ? 'Home care included: ' : 'It included: ') + t[2] + ' visit' + (t[2] === 1 ? '' : 's') + ' a week, ' + t[1] + ' minutes each' + (t[4] ? ' (optional)' : '') + ', with ' + t[3] + ' home-care caregiver' + (t[3] === 1 ? '' : 's') + '.' + (live ? ' Valid until ' + dd(e.expiresAt) + '.' : ' Renew it under More, then Doctor Care.') + '</p></div>';
+    }).catch(function () { /* the allowance card is optional */ });
   }
 
   /* ---------- home care ---------- */

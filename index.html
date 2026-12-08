@@ -237,7 +237,8 @@
   // app-lock.js takes over right after the page has loaded (and removes this cover if it cannot start).
   (function () {
     try {
-      if (localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
+      var back = Number(localStorage.getItem('sx_module_left') || 0);   // just left Pharmacy / Labs / My care team: do not ask for the PIN again
+      if (!(back && Date.now() - back < 600000) && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
           localStorage.getItem('appLockOff') !== '1' && window.crypto && crypto.subtle) {
         var o = document.getElementById('applock-overlay'); if (o) o.style.display = 'flex';
       }
@@ -719,10 +720,12 @@
   </div>
   <div id="more-sheet-backdrop" onclick="closeMoreMenu()" style="display:none;"></div>
   <div id="more-sheet" style="display:none;">
+    <div class="more-head"><span class="more-grab" aria-hidden="true"></span><b>More</b><button type="button" class="more-x" onclick="closeMoreMenu()" aria-label="Close menu">&#10005;</button></div>
     <!-- Staff only: stays hidden until the signed-in account is confirmed as a registered doctor or admin (see medical-ui.js). -->
     <div class="more-label more-label-staff" id="more-staff-label" hidden>Staff</div>
     <button onclick="sxOpenStaff('inbox')" id="staff-doctor-link" hidden><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg></span>Doctor inbox</button>
     <button onclick="sxOpenStaff('pay')" id="staff-admin-link" hidden><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg></span>Payments &amp; creators</button>
+    <button onclick="sxOpenStaff('cre')" id="staff-creators-link" hidden><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg></span>Creator links</button>
 
     <div class="more-label">Care &amp; support</div>
     <button onclick="showScreen('care')" id="nav-care"><span class="icon"><svg viewBox="2 -0.5 24 24" aria-hidden="true" focusable="false"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1.5"/><circle cx="20" cy="11.5" r="2"/></svg></span>Doctor Care<span class="more-tag">New</span></button>

@@ -1135,6 +1135,12 @@ input[type="number"] { -moz-appearance: textfield; }
 body:has(#care-screen.active) #greeting { display: none; }
 /* hero */
 .care-hero { background: linear-gradient(160deg, rgba(37,99,235,0.28), rgba(255,255,255,0.05)); }
+.care-for { margin: 12px 0 2px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+.care-for-t { font-size: 11.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #93c5fd; margin-bottom: 6px; }
+.care-for ul { list-style: none; margin: 0; padding: 0; }
+.care-for li { position: relative; padding: 3px 0 3px 18px; font-size: 13.5px; line-height: 1.4; color: #e2e8f0; }
+.care-for li::before { content: "\2713"; position: absolute; left: 0; color: #34d399; font-weight: 800; }
+.care-plan-note { margin: 12px 4px 4px; line-height: 1.5; }
 .care-doc { display: flex; align-items: center; gap: 12px; }
 .care-avatar { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; letter-spacing: 0.5px; color: #fff; background: linear-gradient(135deg, #34d399, #059669); box-shadow: 0 4px 12px rgba(5,150,105,0.4); }
 .care-avatar.sm { width: 36px; height: 36px; flex-basis: 36px; font-size: 13px; }
@@ -1148,7 +1154,6 @@ body:has(#care-screen.active) #greeting { display: none; }
 .care-cycle button { flex: 1; margin: 0; padding: 10px 8px; border: 0; border-radius: 10px; background: transparent; color: #cbd5e1; font: inherit; font-weight: 700; font-size: 14px; box-shadow: none; }
 .care-cycle button.on { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
 .care-plan { position: relative; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 18px; margin-bottom: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
-.care-plan.featured { border-color: rgba(96,165,250,0.65); background: linear-gradient(160deg, rgba(37,99,235,0.20), rgba(255,255,255,0.05)); }
 .care-ribbon { position: absolute; top: -11px; left: 16px; background: #fbbf24; color: #422006; font-size: 11px; font-weight: 800; letter-spacing: 0.3px; padding: 4px 10px; border-radius: 999px; }
 .care-ribbon.alt { background: #34d399; color: #052e16; }
 .care-plan-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }

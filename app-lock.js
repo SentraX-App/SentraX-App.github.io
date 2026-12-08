@@ -170,11 +170,16 @@
 
     /* ---------- when to lock ---------- */
     // 1) Opening or refreshing the app: covered immediately (the page already showed the lock before this file loaded).
-    if (lockIsOn()) lock(); else hideOverlay();
+    // Coming straight back from Pharmacy, Lab tests or My care team (Back button): they were just using the app, so no PIN.
+    function fromModule() {
+      try { var t = Number(store('sx_module_left') || 0); put('sx_module_left', null); return !!t && Date.now() - t < 600000; } catch (e) { return false; }
+    }
+    if (lockIsOn() && !fromModule()) lock(); else hideOverlay();
 
     // 2) Coming back after leaving the app for a while.
     function maybeLockOnReturn() {
       var away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+      if (away >= GRACE_MS && fromModule()) return;
       if (away >= GRACE_MS && signedIn !== false && !locked && lockIsOn()) lock();
     }
     document.addEventListener('visibilitychange', function () {

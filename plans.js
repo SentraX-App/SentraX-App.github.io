@@ -13,7 +13,7 @@
 
   var PAYSTACK_PUBLIC_KEY = 'pk_live_a6b2acb7e65e0b4eb742f559d1ce231345df3e8d';   // same public key the marketplace uses
   var PERIOD_DAYS = 30;                   // one payment = 30 days of access
-  var DOCTOR = { name: 'Dr Isaac', role: 'Pioneer doctor, Sentra-X' };
+  var DOCTOR = { name: 'Your Sentra-X doctor', role: 'Assigned to you when you pay for a plan' };   // no personal names: a doctor is assigned after payment
 
   var PLANS = {
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
@@ -22,16 +22,25 @@
     tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000 },
     /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
        visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = home-care caregivers assigned. */
-    basic:      { id: 'basic',      name: 'Basic',    who: 'For one person',                   seats: 1, price: 10000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
-    premium:    { id: 'premium',    name: 'Premium',  who: 'For one person',                   seats: 1, price: 15000, visitMins: 15, visitsPerWeek: 3, caregivers: 1 },
-    pro:        { id: 'pro',        name: 'Pro',      who: 'For one person',                   seats: 1, price: 25000, visitMins: 25, visitsPerWeek: 3, caregivers: 2 },
-    advanced:   { id: 'advanced',   name: 'Advanced', who: 'For stage 2 hypertension',         seats: 1, price: 30000, visitMins: 30, visitsPerWeek: 4, caregivers: 3 },
-    familyplus: { id: 'familyplus', name: 'Family',   who: 'For your whole family (Premium for each person)', seats: 6, price: 55000, visitMins: 45, visitsPerWeek: 3, caregivers: 2 }
+    basic:      { id: 'basic',      name: 'Basic',    who: 'Stable & low risk',                seats: 1, price: 10000, yearly: 115000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
+    premium:    { id: 'premium',    name: 'Premium',  who: 'Mild risk / early warning',        seats: 1, price: 15000, yearly: 179999, visitMins: 15, visitsPerWeek: 3, caregivers: 1 },
+    pro:        { id: 'pro',        name: 'Pro',      who: 'Moderate / chronic condition',     seats: 1, price: 25000, yearly: 299999, visitMins: 25, visitsPerWeek: 3, caregivers: 2 },
+    advanced:   { id: 'advanced',   name: 'Advanced', who: 'High risk / critical follow-up',   seats: 1, price: 30000, yearly: 350000, visitMins: 30, visitsPerWeek: 4, caregivers: 3 },
+    familyplus: { id: 'familyplus', name: 'Family',   who: 'Family check', seats: 6, price: 85000, yearly: 655000, visitMins: 45, visitsPerWeek: 3, caregivers: 2 }
   };
-  var ORDER = ['basic', 'premium', 'pro', 'advanced', 'familyplus'];
+  var ORDER = ['tele', 'basic', 'premium', 'pro', 'advanced', 'familyplus'];
+  // Who each plan suits (shown on the plan cards as "Best for"). A guide to the level of follow-up, not a diagnosis.
+  var BEST_FOR = {
+    basic: ['General wellness monitoring for healthy adults', 'Post-recovery check'],
+    premium: ['Stage 1 hypertension', 'Mild diabetes / borderline sugar', 'General wellness monitoring for healthy adults', 'Post-recovery check'],
+    pro: ['Stage 1-2 diabetes', 'Controlled hypertension', 'Asthma (mild-moderate)', 'Arthritis', 'Elderly care', 'Post-surgery recovery', 'General wellness monitoring for healthy adults'],
+    advanced: ['Stage 2 hypertension', 'Stroke (post-discharge)', 'Heart disease', 'Severe diabetes', 'Parkinson\u2019s', 'Bedridden / immobile patients', 'General wellness monitoring for healthy adults', 'Post-recovery check-up'],
+    familyplus: ['General full wellness monitoring for all healthy family members', 'Post-recovery check-up for any person present']
+  };
   // Every current tier includes these (from the plan notes).
   var TIER_CORE = ['Blood pressure logs', 'Emergency SOS', 'Doctor appointments', 'Health AI Assistant', 'Medical Passport with scanning'];
   function tierFacts(p) {
+    if (p.id === 'tele') return ['Doctor appointments', 'Chat with a Sentra-X doctor', 'Access for ' + (st.cycle === 'yearly' && p.yearly ? 'a full year' : '30 days') + ' per payment'];
     if (!p.visitMins) return [];
     var f = ['Home-care visit: ' + p.visitMins + ' minutes' + (p.visitOptional ? ' (optional)' : ''), p.visitsPerWeek + ' home-care visit' + (p.visitsPerWeek === 1 ? '' : 's') + ' a week', p.caregivers + ' home-care caregiver' + (p.caregivers === 1 ? '' : 's')];
     return f.concat(TIER_CORE);
@@ -152,9 +161,9 @@
   }
 
   function heroHtml() {
-    var doc = '<div class="care-doc"><div class="care-avatar" aria-hidden="true">DI</div><div><div class="care-doc-name">' + esc(DOCTOR.name) + '</div><div class="care-doc-role">' + esc(DOCTOR.role) + '</div></div></div>';
+    var doc = '<div class="care-doc"><div class="care-avatar" aria-hidden="true">\u271A</div><div><div class="care-doc-name">' + esc(DOCTOR.name) + '</div><div class="care-doc-role">' + esc(DOCTOR.role) + '</div></div></div>';
     if (st.ent && st.active) return '<div class="card care-hero care-hero-compact">' + doc + '</div>';
-    return '<div class="card care-hero">' + doc + '<h2>Talk to a real doctor, and get more from Sentra-X</h2><p>Chat with a Sentra-X doctor, ask the Health Assistant as much as you like, scan documents and print a doctor-ready report.</p></div>';
+    return '<div class="card care-hero">' + doc + '<h2>Talk to a real doctor, and get more from Sentra-X</h2><p>Pick a plan below. Once you pay, a Sentra-X doctor is assigned to you. You can chat with them, ask the Health Assistant, scan documents and print a doctor-ready report.</p></div>';
   }
 
   function pendingHtml() {
@@ -168,16 +177,18 @@
       var ribbon = promo ? '<div class="care-ribbon">Launch offer \u00B7 ' + st.promoLeft + ' of ' + p.promoLimit + ' left</div>' : (id === 'familyplus' ? '<div class="care-ribbon alt">Best value</div>' : (id === 'advanced' ? '<div class="care-ribbon alt">Closest care</div>' : ''));
       var seats = p.seats === 1 ? '1 person' : ((id === 'family' || id === 'familyplus') ? 'Up to ' + p.seats + ' people' : p.seats + ' people');
       var multi = p.seats > 1;
-      return '<div class="care-plan' + (id === 'premium' ? ' featured' : '') + '">' + ribbon +
+      return '<div class="care-plan">' + ribbon +
         '<div class="care-plan-top"><div><h4>' + p.name + '</h4><div class="care-who">' + p.who + '</div></div>' +
         '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : 'month') + '</span></div></div>' +
         '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
+        (BEST_FOR[id] ? '<div class="care-for"><div class="care-for-t">Best for</div><ul>' + BEST_FOR[id].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
         '<ul class="care-plan-facts">' + tierFacts(p).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (multi ? '<li>A private doctor chat for each person</li>' : '') +
-        (id === 'tele' ? '<li>Doctor appointments</li><li>Access expires every week</li>' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
+        (id === 'tele' ? '' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
         '<button type="button" class="care-choose" data-act="choose" data-plan="' + id + '">' + (st.ent ? 'Renew with ' : 'Choose ') + p.name + '</button></div>';
     }).join('');
     return '<div class="care-sect">Choose a plan</div>' + cycleHtml() + cards +
-      '<div class="card care-incl"><h3>Every plan includes</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      '<p class="care-small care-plan-note">Plans describe the level of follow-up that usually suits each need. They are not a diagnosis. After you pay, a Sentra-X doctor is assigned to you and can confirm the right plan.</p>' +
+      '<div class="card care-incl"><h3>Every plan from Basic up includes</h3><ul class="care-list">' + INCLUDED.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
   }
 
   function expiredHtml() {
@@ -298,7 +309,7 @@
     var el = root();
     var canSend = st.active;
     var h = '<div class="care-chat"><div class="care-chat-head"><button type="button" class="care-back" data-act="back" aria-label="Back">\u2039</button>' +
-      '<div class="care-avatar sm" aria-hidden="true">DI</div><div class="care-chat-title"><b>' + esc(DOCTOR.name) + '</b><span>Sentra-X doctor</span></div></div>';
+      '<div class="care-avatar sm" aria-hidden="true">\u271A</div><div class="care-chat-title"><b>' + esc(DOCTOR.name) + '</b><span>Sentra-X doctor</span></div></div>';
     if (!consented()) {
       h += '<div class="card care-consent"><h3>Before you start</h3><ul class="care-list"><li>This chat is <b>not for emergencies</b>. If it is urgent, use Emergency SOS or call your local emergency number now.</li>' +
         '<li>The doctor gives general guidance from what you share. It is not a diagnosis.</li><li>Your messages are saved in your Sentra-X account and can be read by Sentra-X doctors.</li></ul>' +
@@ -355,12 +366,12 @@
 
   function paintMessages(list) {
     var box = document.getElementById('care-msgs'); if (!box) return;
-    if (!list.length) { box.innerHTML = '<div class="care-empty-chat"><div class="care-empty-ico">\uD83D\uDC4B</div><b>Say hello to ' + esc(DOCTOR.name) + '</b><p>Tell the doctor what you would like help with. Doctors reply during working hours.</p></div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="care-empty-chat"><div class="care-empty-ico">\uD83D\uDC4B</div><b>Say hello to your doctor</b><p>Tell the doctor what you would like help with. Doctors reply during working hours.</p></div>'; return; }
     var h = '', lastDay = '';
     list.forEach(function (m) {
       var day = fmtDate(m.at); if (day !== lastDay) { h += '<div class="care-day">' + day + '</div>'; lastDay = day; }
       var mine = m.from === 'patient';
-      h += '<div class="care-msg ' + (mine ? 'mine' : 'theirs') + '"><div class="care-bubble">' + esc(m.text).replace(/\n/g, '<br>') + '</div><div class="care-time">' + (mine ? '' : esc(m.senderName || DOCTOR.name) + ' \u00B7 ') + fmtTime(m.at) + '</div></div>';
+      h += '<div class="care-msg ' + (mine ? 'mine' : 'theirs') + '"><div class="care-bubble">' + esc(m.text).replace(/\n/g, '<br>') + '</div><div class="care-time">' + (mine ? '' : 'Sentra-X doctor' + ' \u00B7 ') + fmtTime(m.at) + '</div></div>';
     });
     box.innerHTML = h; box.scrollTop = box.scrollHeight;
   }

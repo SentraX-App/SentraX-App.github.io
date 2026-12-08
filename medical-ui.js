@@ -67,6 +67,7 @@
     vis('more-staff-label', any);
     vis('staff-doctor-link', d);
     vis('staff-admin-link', a);
+    vis('staff-creators-link', a);
     var card = $('sx-staff-card');
     if (!any) { if (card) card.hidden = true; return; }
     var vs = $('vitals-screen');

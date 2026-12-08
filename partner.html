@@ -167,6 +167,8 @@
       if (S.admin) tabs.push(['review', 'Review']);
       $('tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
       document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-t')); }; });
+      // Admin shortcuts: payments and creator links live in the staff dashboard (same Sentra-X login on this address).
+      if (S.admin) $('tabs').insertAdjacentHTML('beforeend', '<a class="tab" href="doctor.html#pay" style="text-decoration:none">Payments</a><a class="tab" href="doctor.html#cre" style="text-decoration:none">Creators</a>');
       var hashTab = (location.hash || '').replace('#', ''), startTab = S.org ? (tabs.some(function (t) { return t[0] === hashTab; }) ? hashTab : 'overview') : 'review';
       go(startTab);
       settleIntent();
@@ -301,7 +303,7 @@
     var box = $('linkcard'); if (!box || !S.org) return;
     if (S.org.type === 'hospital' || S.org.type === 'clinic') {
       box.innerHTML = '<div class="card"><h3>Home-care dashboard</h3><p class="mut">Follow patients at home after discharge. Nurses and doctors enter vital signs, danger signs show on the dashboard, and each patient gets their own care code so they and their family can see the readings. Records export as standard FHIR for your EMR.</p>' +
-        (S.org.status === 'verified' ? '<a id="care-open" href="care.html"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">You stay signed in with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
+        (S.org.status === 'verified' ? '<a id="care-open" href="care.html"><button>Open the care dashboard</button></a><p class="mut" style="margin:8px 0 0">The dashboard is on its own address, so sign in there with the same email and password. Invite your nurses and doctors from the Team tab with the Staff role. Registered Sentra-X doctors can be assigned to a patient by email.</p>' : '<p class="warn">The care dashboard opens once you are verified.</p>') + '</div>';
       return;
     }
     if (S.org.status !== 'verified') { box.innerHTML = '<div class="card"><h3>Connect your patients</h3><p class="mut">When you are verified you get a patient code. Patients type it in the Sentra-X app (More, then My care team) to link with you, and can unlink at any time. Linking shares no health record.</p></div>'; return; }
