@@ -357,6 +357,8 @@ function optOutOfCaregiverRole() {
     } else {
       const navSwitch = document.getElementById('nav-caregiver-switch');
       if (navSwitch) navSwitch.style.display = 'none';
+      const cgCard = document.getElementById('sx-cg-card');
+      if (cgCard) cgCard.remove();
       localStorage.setItem('sentrax-view-mode', 'patient');
       if (typeof window.loadPatientFlow === 'function') window.loadPatientFlow();
     }

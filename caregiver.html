@@ -835,5 +835,24 @@ const consentEl = document.getElementById('cg-join-consent');
       });
   });
 </script>
+<script>
+(function () {
+  [['cg-join-error', 'cg-join-email'], ['cg-error', 'cg-email']].forEach(function (p) {
+    var err = document.getElementById(p[0]), input = document.getElementById(p[1]);
+    if (!err || !input) return;
+    var b = document.createElement('button'), note = document.createElement('p');
+    b.type = 'button'; b.textContent = 'Forgot password? Email me a reset link';
+    note.setAttribute('role', 'status');
+    err.after(b, note);
+    b.onclick = function () {
+      var email = input.value.trim();
+      if (!email) { note.textContent = 'Type your email address above first.'; return; }
+      firebase.auth().sendPasswordResetEmail(email)
+        .then(function () { note.textContent = 'If that email has an account, a reset link is on its way. Check spam too.'; })
+        .catch(function (e) { note.textContent = cgFriendlyError(e, false); });
+    };
+  });
+})();
+</script>
 </body>
 </html>

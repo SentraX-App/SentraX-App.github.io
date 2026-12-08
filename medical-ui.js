@@ -83,6 +83,7 @@
       '<div class="sx-staff-btns">' +
       (d ? '<button type="button" data-staff="inbox">' + 'Open doctor inbox</button>' : '') +
       (a ? '<button type="button" data-staff="pay" class="' + (d ? 'ghost' : '') + '">Open payments &amp; creators</button>' : '') +
+      (a ? '<button type="button" data-staff="cre">Creator links</button><button type="button" data-staff="partners">Partner portal</button>' : '') +
       '</div>';
     card.hidden = false;
     var btns = card.querySelectorAll('[data-staff]');
@@ -106,7 +107,10 @@
     }
     Promise.all([has('doctors'), has('admins')]).then(function (r) {
       if (!firebase.auth().currentUser || firebase.auth().currentUser.uid !== uid) return;   // signed out or switched while we waited
-      if (failed) {                                                                          // offline or sign-in not ready yet: try again, never hide a confirmed admin
+      if (failed) {
+        if (r[0] === true) role.doctor = true;
+        if (r[1] === true) role.admin = true;
+        applyStaff();                                                                        // offline or sign-in not ready yet: try again, never hide a confirmed admin
         if (n < 4) setTimeout(function () { checkRole(firebase.auth().currentUser, n + 1); }, 1500 * (n + 1));
         return;
       }
@@ -123,6 +127,7 @@
     if (role.checked && !role.doctor && !role.admin) return;   // confirmed not staff: nothing opens
     // Role not confirmed yet (slow signal)? Still go: doctor.html checks the role itself and shows a clear message if the account is not staff.
     var d = role.doctor, a = role.admin || !role.checked;
+    if (tab === 'partners') { if (a) window.location.href = 'partner.html'; return; }
     var t = tab === 'cre' && a ? 'cre' : (tab === 'pay' && a ? 'pay' : (d ? 'inbox' : 'pay'));
     window.location.href = 'doctor.html#' + t;
   };
@@ -131,7 +136,7 @@
     buildQuick();
     applyStaff();
     if (typeof firebase !== 'undefined' && firebase.auth) {
-      firebase.auth().onAuthStateChanged(function (u) { clearRole(); if (u) checkRole(u); });
+      firebase.auth().onAuthStateChanged(function (u) { var cg = $('sx-cg-card'); if (cg) cg.remove(); clearRole(); if (u) checkRole(u); });
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
