@@ -93,3 +93,8 @@
 
 /* Refresh circle sits a comfortable, small gap from Help */
 .sx-refresh-top { margin: 0 -2px 0 auto !important; }
+
+/* More menu: icon + label sit centred in each tile (they were crowding the top), and every glyph is centred in its icon box */
+#more-sheet:not([style*="none"]) button { justify-content: center; gap: 8px; padding: 8px 4px; }
+#more-sheet button .icon { align-self: center; }
+#more-sheet button .icon svg { display: block; margin: 0; flex: none; }

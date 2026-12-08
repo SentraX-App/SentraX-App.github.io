@@ -72,7 +72,7 @@
 
   /* ---------- the VR world ---------- */
   var R = null, scene = null, cam = null, group = null, coach = null, panel = null, ctrls = [], tgt = null, ring = null;
-  var T = 0, last = 0, info = { phase: '', move: 'Sentra Quest', tip: 'Start your quest to begin.', time: '', kind: 'breathe', seat: true, paused: false, done: false, rest: true };
+  var T = 0, last = 0, info = { phase: '', move: 'Sentra Quest', tip: 'Start your quest to begin.', time: '', kind: 'breathe', seat: false, paused: false, done: false, rest: true };
   var hits = 0, level = 0, hitFlash = 0, nextSign = 1, usedTargets = false, head = null, lastPoll = 0, hitAt = 0, vrStartedAt = 0;
   var V3 = null;
   var TARGETS = [[0.18, -0.30, -0.36], [0.20, -0.12, -0.44], [0.42, -0.30, -0.26], [0.20, 0.10, -0.42], [-0.10, -0.26, -0.42], [0.34, -0.05, -0.34]];
@@ -153,6 +153,8 @@
   }
 
   /* ---------- reading the quest screen (the quest itself is never changed) ---------- */
+  /* the Standing / Seated choice on the quest screen (default: standing) */
+  function modeSeat() { var b = document.querySelector('#mode-seg button[aria-pressed="true"]'); return !!b && b.getAttribute('data-mode') === 'seat'; }
   var ANIM = /^(march|circles|side|punch|squat|heel|reach|clap|legext|twist|knee|jack|shrug|lunge|curl|sidebend|kick|ankle|press)$/;
   function poll() {
     var m = $('w-move'), ph = (($('w-phase') || {}).textContent || ''), up = ph.toUpperCase();
@@ -161,10 +163,10 @@
     var a = (m && m.getAttribute('data-anim')) || '';
     info.rest = up.indexOf('REST') > -1 || up.indexOf('WARM') > -1;
     info.kind = !info.rest && ANIM.test(a) ? a : 'breathe';
-    info.seat = m ? m.getAttribute('data-seat') === '1' : false;
+    info.seat = (!info.rest && m && m.getAttribute('data-seat') !== null) ? m.getAttribute('data-seat') === '1' : modeSeat();   // follows the Standing / Seated setting
     var pb = $('w-pause'); info.paused = !!(pb && /resume/i.test(pb.textContent || ''));
     var sd = $('s-done'); info.done = !!(sd && !sd.hidden);
-    if (!work.hidden || info.done) { /* live quest */ } else { info.move = 'Sentra Quest'; info.tip = 'Start your quest on the screen to begin.'; info.time = ''; info.phase = ''; info.rest = true; info.kind = 'breathe'; info.seat = true; }
+    if (!work.hidden || info.done) { /* live quest */ } else { info.move = 'Sentra Quest'; info.tip = 'Start your quest on the screen to begin.'; info.time = ''; info.phase = ''; info.rest = true; info.kind = 'breathe'; info.seat = modeSeat(); }
   }
 
   /* ---------- reach targets ---------- */
