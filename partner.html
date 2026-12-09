@@ -148,6 +148,18 @@
 
   var vpoll = null;
   // The link in the email brings the person back to this portal after verifying (this address must be in Firebase authorised domains).
+  // No server sends this: the administrator sends it from their own email or WhatsApp.
+  function shareInvite(em, role) {
+    var clinical = (S.org.type === 'hospital' || S.org.type === 'clinic') && role === 'staff';
+    var host = location.hostname.replace(/^(partners|www)\./i, ''); if (host !== 'sentra-x.app') host = 'sentra-x.app';
+    var steps = clinical
+      ? 'Open https://care.' + host + '\n1. Type ' + em + ' and a new password (8+ characters).\n2. Tap "Create your staff account".'
+      : 'Open https://partners.' + host + '/portal?signup=1\n1. Create an account with ' + em + '.';
+    var text = 'You are invited to join ' + S.org.name + ' on Sentra-X.\n\n' + steps + '\nThen open the verification email (check spam), return and accept the invitation.\nAlready have a Sentra-X account with this email? Just sign in.';
+    var q = encodeURIComponent(text);
+    $('i-share').innerHTML = '<div class="pilotnote"><b>Send this to ' + esc(em) + '</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(text) + '</p><a href="mailto:' + encodeURIComponent(em).replace('%40', '@') + '?subject=' + encodeURIComponent('Invitation to Sentra-X') + '&body=' + q + '"><button type="button">Send by email</button></a> <a href="https://wa.me/?text=' + q + '" target="_blank" rel="noopener"><button type="button" class="ok">Send on WhatsApp</button></a> <button type="button" class="ghost" id="i-copy">Copy</button></div>';
+    $('i-copy').onclick = function () { if (!navigator.clipboard) { toast('Press and hold the message to copy it.'); return; } navigator.clipboard.writeText(text).then(function () { toast('Copied.'); }, function () { toast('Press and hold the message to copy it.'); }); };
+  }
   function sendVerify(u) { return u.sendEmailVerification({ url: location.origin + '/portal', handleCodeInApp: false }).catch(function () { return u.sendEmailVerification(); }); }
   /* ---- find role and organisation ---- */
   function boot() {
@@ -274,13 +286,16 @@
   }
   function team() {
     var oref = db.collection('partnerOrgs').doc(S.orgId);
-    $('view').innerHTML = '<div class="card"><h3>Team</h3><div id="tm">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Invite a colleague</h3><input id="i-em" type="email" placeholder="Colleague\u2019s work email"><select id="i-role"><option value="staff">Staff</option><option value="billing">Billing</option><option value="admin">Admin</option></select><button id="i-go">Send invitation</button><p class="mut">They sign up at this page with that exact email, verify it, and accept. Invitations are for one organisation only.</p></div>' : '');
+    $('view').innerHTML = '<div class="card"><h3>Team</h3><div id="tm">Loading\u2026</div></div>' + (isMgr() && S.org.status === 'verified' ? '<div class="card"><h3>Invite a colleague</h3><input id="i-em" type="email" placeholder="Colleague\u2019s work email"><select id="i-role"><option value="staff">Staff</option><option value="billing">Billing</option><option value="admin">Admin</option></select><button id="i-go">Create invitation</button><div id="i-share"></div><p class="mut">After creating it, send the message to your colleague by email or WhatsApp. They must use that exact email. Invitations are for one organisation only.</p></div>' : '');
     oref.collection('members').get().then(function (s) {
       $('tm').innerHTML = s.docs.map(function (d) { var m = d.data(); return '<div class="row"><span>' + esc(m.email) + '<small>' + esc(C.roles[m.role] || m.role) + '</small></span>' + (isMgr() && m.role !== 'owner' ? '<button class="bad" data-u="' + esc(d.id) + '">Remove</button>' : '') + '</div>'; }).join('');
       $('tm').querySelectorAll('button[data-u]').forEach(function (b) { b.onclick = function () { oref.collection('members').doc(b.getAttribute('data-u')).delete().then(function () { audit(S.orgId, 'Removed a team member'); team(); }).catch(function (e) { toast(msgOf(e)); }); }; });
     }).catch(function (e) { $('tm').textContent = msgOf(e); });
     if ($('i-go')) $('i-go').onclick = function () { var em = $('i-em').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em)) { toast('Enter a valid email.'); return; }
-      db.collection('partnerInvites').doc(em).set({ orgId: S.orgId, orgName: S.org.name, role: $('i-role').value, by: S.u.uid, at: Date.now() }).then(function () { audit(S.orgId, 'Invited a colleague as ' + $('i-role').value); toast('Invitation saved. Ask them to sign in with that email.'); $('i-em').value = ''; }).catch(function (e) { toast(msgOf(e)); }); };
+      var ref = db.collection('partnerInvites').doc(em), role = $('i-role').value, data = { orgId: S.orgId, orgName: S.org.name, role: role, by: S.u.uid, at: Date.now() };
+      // Inviting the same email again: an invitation cannot be edited, so replace it.
+      ref.set(data).catch(function (err) { return ref.delete().then(function () { return ref.set(data); }, function () { throw err; }); })
+        .then(function () { audit(S.orgId, 'Invited a colleague as ' + role); toast('Invitation created. Now send it to them.'); $('i-em').value = ''; shareInvite(em, role); }).catch(function (e) { toast(msgOf(e)); }); };
   }
   function integrations() {
     var oref = db.collection('partnerOrgs').doc(S.orgId), ok = isMgr() && S.org.status === 'verified';
