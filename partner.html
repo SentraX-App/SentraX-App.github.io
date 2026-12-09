@@ -80,6 +80,7 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script src="b2b-config.js"></script>
+<script src="delivery-core.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -188,17 +189,19 @@
       if (S.org && C.documents && C.documents[S.org.type]) tabs.splice(1, 0, ['documents', 'Documents']);
       if (S.org && S.org.type === 'pharmacy') tabs.splice(1, 0, ['pharmacy', 'Pharmacy']);
       if (S.org && S.org.type === 'lab') tabs.splice(1, 0, ['lab', 'Lab & home visits']);
+      if (S.org && S.org.type === 'logistics') tabs = [['deliveries', 'Deliveries'], ['company', 'Company & pricing'], ['team', 'Team'], ['activity', 'Activity']];
       if (S.admin) tabs.push(['review', 'Review']);
       $('tabs').innerHTML = tabs.map(function (t) { return '<button class="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
       document.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-t')); }; });
       // Admin shortcuts: payments and creator links live in the staff dashboard (same Sentra-X login on this address).
       if (S.admin) $('tabs').insertAdjacentHTML('beforeend', '<a class="tab" href="doctor.html#pay" style="text-decoration:none">Payments</a><a class="tab" href="doctor.html#cre" style="text-decoration:none">Creators</a>');
-      var hashTab = (location.hash || '').replace('#', ''), startTab = S.org ? (tabs.some(function (t) { return t[0] === hashTab; }) ? hashTab : 'overview') : 'review';
+      var hashTab = (location.hash || '').replace('#', ''), startTab = S.org ? (tabs.some(function (t) { return t[0] === hashTab; }) ? hashTab : (S.org.type === 'logistics' ? 'deliveries' : 'overview')) : 'review';
       go(startTab);
       settleIntent();
     });
   }
-  function go(t) { S.tab = t; document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); }); ({ overview: overview, pharmacy: pharmacy, lab: lab, documents: documents, team: team, integrations: integrations, billing: billing, activity: activity, review: review })[t](); }
+  var LIVE = null;   // live listener of the tab that is open (closed when you move to another tab)
+  function go(t) { if (LIVE) { try { LIVE(); } catch (e) { /* ignore */ } LIVE = null; } S.tab = t; document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); }); ({ overview: overview, deliveries: deliveries, company: company, pharmacy: pharmacy, lab: lab, documents: documents, team: team, integrations: integrations, billing: billing, activity: activity, review: review })[t](); }
   function isMgr() { return S.role === 'owner' || S.role === 'admin'; }
 
   /* ---- register / accept invite ---- */
@@ -206,7 +209,7 @@
     $('view').innerHTML = '<div class="card"><h3>Register your organisation</h3><p class="mut">Registration is reviewed by the Sentra-X team against your licence. Nothing goes live and no records are shared until you are verified.</p>' +
       '<select id="r-type"><option value="">Organisation type</option>' + Object.keys(C.types).map(function (k) { return '<option value="' + k + '">' + esc(C.types[k]) + '</option>'; }).join('') + '</select><div id="r-docs" class="mut" style="margin:-4px 0 10px"></div>' +
       '<input id="r-name" placeholder="Organisation name" maxlength="120"><input id="r-reg" placeholder="Licence or registration number" maxlength="60"><input id="r-regr" placeholder="Regulator (for example MDCN, PCN, state health ministry, MLSCN, NHIA)" maxlength="80">' +
-      '<input id="r-state" placeholder="State" maxlength="40"><input id="r-addr" placeholder="Address" maxlength="200"><input id="r-cn" placeholder="Contact person" maxlength="80"><input id="r-ph" type="tel" placeholder="Phone" maxlength="30">' +
+      '<input id="r-state" placeholder="State" maxlength="40"><input id="r-addr" placeholder="Address" maxlength="200"><input id="r-cn" placeholder="Contact person" maxlength="80"><input id="r-ph" type="tel" placeholder="Phone" maxlength="30"><input id="r-tin" placeholder="Company TIN (tax identification number)" maxlength="40" hidden>' +
       '<div id="r-plan" class="pilotnote" hidden></div><input id="r-mem" type="number" min="1" placeholder="Expected number of enrolled members" hidden>' +
       '<button id="r-go">Submit for verification</button><div class="err" id="r-err"></div></div>';
     function planNote() {
@@ -214,17 +217,23 @@
       $('r-plan').hidden = !fits; if (fits) $('r-plan').innerHTML = 'Your chosen plan: <b>' + esc(P.name) + '</b>. We send the request as soon as you register. It does not charge you; the Sentra-X team confirms terms and sends an invoice.';
       $('r-mem').hidden = !(fits && t === 'hmo' && pl !== 'enterprise');
     }
-    $('r-type').onchange = function () { var ds = (C.documents || {})[$('r-type').value]; $('r-docs').innerHTML = ds ? 'After you register you will upload: ' + ds.map(function (d) { return esc(d.name); }).join(', ') + '.' : ''; planNote(); };
+    function lgFields() {
+      var lg = $('r-type').value === 'logistics'; $('r-tin').hidden = !lg;
+      $('r-reg').placeholder = lg ? 'CAC registration number (for example RC1234567)' : 'Licence or registration number';
+      if (lg && !$('r-regr').value) $('r-regr').value = 'CAC'; if (lg && !$('r-state').value) $('r-state').value = 'Bayelsa';
+    }
+    $('r-type').onchange = function () { var ds = (C.documents || {})[$('r-type').value]; $('r-docs').innerHTML = ds ? 'After you register you will upload: ' + ds.map(function (d) { return esc(d.name); }).join(', ') + '.' : ''; planNote(); lgFields(); };
     if (INTENT && INTENT.type) { $('r-type').value = INTENT.type; $('r-type').onchange(); }
     $('r-go').onclick = function () {
       var d = { name: $('r-name').value.trim(), type: $('r-type').value, regNo: $('r-reg').value.trim(), regulator: $('r-regr').value.trim(), state: $('r-state').value.trim(), address: $('r-addr').value.trim(), phone: $('r-ph').value.trim(), contactName: $('r-cn').value.trim(), contactEmail: S.u.email.toLowerCase(), ownerUid: S.u.uid, status: 'pending', at: Date.now() };
       if (!d.type || d.name.length < 2 || d.regNo.length < 3) { $('r-err').textContent = 'Choose a type and enter the name and licence number.'; return; }
+      var tin = $('r-tin').value.trim(); if (d.type === 'logistics' && tin.length < 5) { $('r-err').textContent = 'Enter your company TIN.'; return; }
       $('r-go').disabled = true; var ref = db.collection('partnerOrgs').doc(), b = db.batch();
       b.set(ref, d); b.set(ref.collection('members').doc(S.u.uid), { uid: S.u.uid, role: 'owner', email: S.u.email.toLowerCase(), name: d.contactName, at: Date.now() }); b.set(db.collection('partnerUsers').doc(S.u.uid), { orgId: ref.id, role: 'owner' });
       var wantPlan = INTENT && INTENT.plan && C.plans[INTENT.plan] && (C.plans[INTENT.plan].seg === d.type || C.plans[INTENT.plan].seg === 'all') ? INTENT.plan : '';
       var mem = Math.max(0, parseInt($('r-mem').value, 10) || 0);
       if (wantPlan && d.type === 'hmo' && wantPlan !== 'enterprise' && !mem) { $('r-go').disabled = false; $('r-err').textContent = 'Enter the expected number of enrolled members for your plan.'; return; }
-      refreshAuth().then(function () { return healStale(S.u.uid); }).then(function (st) { if (st === 'linked') throw { code: 'x-linked' }; return b.commit(); }).then(function () {
+      refreshAuth().then(function () { return healStale(S.u.uid); }).then(function (st) { if (st === 'linked') throw { code: 'x-linked' }; return b.commit(); }).then(function () { return d.type === 'logistics' ? ref.collection('logisticsPrivate').doc('kyc').set({ cac: d.regNo, tin: tin, updatedAt: Date.now() }).catch(function () { /* can be entered again in Company & pricing */ }) : null; }).then(function () {
         audit(ref.id, 'Organisation registered');
         if (!wantPlan) { boot(); return; }
         INTENT.members = mem; saveIntent();
@@ -352,11 +361,12 @@
   /* ---- patient-app listing ----
      A verified pharmacy, lab, hospital or clinic is shown to patients automatically. Before, nothing appeared until someone opened the
      Pharmacy or Lab tab and pressed Save listing, so a verified organisation could stay invisible. Existing listings are never overwritten. */
-  var LIST_COL = { pharmacy: 'pharmacyListings', lab: 'labListings', hospital: 'facilityListings', clinic: 'facilityListings' };
+  var LIST_COL = { logistics: 'logisticsListings', pharmacy: 'pharmacyListings', lab: 'labListings', hospital: 'facilityListings', clinic: 'facilityListings' };
   function listingDefaults(o) {
     var b = { name: o.name, state: String(o.state || '').slice(0, 40), address: String(o.address || '').slice(0, 200), phone: String(o.phone || '').slice(0, 30), hours: '', active: true, updatedAt: Date.now() };
     if (o.type === 'pharmacy') { b.acceptsRefills = true; b.meds = []; }
     else if (o.type === 'lab') { b.homeCollection = false; b.homeFee = ''; b.tests = []; }
+    else if (o.type === 'logistics') { b.riderCount = 0; b.tiers = []; }
     else b.type = o.type;
     return b;
   }
@@ -448,15 +458,141 @@
       }
       draw();
     }).catch(function (e) { $('pl').textContent = msgOf(e); });
-    db.collection('refillRequests').where('orgId', '==', S.orgId).get().then(function (s) {
+    Promise.all([db.collection('refillRequests').where('orgId', '==', S.orgId).get(), loadLogistics(), loadSentDeliveries()]).then(function (all) {
+      var s = all[0], LG = all[1], DS = all[2];
       var rows = s.docs.map(function (d) { return { id: d.id, d: d.data() }; }).sort(function (a, b) { return (b.d.at || 0) - (a.d.at || 0); }).slice(0, 60);
-      $('rr').innerHTML = rows.length ? rows.map(function (r) { var x = r.d, open = x.status === 'new' || x.status === 'seen' || x.status === 'ready';
+      $('rr').innerHTML = rows.length ? rows.map(function (r) { if (r.d.fulfil === 'delivery') return dRow(r); var x = r.d, open = x.status === 'new' || x.status === 'seen' || x.status === 'ready';
         return '<div class="row"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.patientName || 'Patient') + (x.phone ? ' \u00B7 ' + esc(x.phone) : '') + ' \u00B7 ' + dd(x.at) + (x.note ? '<br>' + esc(x.note) : '') + (x.reply ? '<br>You replied: ' + esc(x.reply) : '') + '</small></span><span>' + '<span class="chip ' + (x.status === 'ready' || x.status === 'collected' ? 'g' : (x.status === 'unavailable' || x.status === 'cancelled' ? 'r' : 'a')) + '">' + esc(x.status) + '</span>' +
           (open ? ' <button class="ok" data-rr="' + r.id + '" data-st="ready">Ready for pickup</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available</button>' + (x.status === 'ready' ? ' <button class="ghost" data-rr="' + r.id + '" data-st="collected">Collected</button>' : '') : '') + '</span></div>'; }).join('') : '<p class="mut">No refill requests yet. They appear here as soon as a patient sends one.</p>';
       document.querySelectorAll('button[data-rr]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-st'); b.disabled = true;
         db.collection('refillRequests').doc(b.getAttribute('data-rr')).update({ status: st, reply: st === 'ready' ? 'Ready for pickup' : (st === 'unavailable' ? 'Not available right now. Please call us.' : 'Collected'), updatedAt: Date.now() })
           .then(function () { audit(S.orgId, 'Refill request ' + st); pharmacy(); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
+      bindDelivery(); verifyAll();
+
+      /* ---- delivery orders: price, payment check, hand to rider ---- */
+      var RSTAT = { new: 'New', seen: 'Seen', quoted: 'Waiting for payment', paid: 'Paid', preparing: 'Preparing', dispatched: 'With delivery', unavailable: 'Not available', cancelled: 'Cancelled', collected: 'Collected' };
+      function dRow(r) {
+        var x = r.d, id = r.id, st = x.status, d = DS[id], isOpen = st === 'new' || st === 'seen' || st === 'quoted';
+        var lab = st === 'dispatched' && d ? (SXD.DSTAT[d.status] || d.status) : (RSTAT[st] || st), tone = st === 'unavailable' || st === 'cancelled' || (d && d.status === 'failed') ? 'r' : (st === 'paid' || st === 'preparing' || st === 'dispatched' || st === 'collected' ? 'g' : 'a');
+        var h = '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:220px"><b>' + esc(x.medName) + '</b> <span class="chip">Delivery</span><small>' + esc(x.patientName || 'Patient') + (x.phone ? ' \u00B7 ' + esc(x.phone) : '') + ' \u00B7 ' + dd(x.at) + (x.note ? '<br>' + esc(x.note) : '') + '<br>Deliver to: ' + esc(x.zone || '') + ', ' + esc(x.delAddress || '') + '</small></span><span style="text-align:right"><span class="chip ' + (tone === 'g' ? 'g' : (tone === 'r' ? 'r' : 'a')) + '">' + esc(lab) + '</span></span></div>';
+        var b = '';
+        if (isOpen) {
+          var o = SXD.options(LG, x.zone);
+          b = o.length ? '<div class="card" style="margin:6px 0 10px"><p class="mut" style="margin:0 0 6px">' + (st === 'quoted' ? 'Price sent. The patient has not paid yet. You can change it.' : 'Check stock, then send the exact price. The patient pays online before you prepare anything.') + '</p><input type="number" min="1" data-qi="' + id + '" placeholder="Total price of the medicine (\u20A6)" value="' + esc(x.itemsTotal || '') + '"><select data-qc="' + id + '">' + o.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === x.logisticsOrgId ? ' selected' : '') + '>' + esc(c.x.name) + ' \u00B7 delivery ' + fmt(c.fee) + '</option>'; }).join('') + '</select><button class="ok" data-qs="' + id + '">Send price to patient</button> <button class="ghost" data-qu="' + id + '">Not available</button></div>'
+            : '<div class="card" style="margin:6px 0 10px"><p class="warn" style="margin:0 0 8px">No delivery company serves ' + esc(x.zone || 'this area') + ' yet. Call the patient to arrange pickup.</p><button class="ghost" data-qu="' + id + '">Not available</button></div>';
+        } else if (st === 'paid' || st === 'preparing') {
+          b = '<div class="card" style="margin:6px 0 10px"><p style="margin:0 0 6px"><b>' + fmt(x.totalDue) + '</b> paid by the patient <span class="mut">(medicine ' + fmt(x.itemsTotal) + ' + delivery ' + fmt(x.deliveryFee) + ' to ' + esc(x.logisticsName || 'the delivery company') + ')</span></p><p class="mut" data-pv="' + id + '" style="margin:0 0 8px">Checking the payment with Paystack\u2026</p>' +
+            (st === 'paid' ? '<button class="ok" data-dp="' + id + '" disabled>Start preparing</button>' : '<button class="ok" data-dh="' + id + '" disabled>Packed: hand to ' + esc(x.logisticsName || 'rider') + '</button>') + '</div>';
+        } else if (st === 'dispatched') {
+          b = '<div class="mut" style="margin:0 0 10px;font-size:13px">' + esc(x.logisticsName || '') + (d && d.riderName ? ' \u00B7 rider ' + esc(d.riderName) : '') + (d ? ' \u00B7 ' + esc(SXD.DSTAT[d.status] || d.status) : '') + '</div>';
+        }
+        return h + b;
+      }
+      function setOrder(id, data, msg) { data.updatedAt = Date.now(); return db.collection('refillRequests').doc(id).update(data).then(function () { audit(S.orgId, msg); pharmacy(); }); }
+      function bindDelivery() {
+        document.querySelectorAll('button[data-qs]').forEach(function (b) { b.onclick = function () {
+          var id = b.getAttribute('data-qs'), amt = parseInt(document.querySelector('[data-qi="' + id + '"]').value, 10) || 0, cid = document.querySelector('[data-qc="' + id + '"]').value, x = rows.filter(function (q) { return q.id === id; })[0].d;
+          var c = SXD.options(LG, x.zone).filter(function (o) { return o.id === cid; })[0];
+          if (amt < 1) { toast('Enter the price of the medicine.'); return; } if (!c) { toast('Choose a delivery company.'); return; }
+          b.disabled = true; setOrder(id, { status: 'quoted', itemsTotal: amt, deliveryFee: c.fee, totalDue: amt + c.fee, logisticsOrgId: c.id, logisticsName: c.x.name, reply: 'Price sent. Pay to confirm your order.' }, 'Sent a price for a delivery order').then(function () { toast('Price sent. The patient can pay now.'); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); });
+        }; });
+        document.querySelectorAll('button[data-qu]').forEach(function (b) { b.onclick = function () { b.disabled = true; setOrder(b.getAttribute('data-qu'), { status: 'unavailable', reply: 'Not available right now. Please call us.' }, 'Order not available').catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
+        document.querySelectorAll('button[data-dp]').forEach(function (b) { b.onclick = function () { b.disabled = true; setOrder(b.getAttribute('data-dp'), { status: 'preparing', reply: 'Preparing your order' }, 'Started preparing a delivery order').catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
+        document.querySelectorAll('button[data-dh]').forEach(function (b) { b.onclick = function () {
+          var id = b.getAttribute('data-dh'), x = rows.filter(function (q) { return q.id === id; })[0].d; b.disabled = true;
+          var make = DS[id] ? Promise.resolve() : db.collection('deliveries').doc('pharmacy_' + id).set({ source: 'pharmacy', sourceId: id, kind: 'medicine', patientUid: x.patientUid, patientName: x.patientName || '', phone: x.phone || '', pickName: S.org.name, pickAddress: S.org.address || '', pickPhone: S.org.phone || '', dropName: x.patientName || '', dropAddress: x.delAddress || '', dropPhone: x.phone || '', zone: x.zone || '', fromOrgId: S.orgId, fromName: S.org.name, logisticsOrgId: x.logisticsOrgId, logisticsName: x.logisticsName || '', fee: x.deliveryFee, payStatus: 'paid', item: x.medName, status: 'assigned', riderName: '', riderPhone: '', at: Date.now(), updatedAt: Date.now() });
+          make.then(function () { return setOrder(id, { status: 'dispatched', reply: 'Handed to ' + (x.logisticsName || 'the delivery company') }, 'Handed an order to ' + (x.logisticsName || 'delivery')); }).then(function () { toast('Handed over. ' + (x.logisticsName || 'The delivery company') + ' has the job.'); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); });
+        }; });
+      }
+      // The patient's phone only claims it paid. Sentra-X's server asks Paystack, and only a confirmed payment unlocks the next step.
+      function verifyAll() {
+        rows.forEach(function (r) {
+          var x = r.d; if (x.fulfil !== 'delivery' || !(x.status === 'paid' || x.status === 'preparing')) return;
+          var el = document.querySelector('[data-pv="' + r.id + '"]'), bt = document.querySelector('button[data-dp="' + r.id + '"],button[data-dh="' + r.id + '"]'); if (!el) return;
+          SXD.verifyPayment(S.u, x.payRef).then(function (v) {
+            if (v && v.ok && v.paid && Number(v.amount) === Number(x.totalDue)) { el.innerHTML = '<span style="color:#6ee7b7">\u2713 Payment confirmed by Paystack (' + fmt(v.amount) + ')</span>'; if (bt) bt.disabled = false; }
+            else if (v && v.ok && v.paid) el.innerHTML = '<span style="color:#fecaca">The amount paid (' + fmt(v.amount) + ') does not match the price. Do not prepare. Contact Sentra-X.</span>';
+            else if (v && v.ok) el.innerHTML = '<span style="color:#fecaca">Paystack has not confirmed this payment. Do not prepare yet.</span>';
+            else if (v && v.error === 'not_configured') el.innerHTML = '<span style="color:#fde68a">Payment confirmation is not switched on yet. Contact Sentra-X before preparing.</span>';
+            else el.innerHTML = '<span style="color:#fde68a">Could not check the payment just now. Reload this page in a moment.</span>';
+          });
+        });
+      }
     }).catch(function (e) { $('rr').textContent = msgOf(e); });
+  }
+  function loadLogistics() { return db.collection('logisticsListings').where('active', '==', true).get().then(function (s) { return s.docs.map(function (d) { return { id: d.id, x: d.data() }; }); }).catch(function () { return []; }); }
+  function loadSentDeliveries() { return db.collection('deliveries').where('fromOrgId', '==', S.orgId).get().then(function (s) { var m = {}; s.docs.forEach(function (d) { m[d.data().sourceId] = d.data(); }); return m; }).catch(function () { return {}; }); }
+
+  /* ---- logistics company dashboard: jobs from pharmacies, labs and the marketplace ---- */
+  function deliveries() {
+    var ver = S.org.status === 'verified', pref = db.collection('partnerOrgs').doc(S.orgId).collection('logisticsPrivate');
+    $('view').innerHTML = '<div class="tiles" id="dl-t"></div>' + (ver ? '' : '<p class="warn">Your company goes live once the Sentra-X team has verified your CAC and TIN. You can set up your riders and prices now under Company &amp; pricing.</p>') + '<div class="card"><h3>Deliveries</h3><p class="mut">Orders that need a rider appear here the moment a pharmacy hands them over, a lab asks for a sample pickup, or a marketplace order is paid. Update each step so the patient can follow it.</p><div id="dl">Loading\u2026</div></div>';
+    Promise.all([db.collection('logisticsListings').doc(S.orgId).get().catch(function () { return null; }), pref.doc('riders').get().catch(function () { return null; })]).then(function (r) {
+      var MY = r[0] && r[0].exists ? r[0].data() : null, RID = r[1] && r[1].exists ? (r[1].data().list || []).filter(function (x) { return x && x.a !== false; }) : [];
+      var SRC = { pharmacy: 'Medicine', lab: 'Lab sample', marketplace: 'Marketplace order' };
+      function feeOf(d) { return d.fee > 0 ? d.fee : (SXD.feeFor(MY, d.zone) || 0); }
+      function tel(p) { return p ? ' <a href="tel:' + esc(String(p).replace(/[^0-9+]/g, '')) + '" style="color:var(--blue2)">' + esc(p) + '</a>' : ''; }
+      LIVE = db.collection('deliveries').where('logisticsOrgId', '==', S.orgId).onSnapshot(function (s) {
+        var rows = s.docs.map(function (d) { return { id: d.id, d: d.data() }; }).sort(function (a, b) { return (b.d.at || 0) - (a.d.at || 0); }).slice(0, 100);
+        var nNew = rows.filter(function (q) { return q.d.status === 'assigned'; }).length, nRun = rows.filter(function (q) { return ['accepted', 'picked_up', 'on_the_way'].indexOf(q.d.status) > -1; }).length, done = rows.filter(function (q) { return q.d.status === 'delivered'; });
+        $('dl-t').innerHTML = tile('New jobs', nNew, 'waiting for a rider') + tile('On the road', nRun, 'in progress') + tile('Delivered', done.length, 'completed') + tile('Delivery fees', fmt(done.reduce(function (t, q) { return t + feeOf(q.d); }, 0)), 'on delivered jobs');
+        $('dl').innerHTML = rows.length ? rows.map(function (q) {
+          var d = q.d, id = q.id, tone = d.status === 'delivered' ? 'g' : (d.status === 'failed' ? 'r' : 'a'), act = '';
+          if (ver && d.status !== 'delivered') {
+            if (d.status === 'assigned') act = (RID.length ? '<select data-rs="' + id + '">' + RID.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + '</option>'; }).join('') + '</select>' : '<input data-rn="' + id + '" placeholder="Rider name" maxlength="60"><input data-rp="' + id + '" type="tel" placeholder="Rider phone" maxlength="30">') + '<button class="ok" data-ds="accepted" data-id="' + id + '">Accept and assign rider</button>';
+            else if (d.status === 'accepted') act = '<button class="ok" data-ds="picked_up" data-id="' + id + '">Picked up</button>';
+            else if (d.status === 'picked_up') act = '<button class="ok" data-ds="on_the_way" data-id="' + id + '">On the way</button>';
+            else act = '<button class="ok" data-ds="delivered" data-id="' + id + '">Delivered</button>' + (d.status === 'on_the_way' ? ' <button class="bad" data-ds="failed" data-id="' + id + '">Problem</button>' : '');
+          }
+          return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:230px"><b>' + esc(SRC[d.source] || 'Delivery') + ': ' + esc(d.item || '') + '</b><small>From: ' + esc(d.pickName || '') + ', ' + esc(d.pickAddress || '') + tel(d.pickPhone) + '<br>To: ' + esc(d.dropName || '') + ', ' + esc(d.dropAddress || '') + tel(d.dropPhone) + '<br>' + esc(d.zone || '') + ' \u00B7 Fee ' + fmt(feeOf(d)) + (d.payStatus === 'billed' ? ' (billed to the lab)' : (d.payStatus === 'paid' ? ' (paid by the patient)' : ' (paid by Sentra-X)')) + (d.riderName ? '<br>Rider: ' + esc(d.riderName) + tel(d.riderPhone) : '') + '</small></span><span style="text-align:right"><span class="chip ' + tone + '">' + esc(SXD.DSTAT[d.status] || d.status) + '</span>' + (act ? '<br>' + act : '') + '</span></div>';
+        }).join('') : '<p class="mut">No deliveries yet. They appear here as soon as one is sent to you.</p>';
+        document.querySelectorAll('button[data-ds]').forEach(function (b) { b.onclick = function () {
+          var id = b.getAttribute('data-id'), st = b.getAttribute('data-ds'), cur = rows.filter(function (q) { return q.id === id; })[0].d, rn = cur.riderName || '', rp = cur.riderPhone || '';
+          if (st === 'accepted') {
+            var sel = document.querySelector('[data-rs="' + id + '"]');
+            if (sel) { var rd = RID[+sel.value]; rn = rd.n; rp = rd.p || ''; } else { rn = (document.querySelector('[data-rn="' + id + '"]').value || '').trim(); rp = (document.querySelector('[data-rp="' + id + '"]').value || '').trim(); }
+            if (!rn) { toast('Choose or type the rider.'); return; }
+          }
+          if (st === 'failed' && !window.confirm('Mark this delivery as a problem? The patient and sender will be told.')) return;
+          b.disabled = true;
+          db.collection('deliveries').doc(id).update({ status: st, riderName: rn.slice(0, 60), riderPhone: rp.slice(0, 30), updatedAt: Date.now() }).then(function () { audit(S.orgId, 'Delivery ' + st); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); });
+        }; });
+      }, function (e) { $('dl').textContent = msgOf(e); });
+    });
+  }
+
+  /* ---- logistics company profile: name, location, riders, Bayelsa price tiers, CAC and TIN ---- */
+  function company() {
+    var ver = S.org.status === 'verified', mgr = isMgr(), dis = mgr ? '' : ' disabled', oref = db.collection('partnerOrgs').doc(S.orgId), lref = db.collection('logisticsListings').doc(S.orgId), pref = oref.collection('logisticsPrivate');
+    $('view').innerHTML = '<div class="card"><h3>Your company</h3><div id="cp">Loading\u2026</div></div>';
+    Promise.all([lref.get().catch(function () { return null; }), pref.doc('kyc').get().catch(function () { return null; }), pref.doc('riders').get().catch(function () { return null; })]).then(function (r) {
+      var L = r[0] && r[0].exists ? r[0].data() : { state: S.org.state || 'Bayelsa', address: S.org.address || '', phone: S.org.phone || '', hours: '', tiers: [] };
+      var K = r[1] && r[1].exists ? r[1].data() : { cac: S.org.regNo || '', tin: '' }, riders = r[2] && r[2].exists ? (r[2].data().list || []).slice(0, 200) : [], T = {};
+      (L.tiers || []).forEach(function (t) { T[t.z] = t.f; });
+      function riderRows() { return riders.length ? riders.map(function (x, i) { return '<div class="row"><span>' + esc(x.n) + '<small>' + esc(x.p || '') + '</small></span>' + (mgr ? '<span><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-ra="' + i + '" style="width:auto;margin:0"' + (x.a !== false ? ' checked' : '') + '> Active</label> <button class="bad" data-rx="' + i + '">Remove</button></span>' : '') + '</div>'; }).join('') : '<p class="mut">No riders added yet. Add at least one so patients can be offered your delivery.</p>'; }
+      function counts() { var a = riders.filter(function (x) { return x.a !== false; }).length; return tile('Riders', a, 'active of ' + riders.length) + tile('Areas priced', SXD.ZONES.filter(function (z) { return T[z] > 0; }).length + ' of ' + SXD.ZONES.length, 'in Bayelsa') + tile('Status', ver ? 'Verified' : 'Pending', ver ? (L.active === false ? 'hidden' : 'visible to patients') : 'awaiting verification'); }
+      function bindR() {
+        document.querySelectorAll('input[data-ra]').forEach(function (c) { c.onchange = function () { riders[+c.getAttribute('data-ra')].a = c.checked; $('cp-t').innerHTML = counts(); }; });
+        document.querySelectorAll('button[data-rx]').forEach(function (b) { b.onclick = function () { riders.splice(+b.getAttribute('data-rx'), 1); $('rd').innerHTML = riderRows(); $('cp-t').innerHTML = counts(); bindR(); }; });
+      }
+      $('cp').innerHTML = '<div class="tiles" id="cp-t">' + counts() + '</div>' + (ver ? '' : '<p class="warn">Patients see your company once the Sentra-X team has verified your CAC and TIN. You can fill everything in now.</p>') +
+        '<h3 style="margin:14px 0 6px">Company</h3><label class="mut">Company name</label><input value="' + esc(S.org.name) + '" disabled><label class="mut">Location (head office address)</label><input id="c-addr" maxlength="200" value="' + esc(L.address) + '"' + dis + '><input id="c-state" placeholder="State" maxlength="40" value="' + esc(L.state) + '"' + dis + '><input id="c-phone" type="tel" placeholder="Dispatch phone" maxlength="30" value="' + esc(L.phone) + '"' + dis + '><input id="c-hours" placeholder="Working hours, e.g. Mon to Sat 8am to 7pm" maxlength="120" value="' + esc(L.hours || '') + '"' + dis + '>' +
+        '<h3 style="margin:14px 0 6px">Registration</h3><label class="mut">CAC registration number</label><input id="c-cac" maxlength="40" value="' + esc(K.cac || S.org.regNo || '') + '"' + dis + '><label class="mut">Company TIN</label><input id="c-tin" maxlength="40" value="' + esc(K.tin || '') + '"' + dis + '><p class="mut" style="font-size:12.5px">Only your team and Sentra-X can see these. Patients and pharmacies never do.</p>' +
+        '<h3 style="margin:14px 0 6px">Riders</h3><div id="rd">' + riderRows() + '</div>' + (mgr ? '<div class="row" style="border:0"><input id="rd-n" placeholder="Rider name" maxlength="60" style="flex:2"><input id="rd-p" type="tel" placeholder="Phone" maxlength="30" style="flex:2"><button class="ghost" id="rd-add">Add</button></div><p class="mut" style="font-size:12.5px">Patients see only how many riders you have, never their phone numbers. The patient sees a rider\u2019s name and phone only while that rider is bringing their order.</p>' : '') +
+        '<h3 style="margin:14px 0 6px">Delivery prices across Bayelsa</h3><p class="mut" style="margin:0 0 6px">One price per area, in naira. Leave an area empty if you do not deliver there.</p>' + SXD.ZONES.map(function (z, i) { return '<div class="row"><span>' + esc(z) + '</span><input id="tf-' + i + '" type="number" min="0" placeholder="\u20A6" value="' + esc(T[z] || '') + '" style="width:130px;margin:0"' + dis + '></div>'; }).join('') +
+        (mgr ? '<button id="c-save" style="margin-top:12px">Save</button>' : '<p class="mut">Only owners and admins can change these details.</p>');
+      bindR();
+      if (!mgr) return;
+      $('rd-add').onclick = function () { var n = $('rd-n').value.trim(); if (n.length < 2) { toast('Type the rider\u2019s name.'); return; } if (riders.length >= 200) { toast('You can add up to 200 riders.'); return; } riders.push({ n: n.slice(0, 60), p: $('rd-p').value.trim().slice(0, 30), a: true }); $('rd-n').value = ''; $('rd-p').value = ''; $('rd').innerHTML = riderRows(); $('cp-t').innerHTML = counts(); bindR(); };
+      $('c-save').onclick = function () {
+        var tiers = SXD.ZONES.map(function (z, i) { return { z: z, f: Math.max(0, Math.min(100000, parseInt($('tf-' + i).value, 10) || 0)) }; }).filter(function (t) { return t.f > 0; }), now = Date.now(), cac = $('c-cac').value.trim(), tin = $('c-tin').value.trim();
+        if (cac.length < 3 || tin.length < 5) { toast('Enter your CAC number and TIN.'); return; }
+        $('c-save').disabled = true;
+        pref.doc('riders').set({ list: riders, updatedAt: now }).then(function () { return pref.doc('kyc').set({ cac: cac, tin: tin, updatedAt: now }); })
+          .then(function () { return ver ? lref.set({ name: S.org.name, state: $('c-state').value.trim(), address: $('c-addr').value.trim(), phone: $('c-phone').value.trim(), hours: $('c-hours').value.trim(), riderCount: riders.filter(function (x) { return x.a !== false; }).length, tiers: tiers, active: true, updatedAt: now }) : null; })
+          .then(function () { audit(S.orgId, 'Saved company profile'); toast(ver ? 'Saved. Patients and pharmacies can now offer your delivery.' : 'Saved. Your prices go live once you are verified.'); company(); }).catch(function (e) { $('c-save').disabled = false; toast(msgOf(e)); });
+      };
+    });
   }
 
   /* ---- lab: listing, test menu, home collection and results ---- */
@@ -484,16 +620,30 @@
       }
       draw();
     }).catch(function (e) { $('ll').textContent = msgOf(e); });
-    db.collection('labRequests').where('labOrgId', '==', S.orgId).get().then(function (s) {
+    Promise.all([db.collection('labRequests').where('labOrgId', '==', S.orgId).get(), loadLogistics(), loadSentDeliveries()]).then(function (all) {
+      var s = all[0], LG = all[1], DS = all[2];
       var rows = s.docs.map(function (d) { return { id: d.id, d: d.data() }; }).sort(function (a, b) { return (b.d.at || 0) - (a.d.at || 0); }).slice(0, 60);
       $('lr').innerHTML = rows.length ? rows.map(function (r) { var x = r.d, live = x.status === 'requested' || x.status === 'scheduled' || x.status === 'collected';
-        return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:210px"><b>' + esc(x.tests) + '</b><small>' + esc(x.patientName || 'Patient') + ' \u00B7 ' + esc(x.phone) + '<br>' + esc(x.address) + (x.preferredDate ? '<br>Preferred: ' + esc(x.preferredDate) : '') + (x.scheduledFor ? '<br>Collection: ' + esc(x.scheduledFor) : '') + (x.episodeId ? '<br>From a home-care team' : '') + '</small></span><span><span class="chip ' + (x.status === 'resulted' ? 'g' : (x.status === 'cancelled' ? 'r' : 'a')) + '">' + esc(x.status) + '</span>' +
-          (live ? '<br>' + (x.status === 'requested' ? '<button class="ghost" data-act="sched" data-id="' + r.id + '">Schedule</button> ' : '') + (x.status !== 'collected' ? '<button class="ghost" data-act="coll" data-id="' + r.id + '">Collected</button> ' : '') + '<button class="ok" data-act="res" data-id="' + r.id + '">Add results</button> <button class="bad" data-act="can" data-id="' + r.id + '">Cancel</button>' : '') + '</span></div><div data-rf="' + r.id + '"></div>'; }).join('') : '<p class="mut">No requests yet. They appear here as soon as one is sent.</p>';
+        return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:210px"><b>' + esc(x.tests) + '</b><small>' + esc(x.patientName || 'Patient') + ' \u00B7 ' + esc(x.phone) + '<br>' + esc(x.address) + (x.preferredDate ? '<br>Preferred: ' + esc(x.preferredDate) : '') + (x.scheduledFor ? '<br>Collection: ' + esc(x.scheduledFor) : '') + (x.episodeId ? '<br>From a home-care team' : '') + '</small></span><span><span class="chip ' + (x.status === 'resulted' ? 'g' : (x.status === 'cancelled' ? 'r' : 'a')) + '">' + esc(x.status) + '</span>' + (DS[r.id] ? '<br><small>Rider: ' + esc(SXD.DSTAT[DS[r.id].status] || DS[r.id].status) + ' \u00B7 ' + esc(DS[r.id].logisticsName) + '</small>' : '') +
+          (live ? '<br>' + (x.status === 'requested' ? '<button class="ghost" data-act="sched" data-id="' + r.id + '">Schedule</button> ' : '') + (x.status !== 'collected' ? '<button class="ghost" data-act="coll" data-id="' + r.id + '">Collected</button> ' : '') + (!DS[r.id] && LG.length ? '<button class="ghost" data-act="rider" data-id="' + r.id + '">Send rider</button> ' : '') + '<button class="ok" data-act="res" data-id="' + r.id + '">Add results</button> <button class="bad" data-act="can" data-id="' + r.id + '">Cancel</button>' : '') + '</span></div><div data-rf="' + r.id + '"></div>'; }).join('') : '<p class="mut">No requests yet. They appear here as soon as one is sent.</p>';
+      // A rider collects the sample from the patient's home and brings it to the lab. The delivery fee is billed to the lab.
+      function riderForm(id) {
+        var r = rows.filter(function (q) { return q.id === id; })[0], f = document.querySelector('[data-rf="' + id + '"]'); if (!r || !f) return;
+        f.innerHTML = '<div class="card"><p class="mut" style="margin:0 0 6px">A rider collects the sample from the patient and brings it to your lab. The delivery fee is billed to your lab.</p><select id="rz-' + id + '">' + SXD.ZONES.map(function (z) { return '<option>' + esc(z) + '</option>'; }).join('') + '</select><select id="rc-' + id + '"></select><button class="ok" id="rg-' + id + '">Request rider</button></div>';
+        function fill() { var o = SXD.options(LG, $('rz-' + id).value); $('rc-' + id).innerHTML = o.length ? o.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.x.name) + ' \u00B7 ' + fmt(c.fee) + '</option>'; }).join('') : '<option value="">No delivery company covers this area yet</option>'; }
+        fill(); $('rz-' + id).onchange = fill;
+        $('rg-' + id).onclick = function () {
+          var z = $('rz-' + id).value, c = SXD.options(LG, z).filter(function (o) { return o.id === $('rc-' + id).value; })[0], x = r.d; if (!c) { toast('Choose an area a delivery company serves.'); return; } this.disabled = true;
+          db.collection('deliveries').doc('lab_' + id).set({ source: 'lab', sourceId: id, kind: 'sample', patientUid: x.patientUid || '', patientName: x.patientName || '', phone: x.phone || '', pickName: x.patientName || 'Patient', pickAddress: x.address || '', pickPhone: x.phone || '', dropName: S.org.name, dropAddress: S.org.address || '', dropPhone: S.org.phone || '', zone: z, fromOrgId: S.orgId, fromName: S.org.name, logisticsOrgId: c.id, logisticsName: c.x.name, fee: c.fee, payStatus: 'billed', item: 'Sample: ' + String(x.tests || '').slice(0, 80), status: 'assigned', riderName: '', riderPhone: '', at: Date.now(), updatedAt: Date.now() })
+            .then(function () { audit(S.orgId, 'Requested a rider for a lab sample'); toast('Rider requested. ' + c.x.name + ' has the job.'); lab(); }).catch(function (e) { toast(msgOf(e)); });
+        };
+      }
       function upd(id, d) { d.updatedAt = Date.now(); return db.collection('labRequests').doc(id).update(d).then(function () { audit(S.orgId, 'Lab request ' + d.status); lab(); }).catch(function (e) { toast(msgOf(e)); }); }
       document.querySelectorAll('button[data-act]').forEach(function (b) { b.onclick = function () {
         var id = b.getAttribute('data-id'), a = b.getAttribute('data-act');
         if (a === 'sched') { var w = window.prompt('Collection day and time, for example Mon 9am'); if (w) upd(id, { status: 'scheduled', scheduledFor: w.slice(0, 60) }); }
         else if (a === 'coll') upd(id, { status: 'collected' });
+        else if (a === 'rider') { riderForm(id); }
         else if (a === 'can') { if (window.confirm('Cancel this request?')) upd(id, { status: 'cancelled' }); }
         else { var f = document.querySelector('[data-rf="' + id + '"]'); f.innerHTML = '<div class="card"><p class="mut" style="margin:0 0 6px">One result per line: <b>Test | Value | Unit | Reference range | H, L or N</b></p><textarea id="rs-' + id + '" rows="5" placeholder="Fasting glucose | 5.4 | mmol/L | 3.9-5.5 | N"></textarea><input id="rn-' + id + '" placeholder="Note for the patient (optional)" maxlength="200"><button class="ok" id="rb-' + id + '">Save results</button></div>';
           $('rb-' + id).onclick = function () { var res = $('rs-' + id).value.split('\n').map(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); return p[0] && p[1] ? { t: p[0].slice(0, 60), v: p[1].slice(0, 30), u: (p[2] || '').slice(0, 20), r: (p[3] || '').slice(0, 30), f: /^[HLN]$/i.test(p[4] || '') ? p[4].toUpperCase() : 'N' } : null; }).filter(Boolean).slice(0, 40); if (!res.length) { toast('Add at least one result line.'); return; }
@@ -612,6 +762,7 @@
         '<button class="ok" data-s="verified">Verify</button> <button class="bad" data-s="rejected">Reject</button> <button class="ghost" data-s="suspended">Suspend</button>' + (o.type === 'pharmacy' && o.status === 'verified' ? ' <button class="ghost" data-pioneer="1">Grant Pioneer (free)</button>' : '') + (LIST_COL[o.type] && o.status === 'verified' ? ' <button class="ok" data-publish="1">Show in patient app</button>' : '') +
         docsAdminHtml(o, dc) + '<h3 style="margin-top:16px">Plan requests</h3>' + (pr.length ? pr.map(function (d) { var p = d.data(); return '<div class="row"><span>' + esc((C.plans[p.plan] || {}).name || p.plan) + '<small>' + esc(p.billing) + (p.members ? ' \u00B7 ' + Number(p.members).toLocaleString('en-NG') + ' members' : '') + ' \u00B7 ' + dd(p.at) + '</small></span><span>' + chip(p.status) + (p.status === 'pending' ? abtn(d.id, p, false) : '') + '</span></div>'; }).join('') : '<p class="mut">None.</p>') +
         '<h3 style="margin-top:16px">Connections</h3>' + (ig.length ? ig.map(function (d) { var x = d.data(); return '<div class="row"><span>' + esc(x.kind) + '<small>' + esc(x.baseUrl || '') + ' \u00B7 ' + esc(x.note || '') + '</small></span><span>' + chip(x.status) + ' <select data-i="' + d.id + '" style="width:auto"><option value="">Set status</option><option>in review</option><option>sandbox</option><option>live</option><option>paused</option></select></span></div>'; }).join('') : '<p class="mut">None.</p>') + '</div>';
+      if (o.type === 'logistics') oref.collection('logisticsPrivate').doc('kyc').get().then(function (k) { var v = k.exists ? k.data() : {}; box.insertAdjacentHTML('beforeend', '<div class="card"><h3>Logistics registration</h3><p class="mut">CAC: <b>' + esc(v.cac || o.regNo) + '</b> \u00B7 TIN: <b>' + esc(v.tin || 'not provided') + '</b></p></div>'); }).catch(function () { /* not shown */ });
       box.querySelectorAll('button[data-publish]').forEach(function (b) { b.onclick = function () { b.disabled = true; publishListing(id, o, true).then(function (changed) { toast(changed ? 'Listed. Patients can now find ' + o.name + '.' : 'Already listed in the patient app.'); b.disabled = false; }).catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
       box.querySelectorAll('button[data-s]').forEach(function (b) { b.onclick = function () { var st = b.getAttribute('data-s'); var lack = st === 'verified' ? docsLacking(o, dc) : 0; if (lack && !window.confirm(lack + ' required document(s) are not verified yet. Verify the organisation anyway?')) return; oref.update({ status: st, verifiedAt: Date.now(), verifiedBy: S.u.uid }).catch(function () { return oref.update({ status: st }); }).then(function () { var lc = LIST_COL[o.type]; if (st !== 'verified') { if (lc) db.collection(lc).doc(id).update({ active: false }).catch(function () { /* no listing */ }); } else { publishListing(id, Object.assign({}, o, { status: 'verified' }), true).catch(function () { toast('Verified, but the patient-app listing could not be created. Use Show in patient app.'); }); } audit(id, 'Admin set status ' + st); review(); orgDetail(id); }).catch(function (e) { toast(msgOf(e)); }); }; });
       box.querySelectorAll('button[data-doc]').forEach(function (b) { b.onclick = function () {

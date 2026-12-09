@@ -61,6 +61,12 @@
   .mimg { width:56px; height:56px; flex:0 0 56px; object-fit:contain; border-radius:12px; background:#fff; border:1px solid var(--line); margin-right:12px; }
   .o-top .mimg { align-self:flex-start; } .drug summary .mimg { width:46px; height:46px; flex-basis:46px; margin-right:10px; }
   .call { display:inline-flex; align-items:center; min-height:44px; padding:8px 18px; border-radius:12px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); font-weight:700; text-decoration:none; }
+  .fopt { display:grid; gap:8px; margin:8px 0 4px; } .fopt label { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.04); cursor:pointer; } .fopt label.on { border-color:rgba(96,165,250,.7); background:rgba(59,130,246,.12); } .fopt input { width:auto; margin:3px 0 0; } .fopt b { display:block; font-size:15px; } .fopt small { display:block; color:var(--mut); font-size:12.5px; }
+  .est { font-size:13px; margin:2px 0 8px; } .est.ok { color:#6ee7b7; } .est.no { color:#fde68a; }
+  .ordc { padding:12px 0; border-bottom:1px solid var(--line); } .ordc:last-child { border-bottom:0; } .ordtop { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between; } .ordtop small { display:block; color:var(--mut); }
+  .quote { margin:10px 0 2px; padding:12px; border-radius:14px; border:1px solid rgba(96,165,250,.5); background:rgba(59,130,246,.1); } .quote .qr { display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:14px; } .quote .qt { border-top:1px solid var(--line); margin-top:6px; padding-top:8px; font-size:17px; font-weight:800; } .quote button { width:100%; margin-top:10px; min-height:48px; font-size:16px; background:linear-gradient(135deg,#10b981,#059669); }
+  .payv { font-size:13px; margin:8px 0 0; } .payv.ok { color:#6ee7b7; } .payv.wait { color:#fde68a; } .payv.bad { color:#fecaca; }
+  .sxn { position:fixed; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom,0)); z-index:50; padding:14px 16px; border-radius:16px; background:#065f46; border:1px solid #34d399; color:#ecfdf5; font-weight:700; box-shadow:0 10px 30px rgba(0,0,0,.5); } .sxn[hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -79,6 +85,7 @@
     <input id="q" type="search" placeholder="Search medicine, pharmacy or state" aria-label="Search medicines" style="margin-top:12px">
     <div id="pharm"><p class="mut">Loading&hellip;</p></div>
     <div class="sect">My orders</div>
+    <p class="mut" style="margin:-4px 0 6px;font-size:13px"><a href="deliveries.html" style="color:var(--blue2);font-weight:700">Track all my deliveries</a></p>
     <div id="reqs"><p class="mut">Loading&hellip;</p></div>
     <p class="note">Sentra-X does not diagnose anything. Prices and stock are reported by each pharmacy, so confirm with them before you travel. If you feel very unwell, call emergency services (112) or go to the nearest hospital.</p>
   </div>
@@ -86,7 +93,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://js.paystack.co/v2/inline.js"></script>
 <script src="care-favs.js"></script>
+<script src="delivery-core.js"></script>
 <script>
 (function () {
   'use strict';
@@ -99,14 +108,19 @@
   function isFav(id) { return FAVS.some(function (f) { return f.orgId === id; }); }
 
   var STK = { in: 'In stock', low: 'Running low', out: 'Out of stock' };
-  var STATUS_TXT = { new: 'Sent', seen: 'Seen by pharmacy', ready: 'Ready for pickup', unavailable: 'Not available', collected: 'Collected', cancelled: 'Cancelled' };
-  function stColor(s) { return s === 'ready' || s === 'collected' ? 'g' : (s === 'unavailable' || s === 'cancelled' ? 'r' : 'a'); }
-  var LIST = [], ROWS = [];
+  var STATUS_TXT = { new: 'Sent', seen: 'Seen by pharmacy', ready: 'Ready for pickup', unavailable: 'Not available', collected: 'Collected', cancelled: 'Cancelled', quoted: 'Price ready', paid: 'Paid', preparing: 'Preparing', dispatched: 'On its way' };
+  function stColor(s) { return s === 'ready' || s === 'collected' || s === 'paid' || s === 'preparing' || s === 'dispatched' ? 'g' : (s === 'unavailable' || s === 'cancelled' ? 'r' : 'a'); }
+  var LIST = [], ROWS = [], LOG = [];
 
   auth.onAuthStateChanged(function (u) {
     U = u; $('gate').hidden = !!u; $('app').hidden = !u;
-    if (u) { loadFavs().then(loadPharmacies); loadRequests(); }
+    if (unsubO) { unsubO(); unsubO = null; } if (unsubD) { unsubD(); unsubD = null; } ORD = []; DEL = {};
+    if (u) { loadFavs().then(loadPharmacies); loadLogistics(); loadRequests(); }
   });
+  // Delivery companies that serve patients. Only used to show a delivery price estimate; if the database refuses, delivery is simply not offered.
+  function loadLogistics() {
+    db.collection('logisticsListings').where('active', '==', true).get().then(function (s) { LOG = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }); }).catch(function () { LOG = []; });
+  }
 
   function loadFavs() {
     return SXFavs.list(db, U.uid).then(function (all) {
@@ -194,30 +208,135 @@
     var nm = ''; try { nm = localStorage.getItem('sx_refill_name') || ''; } catch (e) { /* ignore */ }
     var mine = myMeds();
     f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc(med || $('q').value.trim()) + '"><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
-      '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Quantity or note for the pharmacist (optional)"></textarea>' +
-      '<p class="mut" style="margin:2px 0 8px;font-size:12.5px">Your name, phone and note go to ' + esc(p.x.name) + ' only, so they can answer you. You pay the pharmacy when you collect.</p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send order</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
+      '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Quantity or note for the pharmacist (optional)"></textarea>' + fulfilHtml(i) +
+      '<p class="mut" data-help style="margin:2px 0 8px;font-size:12.5px"></p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send order</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
     function g(k) { return f.querySelector('[data-f="' + k + '"]').value.trim(); }
+    function mode() { var r = f.querySelector('input[name="fu' + i + '"]:checked'); return r ? r.value : 'pickup'; }
+    function zoneOpts() { return SXD.options(LOG, g('zone')); }
+    function refreshFu() {
+      var d = mode() === 'delivery', o = zoneOpts();
+      f.querySelector('[data-dz]').hidden = !d;
+      [].forEach.call(f.querySelectorAll('.fopt label'), function (l) { l.className = l.querySelector('input').checked ? 'on' : ''; });
+      f.querySelector('[data-help]').textContent = d ? 'The pharmacy confirms stock and sends you the exact price. You pay only after you see it, and the rider only comes after you pay. Your name, phone and address go to ' + p.x.name + ' and the delivery company only.' : 'Your name, phone and note go to ' + p.x.name + ' only, so they can answer you. You pay the pharmacy when you collect.';
+      var est = f.querySelector('[data-est]'); if (!d) { est.textContent = ''; return; }
+      est.className = 'est ' + (o.length ? 'ok' : 'no');
+      est.textContent = o.length ? 'Delivery in ' + g('zone') + ' from ' + SXD.naira(o[0].fee) + ' (' + o.length + ' delivery ' + (o.length === 1 ? 'company' : 'companies') + ').' : 'No delivery company covers ' + g('zone') + ' yet. Choose another area or pick up instead.';
+    }
+    [].forEach.call(f.querySelectorAll('input[name="fu' + i + '"]'), function (r) { r.onchange = refreshFu; }); f.querySelector('[data-f="zone"]').onchange = refreshFu; refreshFu();
     f.querySelector('[data-cancel]').onclick = function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; };
     f.querySelector('[data-send]').onclick = function () {
       var m = f.querySelector('[data-msg]'), s = f.querySelector('[data-send]');
       if (g('med').length < 2) { m.className = 'msg err'; m.textContent = 'Type the medicine name.'; return; }
       if (g('phone').length < 6) { m.className = 'msg err'; m.textContent = 'Add a phone number so the pharmacy can reach you.'; return; }
+      var doc = { patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone'), status: 'new', at: Date.now() };
+      if (mode() === 'delivery') {
+        if (g('addr').length < 5) { m.className = 'msg err'; m.textContent = 'Add your delivery address or a clear landmark.'; return; }
+        if (!zoneOpts().length) { m.className = 'msg err'; m.textContent = 'No delivery company covers that area yet. Choose another area or pick up instead.'; return; }
+        doc.fulfil = 'delivery'; doc.zone = g('zone'); doc.delAddress = g('addr');   // pickup orders are sent exactly as before
+      }
       s.disabled = true; try { localStorage.setItem('sx_refill_name', g('name')); } catch (e) { /* ignore */ }
-      db.collection('refillRequests').add({ patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone'), status: 'new', at: Date.now() })
-        .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Order sent. Send another'; loadRequests(); })
+      db.collection('refillRequests').add(doc)
+        .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Order sent. Send another'; loadRequests(); say2('Order sent. We will tell you here as soon as the pharmacy replies.'); })
         .catch(function () { s.disabled = false; m.className = 'msg err'; m.textContent = 'Could not send. This pharmacy may have paused orders. Try calling them.'; });
     };
   }
+  function fulfilHtml(i) {
+    var can = LOG.length > 0, ps = [
+      '<div class="fopt"><label' + (can ? ' class="on"' : '') + '><input type="radio" name="fu' + i + '" value="delivery"' + (can ? ' checked' : ' disabled') + '><span><b>Deliver to me</b><small>' + (can ? 'A rider brings it. You pay online after the pharmacy sends the price.' : 'Not available yet. Delivery companies are joining now.') + '</small></span></label>',
+      '<label' + (can ? '' : ' class="on"') + '><input type="radio" name="fu' + i + '" value="pickup"' + (can ? '' : ' checked') + '><span><b>I will collect it</b><small>Pay the pharmacy when you collect.</small></span></label></div>',
+      '<div data-dz' + (can ? '' : ' hidden') + '><select data-f="zone" aria-label="Delivery area">' + SXD.ZONES.map(function (z) { return '<option>' + esc(z) + '</option>'; }).join('') + '</select><input data-f="addr" placeholder="Delivery address or landmark" maxlength="200"><div class="est" data-est></div></div>'];
+    return ps.join('');
+  }
+  var sxnT = null;
+  function say2(t) { var e = $('sxn'); if (!e) return; e.textContent = t; e.hidden = false; clearTimeout(sxnT); sxnT = setTimeout(function () { e.hidden = true; }, 6000); }
+
+  /* ---- my orders: live. The page updates the moment the pharmacy or the rider moves your order, no refresh needed ---- */
+  var ORD = [], DEL = {}, unsubO = null, unsubD = null, LAST = {}, FIRST = true, PAYV = {}, PAYING = {};
+  var PKEY = 'sx_pending_pay';
   function loadRequests() {
-    db.collection('refillRequests').where('patientUid', '==', U.uid).get().then(function (s) {
-      var rows = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).sort(function (a, b) { return (b.x.at || 0) - (a.x.at || 0); }).slice(0, 30);
-      $('reqs').innerHTML = rows.length ? '<div class="card">' + rows.map(function (r) { var x = r.x, open = x.status === 'new' || x.status === 'seen';
-        return '<div class="row"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.orgName) + ' \u00B7 ' + dd(x.at) + (x.reply && x.reply !== STATUS_TXT[x.status] ? '<br>' + esc(x.reply) : '') + '</small></span><span><span class="chip ' + stColor(x.status) + '">' + esc(STATUS_TXT[x.status] || x.status) + '</span>' + (open ? ' <button class="bad" data-cx="' + r.id + '" style="min-height:36px;padding:6px 12px">Cancel</button>' : '') + '</span></div>'; }).join('') + '</div>' : '<div class="card"><div class="empty">No orders yet.</div></div>';
-      [].forEach.call(document.querySelectorAll('button[data-cx]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('refillRequests').doc(b.getAttribute('data-cx')).update({ status: 'cancelled' }).then(loadRequests).catch(function () { b.disabled = false; }); }; });
-    }).catch(function () { $('reqs').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load your orders.</p></div>'; });
+    if (unsubO || !U) return;
+    SXD.css(); FIRST = true; LAST = {};
+    unsubO = db.collection('refillRequests').where('patientUid', '==', U.uid).onSnapshot(function (s) {
+      ORD = s.docs.map(function (d) { return { id: d.id, x: d.data() }; }).sort(function (a, b) { return (b.x.at || 0) - (a.x.at || 0); }).slice(0, 30);
+      retryPending(); drawOrders();
+    }, function () { $('reqs').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load your orders.</p></div>'; });
+    unsubD = db.collection('deliveries').where('patientUid', '==', U.uid).onSnapshot(function (s) {
+      DEL = {}; s.docs.forEach(function (d) { var x = d.data(); if (x.source === 'pharmacy') DEL[x.sourceId] = x; }); drawOrders();
+    }, function () { /* delivery database rules not published yet: orders still work */ });
+  }
+  function keyOf(o, d) { return o.status + '|' + (d ? d.status : ''); }
+  var MSG = { paid: 'Payment received. Thank you!', preparing: 'The pharmacist is preparing your order.', quoted: 'Your price is ready. Open My orders to pay.', picked_up: 'Your medicine is on its way!', on_the_way: 'Your medicine is on its way!', delivered: 'Your medicine has arrived!', unavailable: 'The pharmacy could not supply this order.' };
+  function announce(o, d) {
+    var k = keyOf(o, d); if (FIRST || LAST[o.id] === undefined) { LAST[o.id] = k; return; } if (LAST[o.id] === k) return; LAST[o.id] = k;
+    var t = (d && MSG[d.status]) || MSG[o.status]; if (t && o.fulfil === 'delivery') say2(t + ' (' + o.medName + ')');
+  }
+  function payLine(o) {
+    var v = PAYV[o.id]; if (!v) return '';
+    if (v.s === 'ok') return '<div class="payv ok">\u2713 Payment confirmed by Paystack (ref ' + esc(o.payRef) + ')</div>';
+    if (v.s === 'bad') return '<div class="payv bad">We could not confirm this payment yet. If your bank charged you, keep reference <b>' + esc(o.payRef) + '</b> and contact Sentra-X support. Do not pay again.</div>';
+    return '<div class="payv wait">Payment received. Confirming it with Paystack\u2026</div>';
+  }
+  function checkPay(o) {
+    if (!o.payRef || PAYV[o.id] && PAYV[o.id].s !== 'wait') return; if (PAYV[o.id] && PAYV[o.id].busy) return;
+    PAYV[o.id] = { s: 'wait', busy: true };
+    SXD.verifyPayment(U, o.payRef).then(function (r) {
+      var good = r && r.ok && r.paid && Number(r.amount) === Number(o.totalDue);
+      if (r && r.ok) PAYV[o.id] = { s: good ? 'ok' : 'bad' };
+      else { PAYV[o.id] = { s: 'wait' }; setTimeout(function () { if (PAYV[o.id] && !PAYV[o.id].busy) checkPay(o); }, 20000); }   // worker or network busy: try again
+      drawOrders();
+    });
+  }
+  function drawOrders() {
+    var rows = ORD;
+    ORD.forEach(function (r) { announce(Object.assign({ id: r.id }, r.x), DEL[r.id]); }); FIRST = false;
+    $('reqs').innerHTML = rows.length ? '<div class="card">' + rows.map(function (r) {
+      var x = r.x, d = DEL[r.id] || null, open = x.status === 'new' || x.status === 'seen' || x.status === 'quoted', dv = x.fulfil === 'delivery';
+      var top = '<div class="ordtop"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.orgName) + ' \u00B7 ' + dd(x.at) + (dv ? ' \u00B7 Delivery to ' + esc(x.zone || '') : '') + (x.reply && x.reply !== STATUS_TXT[x.status] && !dv ? '<br>' + esc(x.reply) : '') + '</small></span><span><span class="chip ' + stColor(x.status) + '">' + esc(STATUS_TXT[x.status] || x.status) + '</span>' + (open ? ' <button class="bad" data-cx="' + r.id + '" style="min-height:36px;padding:6px 12px">Cancel</button>' : '') + '</span></div>';
+      if (!dv) return '<div class="ordc">' + top + '</div>';
+      var o = Object.assign({ id: r.id }, x), body = SXD.tracker(SXD.medProgress(o, d));
+      if (x.status === 'quoted') body += '<div class="quote"><div class="qr"><span>Medicine</span><b>' + SXD.naira(x.itemsTotal) + '</b></div><div class="qr"><span>Delivery' + (x.logisticsName ? ' (' + esc(x.logisticsName) + ')' : '') + '</span><b>' + SXD.naira(x.deliveryFee) + '</b></div><div class="qr qt"><span>Total</span><span>' + SXD.naira(x.totalDue) + '</span></div>' + (x.reply ? '<div class="mut" style="font-size:13px;margin-top:6px">' + esc(x.reply) + '</div>' : '') + '<button type="button" data-pay="' + r.id + '"' + (PAYING[r.id] ? ' disabled' : '') + '>' + (PAYING[r.id] ? 'Opening payment\u2026' : 'Pay ' + SXD.naira(x.totalDue) + ' now') + '</button><div class="mut" style="font-size:12px;text-align:center;margin-top:6px">Secure payment by Paystack. Card, bank transfer or USSD.</div></div>';
+      if (x.payRef && x.status !== 'quoted') { body += payLine(o); checkPay(o); }
+      if (d && d.riderPhone && (d.status === 'accepted' || d.status === 'picked_up' || d.status === 'on_the_way')) body += '<div style="margin-top:8px"><a class="call" href="tel:' + esc(String(d.riderPhone).replace(/[^0-9+]/g, '')) + '">Call rider' + (d.riderName ? ' (' + esc(d.riderName) + ')' : '') + '</a></div>';
+      return '<div class="ordc">' + top + body + '</div>';
+    }).join('') + '</div>' : '<div class="card"><div class="empty">No orders yet.</div></div>';
+    [].forEach.call(document.querySelectorAll('button[data-cx]'), function (b) { b.onclick = function () { b.disabled = true; db.collection('refillRequests').doc(b.getAttribute('data-cx')).update({ status: 'cancelled' }).catch(function () { b.disabled = false; }); }; });
+    [].forEach.call(document.querySelectorAll('button[data-pay]'), function (b) { b.onclick = function () { payNow(b.getAttribute('data-pay')); }; });
+  }
+
+  /* ---- pay the quote ---- */
+  var PAYSTACK_PUBLIC_KEY = 'pk_live_a6b2acb7e65e0b4eb742f559d1ce231345df3e8d';   // same public key the marketplace and plans already use
+  function payNow(id) {
+    var r = ORD.filter(function (x) { return x.id === id; })[0]; if (!r || r.x.status !== 'quoted') return; var o = r.x;
+    if (typeof PaystackPop === 'undefined') { say2('Payment could not load. Check your connection or turn off ad-blocking, then try again.'); return; }
+    PAYING[id] = true; drawOrders();
+    var ref = 'SXP-' + id + '-' + Date.now().toString(36).toUpperCase(), done = false;
+    function reset() { PAYING[id] = false; drawOrders(); }
+    try {
+      new PaystackPop().newTransaction({
+        key: PAYSTACK_PUBLIC_KEY, email: U.email || (U.uid + '@pay.sentra-x.app'), amount: Math.round(Number(o.totalDue) * 100), currency: 'NGN', reference: ref,
+        metadata: { custom_fields: [{ display_name: 'Order', variable_name: 'order', value: id }, { display_name: 'Pharmacy', variable_name: 'pharmacy', value: o.orgName }] },
+        onSuccess: function (res) { done = true; markPaid(id, res.reference || ref, o); },
+        onCancel: function () { if (!done) reset(); },
+        onError: function () { if (!done) { reset(); say2('Payment could not start. Please try again.'); } }
+      });
+    } catch (e) { reset(); say2('Payment could not open just now. Please try again.'); }
+  }
+  // The card was charged: tell the order. If the database cannot be reached right now, keep the reference on the phone and retry, so a paid order is never lost.
+  function markPaid(id, ref, o) {
+    try { localStorage.setItem(PKEY, JSON.stringify({ id: id, ref: ref, at: Date.now() })); } catch (e) { /* ignore */ }
+    PAYV[id] = { s: 'wait' }; say2('Payment received. Thank you! Confirming with Paystack\u2026');
+    db.collection('refillRequests').doc(id).update({ status: 'paid', payStatus: 'paid', payRef: ref, paidAt: Date.now(), updatedAt: Date.now() }).then(function () { try { localStorage.removeItem(PKEY); } catch (e) { /* ignore */ } PAYING[id] = false; })
+      .catch(function () { PAYING[id] = false; say2('Your payment went through but the order has not updated yet. Keep this reference: ' + ref + '. We will keep trying.'); });
+  }
+  function retryPending() {
+    var p = null; try { p = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { p = null; } if (!p || !p.id) return;
+    var r = ORD.filter(function (x) { return x.id === p.id; })[0]; if (!r) return;
+    if (r.x.status !== 'quoted') { try { localStorage.removeItem(PKEY); } catch (e) { /* ignore */ } return; }
+    markPaid(p.id, p.ref, r.x);
   }
 })();
 </script>
+<div id="sxn" class="sxn" role="status" aria-live="polite" hidden></div>
 <script src="subpage-nav.js"></script>
 </body>
 </html>

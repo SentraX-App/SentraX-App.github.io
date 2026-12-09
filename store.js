@@ -571,6 +571,7 @@
       '<input type="text" id="mkt-co-name" placeholder="Full name">' +
       '<input type="email" id="mkt-co-email" placeholder="Email address (for payment receipt)">' +
       '<input type="tel" id="mkt-co-phone" placeholder="Phone number, e.g. 2348012345678">' +
+      '<select id="mkt-co-zone" aria-label="Delivery area in Bayelsa" style="width:100%;padding:13px;margin:6px 0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;font-size:16px;background:rgba(255,255,255,0.06);color:#f1f5f9;font-family:inherit;">' + marketZones().map(function (z) { return '<option style="color:#0f172a">' + z + '</option>'; }).join('') + '</select>' +
       '<textarea id="mkt-co-address" placeholder="Delivery address" rows="3" style="width:100%;padding:13px;margin:6px 0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;font-size:16px;background:rgba(255,255,255,0.06);color:#f1f5f9;font-family:inherit;resize:vertical;"></textarea>' +
       '<div class="mkt-paystack-note">Secure card payment via Paystack.</div>' +
       '<div class="mkt-order-summary-box">' +
@@ -645,6 +646,7 @@
     const email = (document.getElementById('mkt-co-email').value || '').trim();
     const phone = (document.getElementById('mkt-co-phone').value || '').trim();
     const address = (document.getElementById('mkt-co-address').value || '').trim();
+    const zoneEl = document.getElementById('mkt-co-zone'), zone = zoneEl ? zoneEl.value : '';
     const errEl = document.getElementById('mkt-co-error');
     if (!name || !email || !phone || !address) {
       if (errEl) errEl.textContent = 'Please fill in your name, email, phone number, and delivery address.';
@@ -674,6 +676,7 @@
       email: email,
       phone: phone,
       address: address,
+      zone: zone,
       status: 'pending_payment',
       createdAt: Date.now()
     };
@@ -789,8 +792,34 @@
     }
 
     notifySellerOfOrder(order);
+    createMarketDelivery(order);
     saveCart({});
     renderSuccessStep(order);
+  }
+
+  // Marketplace orders that are paid get a delivery job for the cheapest Bayelsa delivery company that serves the buyer's area, so they
+  // appear on that company's dashboard and the buyer can follow them under My deliveries. If nothing is available (no company yet, not signed in,
+  // database rules not published) the order simply carries on as before: the seller is emailed and arranges delivery by phone.
+  function marketZones() { return (window.SXD && window.SXD.ZONES) || ['Yenagoa', 'Kolokuma/Opokuma', 'Southern Ijaw', 'Ogbia', 'Nembe', 'Brass', 'Sagbama', 'Ekeremor']; }
+  function createMarketDelivery(order) {
+    try {
+      if (order.status !== 'paid' || !order.zone || !window.firebase || !firebase.auth || !firebase.auth().currentUser) return;
+      const u = firebase.auth().currentUser, fdb = firebase.firestore();
+      fdb.collection('logisticsListings').where('active', '==', true).get().then(function (snap) {
+        let best = null;
+        snap.docs.forEach(function (d) {
+          const x = d.data(), t = (x.tiers || []).filter(function (q) { return q && q.z === order.zone && Number(q.f) > 0; })[0];
+          if (t && Number(x.riderCount || 0) > 0 && (!best || Number(t.f) < best.fee)) best = { id: d.id, name: x.name, fee: Number(t.f) };
+        });
+        if (!best) return null;
+        return fdb.collection('deliveries').doc('marketplace_' + order.ref).set({
+          source: 'marketplace', sourceId: order.ref, kind: 'goods', patientUid: u.uid, patientName: order.name || '', phone: order.phone || '',
+          pickName: 'Sentra-X Marketplace', pickAddress: 'Sentra-X dispatch', pickPhone: '', dropName: order.name || '', dropAddress: order.address || '', dropPhone: order.phone || '',
+          zone: order.zone, fromOrgId: 'marketplace', fromName: 'Sentra-X Marketplace', logisticsOrgId: best.id, logisticsName: best.name, fee: 0, payStatus: 'included',
+          item: order.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ').slice(0, 160), status: 'assigned', riderName: '', riderPhone: '', at: Date.now(), updatedAt: Date.now()
+        });
+      }).catch(function () { /* delivery tracking is optional; the order itself is already saved */ });
+    } catch (e) { /* ignore */ }
   }
 
   function payWithPaystack(order) {
@@ -809,6 +838,7 @@
       '<div class="mkt-success-ref">Order ' + order.ref + '</div>' +
       '<div class="mkt-checkout-summary" style="margin-bottom:14px;">' + order.items.length + ' item' + (order.items.length === 1 ? '' : 's') + ' · <b>' + formatPrice(order.total) + '</b></div>' +
       '<p style="font-size:13.5px;color:#cbd5e1;line-height:1.5;text-align:center;">' + message + '</p>' +
+      (paid ? '<p style="font-size:13px;text-align:center;margin:8px 0;"><a href="deliveries.html" style="color:#93c5fd;font-weight:700;">Track my delivery</a></p>' : '') +
       '<button onclick="SentraXStore.closeCart()">Continue Shopping</button>');
   }
 

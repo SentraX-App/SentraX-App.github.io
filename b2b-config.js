@@ -20,7 +20,7 @@ window.SX_B2B = {
   // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
   pioneer: { slots: 2 },
   costModel: { smsCost: 20, infraPerPatient: 5, fixedPlatformShare: 40000 },
-  types: { hospital: 'Hospital', clinic: 'Clinic or home-care provider', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health' },
+  types: { hospital: 'Hospital', clinic: 'Clinic or home-care provider', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health', logistics: 'Logistics / delivery company' },
   typeBlurb: {
     clinic:   'Private clinics, specialist practices, primary care centres and home-care nursing providers.',
     hospital: 'General and specialist hospitals, priced by size so a district hospital and a teaching hospital each pay what fits.',
@@ -28,6 +28,7 @@ window.SX_B2B = {
     pharmacy: 'Licensed community and hospital pharmacies. Prescriptions are always verified and dispensed by a licensed pharmacist; Sentra-X never prescribes, renews or substitutes medicines.',
     hmo:      'Health maintenance organisations and insurers, priced per enrolled member with a monthly minimum.',
     workplace:'Schools, churches, companies and community groups that want to support the health of their members, staff or congregation.',
+    logistics:'Delivery and dispatch companies that bring medicines, lab samples and marketplace orders to patients. Each company gets its own dashboard, sets its own prices by area and manages its own riders.',
     gov:      'State and local health agencies and public programmes. Agreed as a contract, so there is no list price.'
   },
   roles: { owner: 'Owner', admin: 'Admin', staff: 'Staff', billing: 'Billing' },
