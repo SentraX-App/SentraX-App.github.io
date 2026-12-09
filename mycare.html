@@ -37,6 +37,8 @@
   .meds { margin:8px 0 0; padding:0; list-style:none; font-size:14px; } .meds li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
   details summary { cursor:pointer; color:var(--blue2); font-weight:700; font-size:14px; margin-top:8px; }
   .partners { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .partners:empty { display:none; } .msg:empty { min-height:0; margin:0; } .pchip { display:inline-flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:13px; } .pchip button { min-height:28px; padding:2px 10px; font-size:12px; border-radius:999px; }
+  .cacts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .cacts a { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:8px 16px; border-radius:12px; font-weight:700; text-decoration:none; font-size:14.5px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); background:rgba(59,130,246,.1); } .cacts a.pri { background:linear-gradient(135deg,#34d399,#059669); border-color:transparent; color:#fff; } .cacts a.wa { border-color:rgba(52,211,153,.45); color:#6ee7b7; background:rgba(16,185,129,.1); }
+  .alert.good { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.5); color:#a7f3d0; }
   .empty { text-align:center; padding:22px 10px; color:var(--mut); font-size:14px; }
   .note { font-size:12.5px; color:var(--mut); margin-top:26px; } [hidden] { display:none !important; }
 </style>
@@ -89,7 +91,7 @@
 (function () {
   'use strict';
   firebase.initializeApp({ apiKey: "AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc", authDomain: "sentra-x.firebaseapp.com", projectId: "sentra-x", storageBucket: "sentra-x.firebasestorage.app", messagingSenderId: "5654480364", appId: "1:5654480364:web:bd6dbe766a1c46edb66cc9" });
-  var auth = firebase.auth(), db = firebase.firestore(), V = window.SXVitals, U = null, OPEN = null, LINKS = {}, EPS_N = 0;
+  var auth = firebase.auth(), db = firebase.firestore(), V = window.SXVitals, U = null, OPEN = null, LINKS = {}, EPS_N = 0, JUST = '';
   var TYPES = { hospital: 'Hospital', clinic: 'Clinic', lab: 'Laboratory', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Public health' };
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -106,6 +108,9 @@
 
   /* ---------- hospitals and clinics that are verified on Sentra-X ---------- */
   var FAC = [];
+  // Phone numbers are typed many ways (0815..., +234815..., 234815...). WhatsApp needs digits with the country code.
+  function waNum(p) { var d = String(p || '').replace(/[^0-9]/g, ''); if (d.indexOf('00') === 0) d = d.slice(2); if (d.charAt(0) === '0') d = '234' + d.slice(1); else if (d.length === 10) d = '234' + d; return d.length >= 11 ? d : ''; }
+  function mapLink(f) { var a = String(f.address || ''), st = f.state && a.toLowerCase().indexOf(String(f.state).toLowerCase()) < 0 ? f.state : ''; return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([f.name, a, st].filter(Boolean).join(', ')); }
   function facHits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
   function drawFac() {
     var q = $('fq').value.trim(), rows = FAC.filter(function (f) { return !q || facHits(f.name + ' ' + f.state + ' ' + f.address + ' ' + (TYPES[f.type] || ''), q); })
@@ -113,7 +118,7 @@
     $('fac').innerHTML = rows.length ? rows.map(function (f) {
       return '<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(f.name) + '</h3><span class="chip">' + esc(TYPES[f.type] || 'Facility') + '</span></div>' +
         '<p class="mut" style="margin:2px 0">' + esc([f.address, f.state].filter(Boolean).join(', ')) + (f.hours ? '<br>' + esc(f.hours) : '') + '</p>' +
-        (f.phone ? '<a href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '" style="color:#93c5fd;font-weight:700">Call ' + esc(f.phone) + '</a>' : '') + '</div>';
+        '<div class="cacts">' + (f.phone ? '<a class="pri" href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">Call ' + esc(f.phone) + '</a>' : '') + (waNum(f.phone) ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + waNum(f.phone) + '">WhatsApp</a>' : '') + (f.address || f.state ? '<a target="_blank" rel="noopener" href="' + esc(mapLink(f)) + '">Directions</a>' : '') + '</div></div>';
     }).join('') : '<p class="mut">' + (FAC.length ? 'No hospital or clinic matches your search.' : 'No hospitals or clinics are listed yet.') + '</p>';
   }
   function loadFacilities() {
@@ -172,6 +177,7 @@
         var worst = eps.some(function (e) { return e.status !== 'closed' && e.alert === 'danger'; }) ? 'danger' : (eps.some(function (e) { return e.status !== 'closed' && e.alert === 'watch'; }) ? 'watch' : '');
         $('home-dot').hidden = !worst; $('home-dot').className = 'chip ' + (worst === 'watch' ? 'watch' : 'danger'); $('home-dot').textContent = worst === 'watch' ? 'Keep watching' : 'Needs attention';
         $('eps').innerHTML = eps.map(function (e) { var a = e.status === 'closed' ? '' : (e.alert || 'ok'); return '<div class="card" style="cursor:pointer" data-open="' + e.id + '" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(e.link.patientName || e.patientName) + '</h3><span class="chip ' + a + '">' + (e.status === 'closed' ? 'Ended' : (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track'))) + '</span></div><div class="mut">' + esc(e.orgName) + (e.condition ? ' \u00B7 ' + esc(e.condition) : '') + '<br>Last reading: ' + V.ago(e.lastVitalsAt) + '</div></div>'; }).join('');
+        if (eps.length === 1) $('eps').innerHTML = '';   // one care team: its full view is already open below, so do not show it twice
         [].forEach.call(document.querySelectorAll('[data-open]'), function (c) { c.onclick = function () { openEp(eps.filter(function (e) { return e.id === c.getAttribute('data-open'); })[0]); }; });
         if (eps.length === 1 && !OPEN) openEp(eps[0]);
       });
@@ -182,14 +188,14 @@
     Promise.all([db.collection('careEpisodes').doc(ep.id).collection('vitals').get(), db.collection('labRequests').where('episodeId', '==', ep.id).get().catch(function () { return null; })]).then(function (r) {
       var vit = r[0].docs.map(function (d) { return d.data(); }).sort(function (a, b) { return b.at - a.at; }), labs = r[1] ? r[1].docs.map(function (d) { return d.data(); }).sort(function (a, b) { return b.at - a.at; }) : [];
       var last = vit.filter(function (e) { return e.kind !== 'note'; })[0] || {}, a = ep.status === 'closed' ? '' : (ep.alert || 'ok'), active = ep.status === 'active';
-      var h = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>' + esc(ep.link.patientName || ep.patientName) + '</h3><button class="bad" id="unlink" style="min-height:36px;padding:6px 12px">Unlink</button></div><div class="mut">' + esc(ep.orgName) + (ep.condition ? ' \u00B7 ' + esc(ep.condition) : '') + '</div>';
+      var h = (JUST ? '<div class="alert good"><b>' + esc(JUST) + '</b></div>' : '') + '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="flex:1">' + esc(ep.link.patientName || ep.patientName) + '</h3>' + (a ? '<span class="chip ' + a + '">' + (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track')) + '</span>' : '<span class="chip">Ended</span>') + '<button class="bad" id="unlink" style="min-height:36px;padding:6px 12px">Unlink</button></div><div class="mut">' + esc(ep.orgName) + (ep.condition ? ' \u00B7 ' + esc(ep.condition) : '') + '</div>';
       if (a === 'danger') h += '<div class="alert danger"><b>These readings need attention now</b>' + esc(ep.alertReason || '') + '<br><small>Call your nurse or doctor. If you feel very unwell, call emergency services (112) or go to the nearest hospital.</small></div>';
       else if (a === 'watch') h += '<div class="alert watch"><b>Keep a close eye</b>' + esc(ep.alertReason || '') + '<br><small>Tell your nurse or doctor if it does not settle.</small></div>';
       h += '<div class="tiles">' + V.METRICS.filter(function (m) { return m.k !== 'dia'; }).map(function (m) { var v = last[m.k]; if (V.num(v) == null) return ''; var lv = V.metricLevel(m.k, v), sh = m.k === 'sys' ? v + '/' + (V.num(last.dia) != null ? last.dia : '?') : v; if (m.k === 'sys') lv = Math.max(lv, V.metricLevel('dia', last.dia)); return '<div class="tile l' + lv + '"><b>' + esc(sh) + '</b><span>' + (m.k === 'sys' ? 'Blood pressure' : m.label) + ' ' + esc(m.unit) + '</span></div>'; }).join('') + '</div>';
       h += (last.at ? '<p class="mut" style="margin:0">Last reading ' + V.fmtAt(last.at) + ' by ' + esc(last.byName || '') + '</p>' : '<p class="mut" style="margin:0">No readings yet.</p>') + (active ? '<div style="margin-top:10px"><button id="self" class="ok">Add my own reading</button></div><div id="selfform"></div>' : '') + '</div>';
       if (labs.length) h += '<div class="card"><h3>Lab tests for this care</h3>' + labs.map(labRow).join('') + '</div>';
       h += '<div class="card"><h3>History</h3>' + (vit.length ? vit.slice(0, 20).map(function (e) { var p = []; V.METRICS.forEach(function (m) { if (V.num(e[m.k]) != null && m.k !== 'dia') p.push(m.k === 'sys' ? 'BP ' + e.sys + '/' + (V.num(e.dia) != null ? e.dia : '?') : m.label.replace(/ \(.*\)/, '') + ' ' + e[m.k]); }); return '<div class="row"><span><b>' + V.fmtAt(e.at) + '</b><small>' + esc(e.byName || '') + (e.byRole ? ' (' + esc(e.byRole) + ')' : '') + '</small><small>' + esc(p.join(' \u00B7 ')) + '</small>' + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">Nothing yet.</p>') + '</div>';
-      $('epview').innerHTML = h;
+      JUST = ''; $('epview').innerHTML = h;
       $('unlink').onclick = function () { if (!window.confirm('Unlink from this home care? You will stop seeing the readings. Your care team keeps its own records.')) return; db.collection('careLinks').doc(ep.id + '_' + U.uid).delete().then(function () { OPEN = null; $('epview').innerHTML = ''; loadEps(); }).catch(function () { alert('Could not unlink. Try again.'); }); };
       if ($('self')) $('self').onclick = function () { selfForm(ep, vit); };
     }).catch(function () { $('epview').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load this care record.</p></div>'; });
@@ -199,7 +205,7 @@
       (x.results || []).map(function (r) { return '<small>' + esc(r.t) + ': <b>' + esc(r.v) + '</b> ' + esc(r.u || '') + (r.r ? ' (ref ' + esc(r.r) + ')' : '') + (r.f && r.f !== 'N' ? ' <b style="color:#fca5a5">' + esc(r.f) + '</b>' : '') + '</small>'; }).join('') + (x.resultNote ? '<small>' + esc(x.resultNote) + '</small>' : '') + '</span><span class="chip ' + (x.status === 'resulted' ? 'ok' : '') + '">' + esc(x.status) + '</span></div>';
   }
   function selfForm(ep, vit) {
-    $('selfform').innerHTML = '<div style="margin-top:10px"><div class="f3"><div><label class="fl">BP top</label><input id="s-sys" type="number" inputmode="numeric"></div><div><label class="fl">BP bottom</label><input id="s-dia" type="number" inputmode="numeric"></div><div><label class="fl">Pulse</label><input id="s-pulse" type="number" inputmode="numeric"></div><div><label class="fl">Oxygen %</label><input id="s-spo2" type="number" inputmode="numeric"></div><div><label class="fl">Temp \u00B0C</label><input id="s-temp" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Sugar mmol/L</label><input id="s-glucose" type="number" step="0.1" inputmode="decimal"></div></div><div class="f3"><div><label class="fl">Weight kg</label><input id="s-weight" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Pain 0-10</label><input id="s-pain" type="number" inputmode="numeric"></div></div>' +
+    $('selfform').innerHTML = '<div style="margin-top:10px"><p class="mut" style="margin:0 0 4px">The care team at ' + esc(ep.orgName) + ' sees what you save here on their dashboard.</p><div class="f3"><div><label class="fl">BP top</label><input id="s-sys" type="number" inputmode="numeric"></div><div><label class="fl">BP bottom</label><input id="s-dia" type="number" inputmode="numeric"></div><div><label class="fl">Pulse</label><input id="s-pulse" type="number" inputmode="numeric"></div><div><label class="fl">Oxygen %</label><input id="s-spo2" type="number" inputmode="numeric"></div><div><label class="fl">Temp \u00B0C</label><input id="s-temp" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Sugar mmol/L</label><input id="s-glucose" type="number" step="0.1" inputmode="decimal"></div></div><div class="f3"><div><label class="fl">Weight kg</label><input id="s-weight" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Pain 0-10</label><input id="s-pain" type="number" inputmode="numeric"></div></div>' +
       '<label class="fl" style="margin-top:10px">Anything worrying?</label>' + V.FLAGS.map(function (x) { return '<label class="chk"><input type="checkbox" data-flag="' + x.id + '"><span>' + esc(x.label) + '</span></label>'; }).join('') + '<input id="s-note" placeholder="Note (optional)" maxlength="300"><div style="display:flex;gap:8px;margin-top:6px"><button id="s-save" class="ok" style="flex:1">Save</button><button class="ghost" id="s-x">Cancel</button></div><div class="msg" id="s-msg" role="alert"></div></div>';
     $('s-x').onclick = function () { $('selfform').innerHTML = ''; };
     $('s-save').onclick = function () {
@@ -213,7 +219,7 @@
       var oref = db.collection('careEpisodes').doc(ep.id);
       // A reading from the patient or family can RAISE the alert but never lower it: only a nurse or doctor visit (or Mark reviewed) clears a Danger or Watch sign.
       var RK = { ok: 0, watch: 1, danger: 2 }, cur = ep.alert || 'ok', up = RK[a.level] > RK[cur], fin = up ? a.level : cur, why = up ? a.reasons.join('; ').slice(0, 400) : (ep.alertReason || '');
-      oref.collection('vitals').add(e).then(function () { return oref.update({ alert: fin, alertReason: why, lastVitalsAt: e.at, lastBy: e.byName }); }).then(function () { loadEps(); openEp(Object.assign({}, ep, { alert: fin, alertReason: why, lastVitalsAt: e.at })); })
+      oref.collection('vitals').add(e).then(function () { return oref.update({ alert: fin, alertReason: why, lastVitalsAt: e.at, lastBy: e.byName }); }).then(function () { JUST = 'Saved. ' + ep.orgName + ' can now see this reading.' + (a.level === 'danger' ? ' It shows danger signs, so call them now, or 112 if you feel very unwell.' : ''); loadEps(); openEp(Object.assign({}, ep, { alert: fin, alertReason: why, lastVitalsAt: e.at })); })
         .catch(function () { $('s-save').disabled = false; say('s-msg', 'Could not save. Check your connection.', false); });
     };
   }

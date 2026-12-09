@@ -58,6 +58,8 @@
   .o-top { display:flex; justify-content:space-between; gap:12px; } .o-who { min-width:0; font-weight:700; } .o-who small { display:block; font-weight:400; color:var(--mut); }
   .o-price { text-align:right; white-space:nowrap; } .o-price b, .o-price small { display:block; }
   .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .acts button[data-rf] { flex:1; min-width:140px; }
+  .mimg { width:56px; height:56px; flex:0 0 56px; object-fit:contain; border-radius:12px; background:#fff; border:1px solid var(--line); margin-right:12px; }
+  .o-top .mimg { align-self:flex-start; } .drug summary .mimg { width:46px; height:46px; flex-basis:46px; margin-right:10px; }
   .call { display:inline-flex; align-items:center; min-height:44px; padding:8px 18px; border-radius:12px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); font-weight:700; text-decoration:none; }
 </style>
 </head>
@@ -123,14 +125,25 @@
   $('q').addEventListener('input', function () { drawPharm(); });
   function hits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
   var OPEN = {};
+  /* Tiny medicine photos load only when they scroll into view, and each is fetched once. */
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', PP = {};
+  function thumb(orgId, im, name, small) { return im ? '<img class="mimg" src="' + BLANK + '" data-pi="' + esc(orgId + '|' + im) + '" alt="' + esc('Photo of ' + name) + '" width="' + (small ? 46 : 56) + '" height="' + (small ? 46 : 56) + '">' : ''; }
+  function loadOne(el) {
+    var k = el.getAttribute('data-pi'), p = k.split('|');
+    (PP[k] = PP[k] || db.collection('pharmacyListings').doc(p[0]).collection('medImages').doc(p[1]).get().then(function (d) { return d.exists && d.data().data ? d.data().data : ''; }).catch(function () { return ''; }))
+      .then(function (u) { if (u) el.src = u; else el.style.display = 'none'; });
+  }
+  var IO = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) { IO.unobserve(en.target); loadOne(en.target); } }); }, { rootMargin: '240px' }) : null;
+  function loadThumbs() { [].forEach.call(document.querySelectorAll('img[data-pi]:not([data-done])'), function (el) { el.setAttribute('data-done', '1'); if (IO) IO.observe(el); else loadOne(el); }); }
+  function mapUrl(x) { var a = String(x.address || ''), st = x.state && a.toLowerCase().indexOf(String(x.state).toLowerCase()) < 0 ? x.state : ''; return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([x.name, a, st].filter(Boolean).join(', ')); }
   function naira(n) { return '\u20A6' + Number(n).toLocaleString('en-NG'); }
   function stock(m) { return '<span class="chip ' + (m.s === 'in' ? 'g' : (m.s === 'low' ? 'a' : 'r')) + '">' + esc(STK[m.s] || '') + '</span>'; }
   function offer(o, i) {
     var x = o.p.x, m = o.m, fav = isFav(o.p.id), takes = x.acceptsRefills !== false;
-    return '<div class="offer"><div class="o-top"><div class="o-who">' + (m ? '' : '<b>') + esc(x.name) + (m ? '' : '</b>') + '<small>' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '<br>\u2713 Verified' + (fav ? ' \u00B7 In your care team' : '') + '</small></div>' +
+    return '<div class="offer"><div class="o-top">' + (m ? thumb(o.p.id, m.im, m.n) : '') + '<div class="o-who" style="flex:1">' + (m ? '' : '<b>') + esc(x.name) + (m ? '' : '</b>') + '<small>' + esc([x.address, x.state].filter(Boolean).join(', ')) + (x.hours ? '<br>' + esc(x.hours) : '') + '<br>\u2713 Verified' + (fav ? ' \u00B7 In your care team' : '') + '</small></div>' +
       (m ? '<div class="o-price">' + (m.p ? '<b>' + naira(m.p) + '</b>' : '<small>Ask for price</small>') + stock(m) + '</div>' : '') + '</div><div class="acts">' +
       (takes && (!m || m.s !== 'out') ? '<button type="button" data-rf="' + i + '">' + (m ? 'Order' : 'Order medicines') + '</button>' : '') +
-      (x.phone ? '<a class="call" href="tel:' + esc(String(x.phone).replace(/[^0-9+]/g, '')) + '">Call</a>' : '') +
+      (x.phone ? '<a class="call" href="tel:' + esc(String(x.phone).replace(/[^0-9+]/g, '')) + '">Call</a>' : '') + (x.address ? '<a class="call" target="_blank" rel="noopener" href="' + esc(mapUrl(x)) + '">Directions</a>' : '') +
       '<button type="button" class="star' + (fav ? ' on' : '') + '" data-fav="' + i + '" aria-pressed="' + fav + '" aria-label="' + (fav ? 'Remove from' : 'Add to') + ' my care team">' + (fav ? '\u2605' : '\u2606') + ' Care team</button></div>' +
       (takes ? '' : '<p class="mut">Not taking orders in the app. Call to ask.</p>') + '<div data-form="' + i + '" hidden></div></div>';
   }
@@ -154,7 +167,7 @@
       g.list.sort(function (a, b) { return rank(a) - rank(b) || (a.m.p || 1e12) - (b.m.p || 1e12); });
       var have = g.list.filter(function (o) { return o.m.s !== 'out'; }), prices = have.map(function (o) { return o.m.p; }).filter(Boolean);
       var from = g.list.length === 1 ? g.list[0].p.x.name : g.list.length + ' pharmacies';
-      var head = '<span class="m-name">' + esc(g.name) + '<small>' + esc(from) + (have.length ? ' \u00B7 ' + esc(STK[have.some(function (o) { return o.m.s === 'in'; }) ? 'in' : 'low']) : '') + '</small></span><span class="m-side">' + (!have.length ? '<span class="chip r">Out of stock</span>' : (prices.length ? (g.list.length > 1 ? 'from ' : '') + naira(Math.min.apply(null, prices)) : 'Ask for price')) + '</span>';
+      var pic = g.list.filter(function (o) { return o.m.im; })[0], head = (pic ? thumb(pic.p.id, pic.m.im, g.name, true) : '') + '<span class="m-name">' + esc(g.name) + '<small>' + esc(from) + (have.length ? ' \u00B7 ' + esc(STK[have.some(function (o) { return o.m.s === 'in'; }) ? 'in' : 'low']) : '') + '</small></span><span class="m-side">' + (!have.length ? '<span class="chip r">Out of stock</span>' : (prices.length ? (g.list.length > 1 ? 'from ' : '') + naira(Math.min.apply(null, prices)) : 'Ask for price')) + '</span>';
       return '<details class="drug" data-k="' + esc(k) + '"' + (OPEN[k] || keys.length === 1 ? ' open' : '') + '><summary>' + head + '</summary>' + g.list.map(add).join('') + '</details>';
     }).join('');
     if (bare.length) html += '<div class="sect">Pharmacies without a medicine list</div>' + bare.sort(function (a, b) { return rank(a) - rank(b); }).map(function (o) { return '<div class="drug">' + add(o) + '</div>'; }).join('');
@@ -162,6 +175,7 @@
     if (!html) html = '<div class="card"><div class="empty">' + (LIST.length ? 'No verified pharmacy has listed that yet.' : 'No partner pharmacies are listed yet. We are onboarding our first verified pharmacies now.') + '</div></div>';
     $('pharm').innerHTML = (only ? '<p class="mut"><a href="#" id="showall" style="color:var(--blue2);font-weight:700">Show all medicines</a></p>' : '') + html;
     var sa = $('showall'); if (sa) sa.onclick = function (e) { e.preventDefault(); drawPharm(); };
+    loadThumbs();
     [].forEach.call(document.querySelectorAll('details.drug'), function (d) { d.ontoggle = function () { OPEN[d.getAttribute('data-k')] = d.open; }; });
     [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { var i = +b.getAttribute('data-rf'); openForm(offers[i].p, i, b, offers[i].m && offers[i].m.n); }; });
     [].forEach.call(document.querySelectorAll('button[data-fav]'), function (b) { b.onclick = function () { toggleFav(offers[+b.getAttribute('data-fav')].p, b, only); }; });

@@ -57,6 +57,8 @@
   #pl-meds .row, #rr .row { padding:12px 14px; margin:8px 0; border:1px solid var(--line); border-left:4px solid var(--green); border-radius:14px; background:rgba(255,255,255,.04); }
   #pl-meds .row > span:first-child { font-weight:700; color:#f8fafc; } #pl-meds small { font-weight:500; }
   #pl-meds .row:has(option[value="low"]:checked) { border-left-color:var(--amber); } #pl-meds .row:has(option[value="out"]:checked) { border-left-color:var(--red); }
+  .mrow { display:flex; align-items:center; gap:12px; min-width:0; } .mthumb { width:52px; height:52px; flex:0 0 52px; border-radius:10px; object-fit:contain; background:#fff; border:1px solid var(--line); } .mthumb.none { display:grid; place-items:center; background:rgba(255,255,255,.06); color:var(--mut); font-size:11px; text-align:center; line-height:1.1; }
+  .photobtn { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:8px 14px; border-radius:12px; background:rgba(59,130,246,.15); color:#93c5fd; font-weight:700; cursor:pointer; white-space:nowrap; } .photobtn input { display:none; }
   .addmed { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; align-items:center; padding:12px; margin:10px 0; border:1px dashed rgba(110,231,183,.45); border-radius:14px; }
   #pl-save { width:100%; padding:14px; }
   @media (max-width:640px) { .addmed { grid-template-columns:1fr 1fr; } .addmed #m-n { grid-column:1/-1; } }
@@ -369,13 +371,48 @@
     });
   }
   var STK = { in: 'In stock', low: 'Running low', out: 'Out of stock' };
+
+  /* ---- tiny medicine photos ----
+     The photo is resized and re-encoded in the browser (WebP where the phone supports it, otherwise JPEG) until it is about 9 kB or less,
+     usually 4 to 9 kB at up to 256 px. That is sharp enough to recognise a pack on a phone, loads instantly on poor data, and costs almost nothing to store.
+     It tries the largest size at the best quality first and only steps down if it must. */
+  function tinyImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('Choose a photo.'));
+      if (file.size > 25 * 1024 * 1024) return reject(new Error('That photo is too large. Choose one under 25 MB.'));
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('Could not read that photo. Try a JPG or PNG.')); };
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var BUDGET = 9000, sides = [256, 224, 192, 160, 128, 96], quals = [0.9, 0.82, 0.74, 0.66, 0.58, 0.5, 0.42, 0.34], best = null, mime = 'image/jpeg';
+        try { if (document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp') === 0) mime = 'image/webp'; } catch (e) { /* JPEG it is */ }
+        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; if (!iw || !ih) return reject(new Error('Could not read that photo.'));
+        for (var i = 0; i < sides.length && !(best && best.bytes <= BUDGET); i++) {
+          var sc = Math.min(1, sides[i] / Math.max(iw, ih)), w = Math.max(1, Math.round(iw * sc)), h = Math.max(1, Math.round(ih * sc)), c = document.createElement('canvas'), x = c.getContext('2d');
+          c.width = w; c.height = h; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+          for (var j = 0; j < quals.length; j++) {
+            var out = c.toDataURL(mime, quals[j]), bytes = Math.round((out.length - out.indexOf(',') - 1) * 0.75);
+            if (!best || bytes < best.bytes) best = { url: out, bytes: bytes, w: w, h: h };
+            if (bytes <= BUDGET) { best = { url: out, bytes: bytes, w: w, h: h }; break; }
+          }
+        }
+        if (!best || best.url.length > 15500) return reject(new Error('Could not make that photo small enough. Try a closer, simpler photo.'));
+        resolve(best);
+      };
+      img.src = url;
+    });
+  }
+  function kb(n) { return (Math.round(n / 100) / 10) + ' kB'; }
+  function newImgId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
   function pharmacy() {
     var ver = S.org.status === 'verified', can = isMgr() && ver, lref = db.collection('partnerOrgs').doc(S.orgId) && db.collection('pharmacyListings').doc(S.orgId);
     $('view').innerHTML = '<div class="card"><h3>Your listing in the Sentra-X app</h3><div id="pl">Loading\u2026</div></div><div class="card"><h3>Refill requests from patients</h3><p class="mut">A licensed pharmacist always verifies and dispenses. Replying here only tells the patient the status. Sentra-X never prescribes, renews or substitutes medicines.</p><div id="rr">Loading\u2026</div></div>';
     lref.get().then(function (sn) {
       var L = sn.exists ? sn.data() : { state: S.org.state || '', address: S.org.address || '', phone: S.org.phone || '', hours: '', acceptsRefills: true, meds: [] };
-      var meds = (L.meds || []).slice(0, 60);
-      function medRows() { return meds.length ? meds.map(function (m, i) { return '<div class="row"><span>' + esc(m.n) + '<small>' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 ' + fmt(m.p) : '') + '</small></span>' + (can ? '<span><select data-ms="' + i + '" style="width:auto;margin:0"><option value="in"' + (m.s === 'in' ? ' selected' : '') + '>In stock</option><option value="low"' + (m.s === 'low' ? ' selected' : '') + '>Running low</option><option value="out"' + (m.s === 'out' ? ' selected' : '') + '>Out of stock</option></select> <button class="bad" data-md="' + i + '">Remove</button></span>' : '') + '</div>'; }).join('') : '<p class="mut">No medicines listed yet.</p>'; }
+      var meds = (L.meds || []).slice(0, 60), IMGS = {}, pendingPic = null, imgCol = lref.collection('medImages');
+      function thumb(m) { return m.im && IMGS[m.im] ? '<img class="mthumb" alt="" src="' + IMGS[m.im] + '">' : '<span class="mthumb none">' + (m.im ? '\u2026' : 'No photo') + '</span>'; }
+      function medRows() { return meds.length ? meds.map(function (m, i) { return '<div class="row"><span class="mrow">' + thumb(m) + '<span>' + esc(m.n) + '<small>' + esc(STK[m.s] || '') + (m.p ? ' \u00B7 ' + fmt(m.p) : '') + '</small></span></span>' + (can ? '<span><label class="photobtn">' + (m.im ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" data-mp="' + i + '"></label> <select data-ms="' + i + '" style="width:auto;margin:0"><option value="in"' + (m.s === 'in' ? ' selected' : '') + '>In stock</option><option value="low"' + (m.s === 'low' ? ' selected' : '') + '>Running low</option><option value="out"' + (m.s === 'out' ? ' selected' : '') + '>Out of stock</option></select> <button class="bad" data-md="' + i + '">Remove</button></span>' : '') + '</div>'; }).join('') : '<p class="mut">No medicines listed yet.</p>'; }
       function draw() {
         $('pl').innerHTML = (ver ? '' : '<p class="warn">Your listing goes live once the Sentra-X team has verified your organisation and documents. You can prepare it now after verification.</p>') +
           '<p class="mut">' + (sn.exists && L.active ? 'Patients can find you now.' : (sn.exists ? 'Your listing is hidden. Save it to show it again.' : 'Not listed yet.')) + '</p>' +
@@ -383,11 +420,26 @@
           '<input id="pl-phone" type="tel" placeholder="Phone patients can call" maxlength="30" value="' + esc(L.phone) + '"' + (can ? '' : ' disabled') + '><input id="pl-hours" placeholder="Opening hours, for example Mon-Sat 8am-8pm" maxlength="120" value="' + esc(L.hours) + '"' + (can ? '' : ' disabled') + '>' +
           '<label class="mut" style="display:flex;gap:10px;align-items:center;margin:8px 0"><input id="pl-acc" type="checkbox" style="width:auto;margin:0"' + (L.acceptsRefills !== false ? ' checked' : '') + (can ? '' : ' disabled') + '> Accept refill requests from patients</label>' +
           '<h3 style="margin:14px 0 6px">Medicine availability</h3><div id="pl-meds">' + medRows() + '</div>' +
-          (can ? '<div class="addmed"><input id="m-n" placeholder="Medicine name" maxlength="60"><select id="m-s"><option value="in">In stock</option><option value="low">Running low</option><option value="out">Out of stock</option></select><input id="m-p" type="number" min="0" placeholder="Price \u20A6 (optional)"><button class="ghost" id="m-add">Add</button></div><button id="pl-save">Save listing</button>' : '');
+          (can ? '<div class="addmed"><input id="m-n" placeholder="Medicine name" maxlength="60"><select id="m-s"><option value="in">In stock</option><option value="low">Running low</option><option value="out">Out of stock</option></select><input id="m-p" type="number" min="0" placeholder="Price \u20A6 (optional)"><label class="photobtn" id="m-picl">Photo (optional)<input type="file" accept="image/*" id="m-pic"></label><button class="ghost" id="m-add">Add</button></div><p class="mut" style="margin:-4px 0 8px;font-size:12.5px">Photos are shrunk on your phone to about 5 to 9 kB, so they stay sharp and load fast for patients on any data.</p><button id="pl-save">Save listing</button>' : '');
         if (!can) return;
-        $('m-add').onclick = function () { var n = $('m-n').value.trim(); if (n.length < 2) { toast('Type the medicine name.'); return; } if (meds.length >= 60) { toast('You can list up to 60 medicines.'); return; } meds.push({ n: n.slice(0, 60), s: $('m-s').value, p: Math.max(0, parseInt($('m-p').value, 10) || 0) }); $('m-n').value = ''; $('m-p').value = ''; $('pl-meds').innerHTML = medRows(); bind(); };
-        function bind() { document.querySelectorAll('select[data-ms]').forEach(function (x) { x.onchange = function () { meds[+x.getAttribute('data-ms')].s = x.value; $('pl-meds').innerHTML = medRows(); bind(); }; }); document.querySelectorAll('button[data-md]').forEach(function (x) { x.onclick = function () { meds.splice(+x.getAttribute('data-md'), 1); $('pl-meds').innerHTML = medRows(); bind(); }; }); }
+        $('m-pic').onchange = function () { var f = this.files && this.files[0]; this.value = ''; if (!f) return; $('m-picl').firstChild.nodeValue = 'Preparing\u2026'; tinyImage(f).then(function (r) { pendingPic = r; $('m-picl').firstChild.nodeValue = 'Photo ready (' + kb(r.bytes) + ')'; }).catch(function (e) { pendingPic = null; $('m-picl').firstChild.nodeValue = 'Photo (optional)'; toast(e.message); }); };
+        $('m-add').onclick = function () {
+          var n = $('m-n').value.trim(); if (n.length < 2) { toast('Type the medicine name.'); return; } if (meds.length >= 60) { toast('You can list up to 60 medicines.'); return; }
+          var item = { n: n.slice(0, 60), s: $('m-s').value, p: Math.max(0, parseInt($('m-p').value, 10) || 0) }, pic = pendingPic;
+          function done() { meds.push(item); pendingPic = null; $('m-n').value = ''; $('m-p').value = ''; $('m-picl').firstChild.nodeValue = 'Photo (optional)'; $('pl-meds').innerHTML = medRows(); bind(); }
+          if (!pic) return done();
+          var id = newImgId(); $('m-add').disabled = true;
+          imgCol.doc(id).set({ data: pic.url, by: S.u.uid, at: Date.now() }).then(function () { item.im = id; IMGS[id] = pic.url; }).catch(function () { toast('The medicine was added, but its photo could not be saved. Try again with Change photo.'); }).then(function () { $('m-add').disabled = false; done(); });
+        };
+
+        function bind() { document.querySelectorAll('select[data-ms]').forEach(function (x) { x.onchange = function () { meds[+x.getAttribute('data-ms')].s = x.value; $('pl-meds').innerHTML = medRows(); bind(); }; }); document.querySelectorAll('button[data-md]').forEach(function (x) { x.onclick = function () { var gone = meds.splice(+x.getAttribute('data-md'), 1)[0]; if (gone && gone.im) { imgCol.doc(gone.im).delete().catch(function () {}); delete IMGS[gone.im]; } $('pl-meds').innerHTML = medRows(); bind(); }; }); bindPics(); }
+        function bindPics() { document.querySelectorAll('input[data-mp]').forEach(function (inp) { inp.onchange = function () {
+          var i = +inp.getAttribute('data-mp'), f = inp.files && inp.files[0]; inp.value = ''; if (!f || !meds[i]) return; toast('Preparing photo\u2026');
+          tinyImage(f).then(function (r) { var id = meds[i].im || newImgId(); return imgCol.doc(id).set({ data: r.url, by: S.u.uid, at: Date.now() }).then(function () { meds[i].im = id; IMGS[id] = r.url; $('pl-meds').innerHTML = medRows(); bind(); toast('Photo saved (' + kb(r.bytes) + '). Press Save listing to publish it.'); }); })
+            .catch(function (e) { toast(e && e.message && !e.code ? e.message : msgOf(e)); });
+        }; }); }
         bind();
+        imgCol.get().then(function (sn) { sn.forEach(function (d) { var x = d.data(); if (x && x.data) IMGS[d.id] = x.data; }); $('pl-meds').innerHTML = medRows(); bind(); }).catch(function () { /* photos are optional */ });
         $('pl-save').onclick = function () {
           $('pl-save').disabled = true;
           lref.set({ name: S.org.name, state: $('pl-state').value.trim(), address: $('pl-addr').value.trim(), phone: $('pl-phone').value.trim(), hours: $('pl-hours').value.trim(), acceptsRefills: $('pl-acc').checked, meds: meds, active: true, updatedAt: Date.now() })

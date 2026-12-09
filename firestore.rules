@@ -487,6 +487,21 @@ service cloud.firestore {
       allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId))) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'pharmacy' && listOk();
       allow update: if (pMgr(orgId) && pVerified(orgId) && listOk()) || isAdmin();
       allow delete: if pMgr(orgId) || isAdmin();
+
+      // Tiny medicine photos (about 4 to 10 kB each, resized in the browser). One document per photo, so the listing itself stays light and
+      // patients only download a photo when they scroll to it. Only the verified pharmacy's owner or admin can add, replace or remove one.
+      match /medImages/{imgId} {
+        allow read: if signedIn();
+        allow create, update: if pMgr(orgId) && pVerified(orgId)
+                              && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'pharmacy'
+                              && imgId.size() >= 4 && imgId.size() <= 40
+                              && request.resource.data.keys().hasOnly(['data', 'by', 'at'])
+                              && request.resource.data.by == request.auth.uid
+                              && request.resource.data.at is number
+                              && request.resource.data.data is string && request.resource.data.data.size() <= 16000
+                              && request.resource.data.data.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]+');
+        allow delete: if pMgr(orgId) || isAdmin();
+      }
     }
     match /refillRequests/{id} {
       allow create: if signedIn()

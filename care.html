@@ -58,22 +58,109 @@
   .vsec.core { border-color:rgba(52,211,153,.45); background:rgba(16,185,129,.08); } .vsec.core input { font-size:19px; font-weight:700; }
   #v-save { flex:1; min-height:50px; }
   @media (max-width:520px) { .stats { grid-template-columns:repeat(2,1fr); } }
+
+  /* ===================== Care v2: professional design layer (additive, overrides above) ===================== */
+  :root { color-scheme:dark; --card:#111a2e; --card2:#0d1527; --line2:rgba(148,163,184,.2); --teal:#2dd4bf; --shadow:0 14px 34px rgba(2,6,23,.45); }
+  body { background:radial-gradient(1100px 560px at 8% -8%,rgba(37,99,235,.38),transparent 62%),radial-gradient(900px 480px at 100% 0,rgba(45,212,191,.13),transparent 58%),#0a1020 fixed; letter-spacing:.005em; }
+  h2 { letter-spacing:-.01em; }
+  header { padding:calc(10px + env(safe-area-inset-top,0)) max(16px,env(safe-area-inset-right,0)) 10px max(16px,env(safe-area-inset-left,0)); background:rgba(8,13,28,.82); border-bottom:1px solid var(--line2); box-shadow:0 1px 0 rgba(255,255,255,.03); }
+  header img { height:32px; } header .t { font-size:17px; letter-spacing:-.01em; } header .t small { font-size:12px; letter-spacing:.01em; }
+  .live { display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:700; color:#6ee7b7; padding:5px 11px; border-radius:999px; background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.28); }
+  .live i { width:8px; height:8px; border-radius:50%; background:#34d399; animation:sxpulse 2.2s infinite; }
+  @keyframes sxpulse { 0% { box-shadow:0 0 0 0 rgba(52,211,153,.55); } 70% { box-shadow:0 0 0 8px rgba(52,211,153,0); } 100% { box-shadow:0 0 0 0 rgba(52,211,153,0); } }
+  @media (prefers-reduced-motion:reduce) { .live i { animation:none; } * { scroll-behavior:auto !important; } }
+  button { transition:transform .06s ease,filter .15s ease,background .15s ease; } button:hover:not(:disabled) { filter:brightness(1.1); } button:active:not(:disabled) { transform:translateY(1px); }
+  input:focus, select:focus, textarea:focus { border-color:var(--blue2); box-shadow:0 0 0 3px rgba(59,130,246,.25); outline:none; }
+  .wrap { padding-top:18px; }
+  .wrap .card { background:var(--card); border:1px solid var(--line2); box-shadow:var(--shadow); }
+
+  /* sign-in */
+  .authgrid { min-height:72vh; display:grid; grid-template-columns:1.05fr .95fr; gap:40px; align-items:center; max-width:1020px; margin:0 auto; padding:10px 0; }
+  .authgrid[hidden] { display:none !important; }
+  .eyebrow { display:inline-block; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--teal); background:rgba(45,212,191,.1); border:1px solid rgba(45,212,191,.28); padding:5px 12px; border-radius:999px; }
+  .pitch h1 { font-size:clamp(28px,4.4vw,42px); line-height:1.1; margin:14px 0 12px; letter-spacing:-.02em; background:linear-gradient(135deg,#fff 30%,#93c5fd); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .pitch > p { color:#b6c2d6; font-size:16.5px; max-width:48ch; margin:0 0 18px; }
+  .feat { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  .feat li { display:grid; gap:2px; padding:12px 14px 12px 16px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); border-left:3px solid var(--teal); }
+  .feat b { font-size:14.5px; } .feat span { color:var(--mut); font-size:13.5px; }
+  .authcard { width:100%; max-width:430px; justify-self:center; padding:26px !important; border-radius:24px !important; }
+  .authcard .brand { display:flex; align-items:center; gap:10px; margin-bottom:12px; } .authcard .brand img { height:36px; border-radius:9px; } .authcard .brand span { font-weight:800; font-size:18px; }
+  .authcard h2 { font-size:26px; } .authcard button#go { min-height:48px; font-size:16px; }
+  .trust { display:flex; flex-wrap:wrap; gap:6px 14px; margin:14px 0 0; color:var(--mut); font-size:12px; } .trust span::before { content:"\2713 "; color:#34d399; font-weight:800; }
+  @media (max-width:860px) { .authgrid { grid-template-columns:1fr; gap:22px; min-height:0; } .feat { display:none; } .pitch > p { margin-bottom:4px; } }
+
+  /* summary cards */
+  .stats { gap:12px; margin:4px 0 14px; }
+  .stat { position:relative; text-align:left; padding:14px 14px 12px; border-radius:18px; border:1px solid var(--line2); border-top:4px solid #60a5fa; background:var(--card); box-shadow:var(--shadow); transition:transform .12s ease,border-color .15s ease; }
+  .stat:hover { transform:translateY(-2px); } .stat.sel { outline:0; border-color:var(--blue2); box-shadow:0 0 0 2px rgba(147,197,253,.55),var(--shadow); }
+  .stat b { font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; } .stat span { font-size:13px; font-weight:700; color:#cbd5e1; display:block; } .stat em { font-style:normal; font-size:11.5px; color:var(--mut); }
+  .stat .ic { position:absolute; top:12px; right:12px; width:22px; height:22px; opacity:.55; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .stat.k .ic { color:#6ee7b7; } .stat.d .ic { color:#fca5a5; } .stat.w .ic { color:#fde68a; } .stat.o .ic { color:#c4b5fd; }
+  .stat.d b[data-n]:not([data-n="0"]) { animation:none; }
+
+  /* patient list */
+  #search { background:var(--card); border-color:var(--line2); }
+  .pt { position:relative; gap:12px; padding:13px 14px; border-radius:18px; border:1px solid var(--line2); background:var(--card); transition:transform .1s ease,border-color .15s ease,background .15s ease; overflow:hidden; }
+  .pt::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:#334155; }
+  .pt.lv-danger::before { background:#ef4444; } .pt.lv-watch::before { background:#f59e0b; } .pt.lv-ok::before { background:#22c55e; } .pt.lv-overdue::before { background:#a78bfa; }
+  .pt:hover { transform:translateX(2px); border-color:rgba(147,197,253,.45); } .pt.sel { border-color:var(--blue2); background:rgba(37,99,235,.14); }
+  .pt b { font-size:15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pt small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pt .lk { font-size:11.5px; } .pt .lk.on { color:#6ee7b7; }
+  .av { width:42px; height:42px; flex:0 0 42px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:14px; letter-spacing:.04em; color:#e2e8f0; background:#1e293b; border:2px solid #334155; }
+  .av.ok { border-color:#22c55e; background:rgba(34,197,94,.12); } .av.watch { border-color:#f59e0b; background:rgba(245,158,11,.14); } .av.overdue { border-color:#a78bfa; background:rgba(167,139,250,.14); }
+  .av.danger { border-color:#ef4444; background:rgba(239,68,68,.18); box-shadow:0 0 0 4px rgba(239,68,68,.2); } .av.lg { width:58px; height:58px; flex-basis:58px; font-size:19px; }
+
+  /* patient detail */
+  .card.hd { padding:18px; } .card.hd > #bk { margin-bottom:12px; min-height:38px; padding:6px 14px; }
+  .hdrow { display:flex; align-items:flex-start; gap:14px; flex-wrap:wrap; } .hdmain { flex:1; min-width:200px; } .hdmain h2 { font-size:24px; margin:0 0 2px; }
+  .tel { color:var(--blue2); font-weight:700; text-decoration:none; } .tel:hover { text-decoration:underline; }
+  .bar button { min-height:40px; border-radius:11px; }
+  .tile { background:var(--card2); border:1px solid var(--line2); } .tile b { font-size:27px; } .tile span { font-weight:600; }
+  .charts .card { background:var(--card2) !important; box-shadow:none !important; } .charts small { font-weight:600; }
+  .selfcard { margin:10px 0; padding:14px 16px; border-radius:16px; background:rgba(59,130,246,.09); border:1px solid rgba(59,130,246,.38); }
+  .selfcard.danger { background:rgba(239,68,68,.13); border-color:rgba(239,68,68,.65); } .selfcard.watch { background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.5); }
+  .selfcard.none { background:rgba(255,255,255,.03); border:1px dashed var(--line2); } .selfcard.none b { color:#cbd5e1; }
+  .sc-top { display:flex; justify-content:space-between; align-items:center; gap:8px; } .selfcard small { display:block; color:var(--mut); margin-top:2px; }
+  .sc-v { font-size:17px; font-weight:800; margin:8px 0 2px; font-variant-numeric:tabular-nums; } .sc-x { font-size:13.5px; color:#cbd5e1; margin-top:2px; }
+  .alert.good { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.5); color:#a7f3d0; }
+  .row.tl { position:relative; margin-left:7px; padding:12px 0 12px 20px; border-left:2px solid rgba(148,163,184,.25); border-bottom:0; }
+  .row.tl::before { content:""; position:absolute; left:-7px; top:17px; width:12px; height:12px; border-radius:50%; background:#22c55e; border:2px solid var(--card); }
+  .row.tl.watch::before { background:#f59e0b; } .row.tl.danger::before { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.25); } .row.tl.n::before { background:#64748b; }
+  .code { font-variant-numeric:tabular-nums; } .note { max-width:78ch; }
+  #detail .card h3 { font-size:16px; letter-spacing:-.005em; }
+  @media (min-width:861px) { #detail:empty { min-height:260px; display:grid; place-items:center; border:1px dashed var(--line2); border-radius:20px; } #detail:empty::before { content:"Select a patient to see their readings, signs and visit log."; color:var(--mut); font-size:14.5px; padding:20px; text-align:center; } }
+  @media (max-width:520px) { .wrap { padding-left:12px; padding-right:12px; } .stat b { font-size:26px; } .hdmain h2 { font-size:21px; } }
+  @media print { header, .bar, #listpane, .stats, .alertbar, .statusbar, .note, #form { display:none !important; } body { background:#fff !important; color:#000 !important; } .card, .tile, .selfcard { background:#fff !important; color:#000 !important; border:1px solid #bbb !important; box-shadow:none !important; } .mut, small, .tile span { color:#333 !important; } .grid { display:block !important; } #detailpane { display:block !important; } }
 </style>
 </head>
 <body>
 <header>
   <img src="logo-header.png" alt="Sentra-X"><div class="t">Sentra-X Care<small id="who">Home-care dashboard</small></div><span class="sp"></span>
+  <span class="live" id="live" hidden title="New readings appear here as soon as they are saved"><i></i>Live</span>
   <button class="ghost" id="out" hidden>Sign out</button>
 </header>
 <div class="wrap">
-  <div id="v-auth" class="center" hidden>
-    <div class="card" style="width:100%;max-width:420px">
-      <div class="brand"><img src="logo-header.png" alt=""><span>Sentra-X Care</span></div><h2>Sign in</h2>
+  <div id="v-auth" class="authgrid" hidden>
+    <section class="pitch">
+      <span class="eyebrow">For hospitals and clinics</span>
+      <h1>Know the moment a patient at home needs you.</h1>
+      <p>Follow patients after they leave hospital. Danger and Watch signs rise to the top, and the assigned doctor is alerted.</p>
+      <ul class="feat">
+        <li><b>Live dashboard</b><span>Readings from your visits and from the patient app appear as they are saved.</span></li>
+        <li><b>Danger signs first</b><span>Clear OK, Watch and Danger levels, with plain reasons.</span></li>
+        <li><b>Private by design</b><span>Only your organisation, the assigned doctor and the linked patient can open a record.</span></li>
+        <li><b>Fits your EMR</b><span>Export any record as standard HL7 FHIR.</span></li>
+      </ul>
+    </section>
+    <div class="card authcard">
+      <div class="brand"><img src="logo-header.png" alt=""><span>Sentra-X Care</span></div>
+      <h2>Sign in</h2>
       <p class="mut">For nurses, doctors and home-care teams. This sign-in is for professional staff only. Sign in to see your patients and colleagues. Patients and families use <b>My care team</b> in the Sentra-X app.</p>
       <input id="em" type="email" placeholder="Work email" autocomplete="username"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
       <button id="go" style="width:100%;margin-top:6px">Sign in</button><div class="err" id="auth-err" role="alert"></div>
       <p class="mut" style="margin:8px 0 0"><a href="#" id="forgot" style="color:var(--blue2)">Forgot password</a></p><div class="hint"><b>Invited by your hospital or clinic?</b> <a href="#" id="join">Create your staff account</a> with the invited email: type it above with a new password (8+ characters), then tap this link.</div>
       <div class="hint"><b>Family member or friend?</b> Do not sign in here. If a patient invited you, <a href="https://sentra-x.app/caregiver.html">open the family caregiver view</a> with their invite code. A care code from a clinic goes in the Sentra-X app under More, then My care team.</div>
+<div class="trust"><span>Staff-only access</span><span>Encrypted connection</span><span>Role-based records</span></div>
     </div>
   </div>
   <div id="v-msg" class="center" hidden><div class="card" style="max-width:540px"><h3 id="msg-t"></h3><p class="mut" id="msg-b"></p><div class="bar" id="msg-a"></div></div></div>
@@ -103,10 +190,18 @@
   var S = { u: null, ctx: null, eps: [], sel: null, vit: [], labs: [], links: [], filter: 'all', q: '', timer: 0 };
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function show(id) { ['v-auth', 'v-msg', 'v-app'].forEach(function (x) { $(x).hidden = x !== id; }); $('out').hidden = id === 'v-auth'; }
+  function show(id) { ['v-auth', 'v-msg', 'v-app'].forEach(function (x) { $(x).hidden = x !== id; }); $('out').hidden = id === 'v-auth'; if ($('live')) $('live').hidden = id !== 'v-app'; }
   function msg(t, b, acts) { $('msg-t').textContent = t; $('msg-b').textContent = b; $('msg-a').innerHTML = (acts || []).map(function (a) { return '<a href="' + a[1] + '"><button' + (a[2] ? ' class="ghost"' : '') + '>' + a[0] + '</button></a>'; }).join(''); show('v-msg'); }
   function fmtD(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   var HOUR = 3600000;
+  function ini(n) { var p = String(n || '').trim().split(/\s+/).filter(function (w) { return w && !/^(mr|mrs|ms|miss|dr|chief|alhaji|alhaja|engr|prof)\.?$/i.test(w); }); return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+  var HINT = { all: 'on home care', danger: 'review now', watch: 'keep an eye', overdue: 'check is due' };
+  var IC = {
+    all: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
+    danger: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    watch: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    overdue: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
+  };
 
   /* ---------- clinical staff join here ---------- */
   if (/^partners\./i.test(location.hostname)) location.replace('/');
@@ -146,7 +241,7 @@
   };
   $('forgot').onclick = function (ev) { ev.preventDefault(); var e = $('em').value.trim(); if (!e) { $('auth-err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(e).then(function () { $('auth-err').className = 'err okmsg'; $('auth-err').textContent = 'Password reset email sent.'; }).catch(function () { $('auth-err').textContent = 'Could not send the email.'; }); };
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#signout"]'); if (a) { e.preventDefault(); $('out').click(); } });
-  $('out').onclick = function () { clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; } auth.signOut(); };
+  $('out').onclick = function () { clearInterval(S.timer); stopVitals(); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; } auth.signOut(); };
 
   auth.onAuthStateChanged(function (u) {
     S.u = u; clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; }
@@ -189,11 +284,23 @@
     return Date.now() - base > (last ? 48 : 24) * HOUR ? 'overdue' : 'ok';
   }
   var RANK = { danger: 0, watch: 1, overdue: 2, ok: 3, closed: 4 };
+  // Which patients have linked the Sentra-X app (so staff know whose own readings will arrive here).
+  function loadLinks() {
+    if (!S.ctx || !S.ctx.canOrg) return;
+    db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}; s.forEach(function (d) { var x = d.data(); m[x.eid] = (m[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
+  }
+  function linkLine(e) {
+    var n = S.linkN ? (S.linkN[e.id] || 0) : null, bits = [];
+    if (n !== null && e.status !== 'closed') bits.push(n ? '\u25CF Patient app linked' : '\u25CB Not linked yet');
+    if (e.lastBy) bits.push('last by ' + esc(e.lastBy));
+    return bits.length ? '<small class="lk' + (n ? ' on' : '') + '">' + bits.join(' \u00B7 ') + '</small>' : '';
+  }
   function epQuery() { return S.ctx.canOrg ? db.collection('careEpisodes').where('orgId', '==', S.ctx.orgId) : db.collection('careEpisodes').where('doctorEmail', '==', (S.u.email || '').toLowerCase()); }
   function ingest(s, quiet) {
     S.eps = s.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; });
     raiseNewDanger(); drawAlertBar(); drawStats(); drawList();
-    if (S.sel) { var cur = S.eps.filter(function (e) { return e.id === S.sel.id; })[0]; if (cur && (!quiet || cur.lastVitalsAt !== S.sel.lastVitalsAt || cur.reviewedAt !== S.sel.reviewedAt || cur.lastAlertAt !== S.sel.lastAlertAt)) openEp(cur.id, true); }
+    if (!S._lt || Date.now() - S._lt > 30000) { S._lt = Date.now(); loadLinks(); }
+    if (S.sel) { var cur = S.eps.filter(function (e) { return e.id === S.sel.id; })[0]; if (cur && !formOpen() && (!quiet || cur.lastVitalsAt !== S.sel.lastVitalsAt || cur.reviewedAt !== S.sel.reviewedAt || cur.lastAlertAt !== S.sel.lastAlertAt)) openEp(cur.id, true); }
   }
   function refresh(quiet) {
     epQuery().get().then(function (s) { ingest(s, quiet); }).catch(function () { if (!quiet) $('list').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load patients. Check your connection.</p></div>'; });
@@ -235,20 +342,35 @@
   function drawStats() {
     var c = { danger: 0, watch: 0, overdue: 0, ok: 0 }, act = S.eps.filter(function (e) { return e.status !== 'closed'; });
     act.forEach(function (e) { c[lvl(e)]++; });
-    $('stats').innerHTML = [['all', 'Active', act.length, 'k'], ['danger', 'Danger', c.danger, 'd'], ['watch', 'Watch', c.watch, 'w'], ['overdue', 'Overdue', c.overdue, 'o']].map(function (x) { return '<div class="stat ' + x[3] + (S.filter === x[0] ? ' sel' : '') + '" data-f="' + x[0] + '" role="button" tabindex="0"><b>' + x[2] + '</b><span>' + x[1] + '</span></div>'; }).join('');
-    [].forEach.call(document.querySelectorAll('.stat'), function (b) { b.onclick = function () { S.filter = b.getAttribute('data-f'); drawStats(); drawList(); }; });
+    $('stats').innerHTML = [['all', 'Active', act.length, 'k'], ['danger', 'Danger', c.danger, 'd'], ['watch', 'Watch', c.watch, 'w'], ['overdue', 'Overdue', c.overdue, 'o']].map(function (x) { return '<div class="stat ' + x[3] + (S.filter === x[0] ? ' sel' : '') + '" data-f="' + x[0] + '" role="button" tabindex="0" aria-pressed="' + (S.filter === x[0]) + '">' + IC[x[0]] + '<b data-n="' + x[2] + '">' + x[2] + '</b><span>' + x[1] + '</span><em>' + HINT[x[0]] + '</em></div>'; }).join('');
+    [].forEach.call(document.querySelectorAll('.stat'), function (b) { var go = function () { S.filter = b.getAttribute('data-f'); drawStats(); drawList(); }; b.onclick = go; b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
   }
   $('search').addEventListener('input', function () { S.q = this.value.trim().toLowerCase(); drawList(); });
   function drawList() {
     var rows = S.eps.filter(function (e) { var l = lvl(e); if (S.filter === 'all') { if (l === 'closed') return false; } else if (l !== S.filter) return false; return !S.q || (e.patientName + ' ' + e.condition).toLowerCase().indexOf(S.q) > -1; })
       .sort(function (a, b) { return RANK[lvl(a)] - RANK[lvl(b)] || (b.lastVitalsAt || 0) - (a.lastVitalsAt || 0); });
-    $('list').innerHTML = rows.length ? rows.map(function (e) { var l = lvl(e); return '<div class="pt' + (S.sel && S.sel.id === e.id ? ' sel' : '') + '" data-id="' + e.id + '" role="button" tabindex="0"><span class="dot ' + l + '"></span><span style="flex:1;min-width:0"><b>' + esc(e.patientName) + '</b><small>' + esc(e.condition || 'Home care') + ' \u00B7 ' + V.ago(e.lastVitalsAt) + '</small></span><span class="chip ' + l + '">' + (l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>'; }).join('')
+    $('list').innerHTML = rows.length ? rows.map(function (e) { var l = lvl(e); return '<div class="pt lv-' + l + (S.sel && S.sel.id === e.id ? ' sel' : '') + '" data-id="' + e.id + '" role="button" tabindex="0"><span class="av ' + l + '">' + ini(e.patientName) + '</span><span style="flex:1;min-width:0"><b>' + esc(e.patientName) + '</b><small>' + esc(e.condition || 'Home care') + ' \u00B7 ' + V.ago(e.lastVitalsAt) + '</small>' + linkLine(e) + '</span><span class="chip ' + l + '">' + (l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>'; }).join('')
       : '<div class="card"><p class="mut" style="margin:0">' + (S.eps.length ? 'No patients match.' : (S.ctx.canCreate ? 'No patients yet. Tap + Patient to start someone on home care after discharge.' : 'No patients yet.')) + '</p></div>';
-    [].forEach.call(document.querySelectorAll('.pt'), function (p) { p.onclick = function () { openEp(p.getAttribute('data-id')); }; });
+    [].forEach.call(document.querySelectorAll('.pt'), function (p) { p.onclick = function () { openEp(p.getAttribute('data-id')); }; p.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEp(p.getAttribute('data-id')); } }; });
   }
 
   /* ---------- one patient ---------- */
-  function goList() { S.sel = null; $('grid').className = 'grid list'; drawList(); }
+  function stopVitals() { if (S.vunsub) { try { S.vunsub(); } catch (e) { /* ignore */ } S.vunsub = null; } }
+  function formOpen() { var f = $('form'); return !!(f && f.innerHTML); }
+  // While a patient is open, their readings update live: a reading sent from the patient app shows here without a refresh.
+  function watchVitals(id) {
+    stopVitals(); var first = true;
+    try {
+      S.vunsub = db.collection('careEpisodes').doc(id).collection('vitals').onSnapshot(function (sn) {
+        if (first) { first = false; return; }
+        if (!S.sel || S.sel.id !== id) return;
+        S.vit = sn.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return b.at - a.at; });
+        if (formOpen()) { if (!$('newnote')) $('form').insertAdjacentHTML('afterbegin', '<div class="alert watch" id="newnote"><b>A new reading just arrived.</b>Save or cancel what you are typing to see it.</div>'); return; }
+        drawDetail(true);
+      }, function () { stopVitals(); });
+    } catch (e) { /* live updates are optional */ }
+  }
+  function goList() { stopVitals(); S.sel = null; $('grid').className = 'grid list'; drawList(); }
   function openEp(id, keepScroll) {
     var ep = S.eps.filter(function (e) { return e.id === id; })[0]; if (!ep) return; S.sel = ep; drawList(); $('grid').className = 'grid detail';
     var oref = db.collection('careEpisodes').doc(id), org = S.ctx.canOrg;
@@ -259,7 +381,7 @@
       S.vit = r[0].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return b.at - a.at; });
       S.labs = r[1] ? r[1].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return b.at - a.at; }) : [];
       S.links = r[2] ? r[2].docs.map(function (d) { return d.data(); }) : [];
-      drawDetail(keepScroll);
+      drawDetail(keepScroll); watchVitals(id);
     }).catch(function () { $('detail').innerHTML = '<div class="card"><button class="ghost" id="bk">&larr; Patients</button><p class="mut">Could not load this patient. Check your connection.</p></div>'; if ($('bk')) $('bk').onclick = goList; });
   }
   function spark(key, color) {
@@ -272,13 +394,23 @@
     var p = []; V.METRICS.forEach(function (m) { if (V.num(e[m.k]) != null && m.k !== 'dia') p.push(m.k === 'sys' ? 'BP ' + e.sys + '/' + (V.num(e.dia) != null ? e.dia : '?') : m.label.replace(/ \(.*\)/, '').replace('Oxygen', 'SpO2') + ' ' + e[m.k] + (m.k === 'temp' ? '\u00B0C' : '')); });
     return p.join(' \u00B7 ');
   }
+  // The newest reading sent from the patient's own app, kept in front of the clinician so it is never missed.
+  function selfCard(ep) {
+    var s = S.vit.filter(function (e) { return e.kind === 'self'; })[0];
+    if (!s) return S.ctx.canOrg && ep.status === 'active' ? '<div class="selfcard none"><b>Patient and family readings</b><small>' + (S.links.length ? 'The patient app is linked. Nothing has been sent yet.' : 'The patient app is not linked yet. Give them the care code shown below.') + '</small></div>' : '';
+    var lv = s.level || 'ok', fl = (s.flags || []).map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }), nums = fmtEntry(s);
+    return '<div class="selfcard ' + lv + '"><div class="sc-top"><b>Sent from the patient app</b><span class="chip ' + lv + '">' + lv + '</span></div><small>' + V.fmtAt(s.at) + ' (' + V.ago(s.at) + ') by ' + esc(s.byName || 'Patient or family') + '</small>' +
+      '<div class="sc-v">' + esc(nums || 'Signs only, no numbers') + '</div>' + (fl.length ? '<div class="sc-x"><b>Signs ticked:</b> ' + esc(fl.join('; ')) + '</div>' : '') + (s.note ? '<div class="sc-x"><b>Note:</b> ' + esc(s.note) + '</div>' : '') +
+      (lv !== 'ok' && (s.reasons || []).length ? '<div class="sc-x">' + esc(s.reasons.slice(0, 4).join('; ')) + '</div>' : '') + '</div>';
+  }
   function drawDetail(keep) {
     var ep = S.sel, l = lvl(ep), last = S.vit.filter(function (e) { return e.kind !== 'note'; })[0] || {}, canAdd = ep.status === 'active', org = S.ctx.canOrg;
     var reviewed = ep.reviewedAt && ep.reviewedAt >= (ep.lastVitalsAt || 0);
-    var h = '<div class="card"><button class="ghost" id="bk" style="margin-bottom:8px">&larr; Patients</button><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div><h2>' + esc(ep.patientName) + '</h2><div class="mut">' + esc([ep.age ? ep.age + ' yrs' : '', ep.sex, ep.condition].filter(Boolean).join(' \u00B7 ')) + '<br>' + (ep.dischargeDate ? 'Discharged ' + esc(ep.dischargeDate) + ' from ' : 'Home care from ') + esc(ep.orgName) + (ep.phone ? '<br>' + esc(ep.phone) : '') + (ep.address ? ' \u00B7 ' + esc(ep.address) : '') + '</div></div><span class="chip ' + l + '">' + (l === 'closed' ? 'Closed' : l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>';
+    var h = '<div class="card hd"><button class="ghost" id="bk">&larr; Patients</button><div class="hdrow"><span class="av lg ' + l + '">' + ini(ep.patientName) + '</span><div class="hdmain"><h2>' + esc(ep.patientName) + '</h2><div class="mut">' + esc([ep.age ? ep.age + ' yrs' : '', ep.sex, ep.condition].filter(Boolean).join(' \u00B7 ')) + '<br>' + (ep.dischargeDate ? 'Discharged ' + esc(ep.dischargeDate) + ' from ' : 'Home care from ') + esc(ep.orgName) + (ep.phone ? '<br><a class="tel" href="tel:' + esc(String(ep.phone).replace(/[^0-9+]/g, '')) + '">' + esc(ep.phone) + '</a>' : '') + (ep.address ? ' \u00B7 ' + esc(ep.address) : '') + '</div></div><span class="chip ' + l + '">' + (l === 'closed' ? 'Closed' : l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>';
     if (ep.dischargeNote) h += '<p class="mut" style="margin:8px 0 0"><b>Discharge note:</b> ' + esc(ep.dischargeNote) + '</p>';
     if (l === 'danger' || l === 'watch') h += '<div class="alert ' + l + '"><b>' + (l === 'danger' ? 'Danger signs at the last check' : 'Watch signs at the last check') + ' (' + V.ago(ep.lastVitalsAt) + ')</b>' + esc(ep.alertReason || '') + (reviewed ? '<br><small>Reviewed by ' + esc(ep.reviewedBy || 'a clinician') + ' ' + V.ago(ep.reviewedAt) + '</small>' : '') + (l === 'danger' ? '<br><small>' + (ep.lastAlertAt ? 'The assigned doctor' + (ep.doctorEmail || ep.doctorPhone ? '' : ' or organisation contact') + ' was alerted ' + V.ago(ep.lastAlertAt) + '. ' : (ep.doctorEmail || ep.doctorPhone ? 'The assigned doctor is alerted automatically within a few minutes. ' : 'No doctor is assigned, so the organisation contact is alerted. ')) + 'If the patient is unwell now, call emergency services. This dashboard does not call them for you.</small>' : '') + '</div>';
     if (l === 'overdue') h += '<div class="alert watch"><b>A check is due</b>No reading for ' + V.ago(ep.lastVitalsAt || ep.at).replace(' ago', '') + '.</div>';
+    h += selfCard(ep);
     h += '<div class="bar">' + (canAdd ? '<button id="b-add">+ ' + (S.ctx.canOrg ? 'Add visit readings' : 'Add doctor note') + '</button>' : '') + ((l === 'danger' || l === 'watch') && canAdd && !reviewed ? '<button class="ok" id="b-rev">Mark reviewed</button>' : '') + (org && canAdd ? '<button class="ghost" id="b-lab">Request home lab test</button>' : '') + '<button class="ghost" id="b-fhir">Export for EMR (FHIR)</button>' + (org && canAdd ? '<button class="bad" id="b-close">End home care</button>' : '') + '</div></div>';
     h += '<div id="form"></div>';
     h += '<div class="card"><h3>Latest readings</h3><div class="mut" style="margin:-2px 0 4px">' + (last.at ? V.fmtAt(last.at) + ' by ' + esc(last.byName || '') + (last.byRole ? ' (' + esc(last.byRole) + ')' : '') : 'None yet') + '</div><div class="tiles">' + V.METRICS.filter(function (m) { return m.k !== 'dia'; }).map(function (m) { var v = last[m.k]; if (V.num(v) == null) return ''; var lv = V.metricLevel(m.k, v), show = m.k === 'sys' ? v + '/' + (V.num(last.dia) != null ? last.dia : '?') : v; if (m.k === 'sys') lv = Math.max(lv, V.metricLevel('dia', last.dia)); return '<div class="tile l' + lv + '"><b>' + esc(show) + '</b><span>' + (m.k === 'sys' ? 'Blood pressure' : m.label) + ' ' + esc(m.unit) + '</span></div>'; }).join('') + '</div></div>';
@@ -290,7 +422,7 @@
       if (S.labs.length) h += '<div class="card"><h3>Home lab tests</h3>' + S.labs.map(labRow).join('') + '</div>';
     }
     h += '<div class="card"><h3>Visit log</h3>' + (S.vit.length ? S.vit.map(function (e) {
-      return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(e.byName || '') + (e.byRole ? ' (' + esc(e.byRole) + ')' : '') + (e.kind === 'self' ? ' \u00B7 self-reading' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
+      return '<div class="row tl ' + (e.kind === 'note' ? 'n' : e.level) + '" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(e.byName || '') + (e.byRole ? ' (' + esc(e.byRole) + ')' : '') + (e.kind === 'self' ? ' \u00B7 from the patient app' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
     if ($('b-add')) $('b-add').onclick = visitForm;
@@ -362,7 +494,7 @@
   /* ---------- start a patient on home care ---------- */
   function newCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', c = ''; for (var i = 0; i < 8; i++) c += a.charAt(Math.floor(Math.random() * a.length)); return c; }
   $('new').onclick = function () {
-    S.sel = null; drawList(); $('grid').className = 'grid detail';
+    stopVitals(); S.sel = null; drawList(); $('grid').className = 'grid detail';
     $('detail').innerHTML = '<div class="card"><button class="ghost" id="bk" style="margin-bottom:8px">&larr; Patients</button><h2>Start home care</h2><p class="mut">For a patient who has been discharged and will be followed at home. Only enter what you need.</p>' +
       '<label class="fl">Patient name</label><input id="n-name" maxlength="80"><div class="f3"><div><label class="fl">Age</label><input id="n-age" type="number" min="0" max="120"></div><div><label class="fl">Sex</label><select id="n-sex"><option value="">-</option><option>Female</option><option>Male</option></select></div><div><label class="fl">Discharge date</label><input id="n-dd" type="date"></div></div>' +
       '<label class="fl">Main condition or reason</label><input id="n-cond" list="conds" maxlength="120" placeholder="e.g. Stroke, hypertension, diabetes"><datalist id="conds"><option>Stroke</option><option>Hypertension</option><option>Diabetes</option><option>Heart failure</option><option>After surgery</option><option>COPD or asthma</option><option>Sickle cell disease</option><option>Kidney disease</option><option>After childbirth</option></datalist>' +
