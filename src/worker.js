@@ -41,6 +41,45 @@ function privatise(res) {
   return out;
 }
 
+
+// ---- Payment check: /api/paystack/verify?ref=... --------------------------------------------------------------
+// The patient's phone says "I paid". That is only a claim, so this asks Paystack itself (with the secret key, which never leaves the
+// Worker) whether the money arrived. Only a signed-in Sentra-X user can ask. Set the secret once with:
+//     npx wrangler secret put PAYSTACK_SECRET_KEY
+// Until it is set the endpoint answers { ok:false, error:"not_configured" } and the apps show "waiting for confirmation".
+const FIREBASE_WEB_KEY = 'AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc';   // the same public web key the pages already contain
+const JSON_HDR = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+function json(obj, status) { return new Response(JSON.stringify(obj), { status: status || 200, headers: JSON_HDR }); }
+
+async function signedInUser(request) {
+  const h = request.headers.get('Authorization') || '';
+  const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok) return null;
+  try {
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: tok }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.users && d.users[0] ? d.users[0].localId : null;
+  } catch (e) { return null; }
+}
+
+async function verifyPaystack(request, env, url) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'method' }, 405);
+  const ref = url.searchParams.get('ref') || '';
+  if (!/^[A-Za-z0-9._=-]{6,100}$/.test(ref)) return json({ ok: false, error: 'bad_ref' }, 400);
+  if (!env.PAYSTACK_SECRET_KEY) return json({ ok: false, error: 'not_configured' }, 503);
+  if (!(await signedInUser(request))) return json({ ok: false, error: 'sign_in' }, 401);
+  try {
+    const r = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(ref), { headers: { Authorization: 'Bearer ' + env.PAYSTACK_SECRET_KEY } });
+    const d = await r.json();
+    if (!r.ok || !d.status || !d.data) return json({ ok: true, paid: false, status: (d && d.data && d.data.status) || 'not_found' });
+    const t = d.data;
+    return json({ ok: true, paid: t.status === 'success', status: t.status, amount: Math.round(Number(t.amount || 0) / 100), currency: t.currency || 'NGN', reference: t.reference, paidAt: t.paid_at || null });
+  } catch (e) { return json({ ok: false, error: 'paystack_unreachable' }, 502); }
+}
+
 function home(url) {
   return Response.redirect(new URL('/', url).toString(), 302);   // stays on the same address
 }
@@ -51,6 +90,8 @@ export default {
     const p = url.pathname.replace(/\/+$/, '') || '/';
     const m = SUB.exec(url.hostname);
     const role = m ? m[1].toLowerCase() : null;   // 'partners', 'care' or null
+
+    if (p === '/api/paystack/verify') return verifyPaystack(request, env, url);   // same on every address
 
     if (role === 'partners') {
       if (PARTNER_PATHS[p]) {
