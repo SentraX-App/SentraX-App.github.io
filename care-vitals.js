@@ -77,21 +77,77 @@
   function fmtAt(ms) { var d = new Date(ms); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
   function ago(ms) { if (!ms) return 'No readings yet'; var m = Math.round((Date.now() - ms) / 60000); if (m < 2) return 'Just now'; if (m < 60) return m + ' min ago'; var h = Math.round(m / 60); if (h < 36) return h + ' h ago'; return Math.round(h / 24) + ' days ago'; }
 
+  // "Patient or family (Patient or family)" reads badly: show the role only when it adds something.
+  function who(e) {
+    var n = String((e && e.byName) || '').trim(), r = String((e && e.byRole) || '').trim();
+    if (!n || !r) return n || r || 'Care team';
+    if (n.toLowerCase() === r.toLowerCase() || n.toLowerCase().indexOf(r.toLowerCase()) >= 0) return n;
+    return n + ' (' + r + ')';
+  }
+
+  // ---------- health score (same look and bands as the patient app, built for a clinician) ----------
+  // The patient app blends the latest blood pressure with medicine adherence. A clinician needs every sign, so this scores the
+  // latest reading across all measures and ticked signs: no signs 95; Watch signs only 80 (less 6 per extra, floor 55);
+  // any Danger sign 35 (less 5 per extra Danger sign and 2 per Watch sign, floor 10). Bands match the patient app.
+  function scoreOf(e, older) {
+    var a = assess(e, older), d = 0, w = 0, s;
+    a.reasons.forEach(function (r) { if (r.indexOf('DANGER') === 0) d++; else w++; });
+    if (d) s = Math.max(10, 35 - 5 * (d - 1) - 2 * w); else if (w) s = Math.max(55, 80 - 6 * (w - 1)); else s = 95;
+    return { score: s, d: d, w: w, level: a.level, reasons: a.reasons };
+  }
+  function band(s) { return s >= 85 ? ['Excellent', '#34d399'] : (s >= 70 ? ['Good', '#60a5fa'] : (s >= 50 ? ['Fair', '#fbbf24'] : ['Needs Attention', '#f87171'])); }
+  function healthScore(entries) {
+    var real = (entries || []).filter(function (e) { return e.kind !== 'note'; }).sort(function (a, b) { return b.at - a.at; });
+    if (!real.length) return null;
+    var cur = scoreOf(real[0], real.slice(1)), prev = real[1] ? scoreOf(real[1], real.slice(2)) : null, bd = band(cur.score);
+    return { score: cur.score, label: bd[0], color: bd[1], level: cur.level, d: cur.d, w: cur.w, reasons: cur.reasons, at: real[0].at, by: who(real[0]), kind: real[0].kind, delta: prev ? cur.score - prev.score : null };
+  }
+
   // ---------- FHIR R4 export ----------
+  // A self-contained collection Bundle an EMR can import: Organization, Patient, Condition, discharge note, an alert Flag, and every reading
+  // as a coded Observation (LOINC, UCUM units, interpretation). Each entry has a fullUrl, no empty arrays, and every resource says
+  // whether it was recorded by a clinician or reported by the patient or family.
   var LOINC = { pulse: ['8867-4', 'Heart rate', '/min'], spo2: ['59408-5', 'Oxygen saturation in Arterial blood by Pulse oximetry', '%'], temp: ['8310-5', 'Body temperature', 'Cel'], rr: ['9279-1', 'Respiratory rate', '/min'], glucose: ['15074-8', 'Glucose [Moles/volume] in Blood', 'mmol/L'], weight: ['29463-7', 'Body weight', 'kg'], pain: ['72514-3', 'Pain severity - 0-10 verbal numeric rating [Score] - Reported', '{score}'] };
+  function uuid() {
+    try { if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID(); } catch (e) { /* fall through */ }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+  function xml(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function interp(k, v) {
+    var l = metricLevel(k, v); if (!l) return null;
+    var low = (k === 'sys' && v <= 100) || (k === 'dia' && v <= 55) || (k === 'pulse' && v <= 50) || k === 'spo2' || (k === 'temp' && v <= 35) || (k === 'rr' && v <= 8) || (k === 'glucose' && v < 4.4);
+    var code = low ? 'L' : 'H'; if (l === 2) code += code;
+    return [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation', code: code, display: { H: 'High', HH: 'Critical high', L: 'Low', LL: 'Critical low' }[code] }] }];
+  }
   function fhirBundle(ep, entries) {
-    var pid = 'sx-' + ep.id, bundle = { resourceType: 'Bundle', type: 'collection', timestamp: new Date().toISOString(), entry: [] };
-    var sexMap = { male: 'male', female: 'female' };
-    bundle.entry.push({ fullUrl: 'urn:uuid:' + pid, resource: { resourceType: 'Patient', id: pid, name: [{ text: ep.patientName }], gender: sexMap[String(ep.sex || '').toLowerCase()] || 'unknown', telecom: ep.phone ? [{ system: 'phone', value: ep.phone }] : [], managingOrganization: { display: ep.orgName } } });
-    (entries || []).slice().sort(function (a, b) { return a.at - b.at; }).forEach(function (e, i) {
-      var when = new Date(e.at).toISOString(), by = { display: (e.byName || 'Care team') + (e.byRole ? ' (' + e.byRole + ')' : '') };
-      function obs(id, code, display, comp) { var o = { resourceType: 'Observation', id: pid + '-' + i + '-' + id, status: 'final', category: [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: 'vital-signs' }] }], code: { coding: [{ system: 'http://loinc.org', code: code, display: display }] }, subject: { reference: 'urn:uuid:' + pid }, effectiveDateTime: when, performer: [by] }; for (var k in comp) o[k] = comp[k]; bundle.entry.push({ resource: o }); }
-      if (num(e.sys) != null && num(e.dia) != null) obs('bp', '85354-9', 'Blood pressure panel', { component: [{ code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] }, valueQuantity: { value: num(e.sys), unit: 'mmHg', system: 'http://unitsofmeasure.org', code: 'mm[Hg]' } }, { code: { coding: [{ system: 'http://loinc.org', code: '8462-4', display: 'Diastolic blood pressure' }] }, valueQuantity: { value: num(e.dia), unit: 'mmHg', system: 'http://unitsofmeasure.org', code: 'mm[Hg]' } }] });
-      Object.keys(LOINC).forEach(function (k) { if (num(e[k]) != null) obs(k, LOINC[k][0], LOINC[k][1], { valueQuantity: { value: num(e[k]), unit: LOINC[k][2], system: 'http://unitsofmeasure.org', code: LOINC[k][2] } }); });
-      if (e.note || (e.flags && e.flags.length)) bundle.entry.push({ resource: { resourceType: 'Observation', id: pid + '-' + i + '-note', status: 'final', code: { text: 'Home care visit note' }, subject: { reference: 'urn:uuid:' + pid }, effectiveDateTime: when, performer: [by], valueString: ((e.flags || []).map(function (id) { var f = FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ') + (e.note ? (e.flags && e.flags.length ? '. ' : '') + e.note : '')).slice(0, 900) } });
+    var now = new Date().toISOString(), list = (entries || []).slice().sort(function (a, b) { return a.at - b.at; }), bundle = { resourceType: 'Bundle', id: uuid(), meta: { lastUpdated: now }, type: 'collection', timestamp: now, entry: [] };
+    function add(res) { var id = uuid(); res.id = id; bundle.entry.push({ fullUrl: 'urn:uuid:' + id, resource: res }); return 'urn:uuid:' + id; }
+    var orgRef = add({ resourceType: 'Organization', name: ep.orgName || 'Care provider' });
+    var sex = String(ep.sex || '').toLowerCase(), real = list.filter(function (e) { return e.kind !== 'note'; }), latest = real[real.length - 1];
+    var nar = '<div xmlns="http://www.w3.org/1999/xhtml"><p><b>' + xml(ep.patientName) + '</b>' + (ep.age ? ', ' + xml(ep.age) + ' years' : '') + (ep.sex ? ', ' + xml(ep.sex) : '') + '. Home care from ' + xml(ep.orgName) + (ep.condition ? ' for ' + xml(ep.condition) : '') + '.</p>' +
+      (latest ? '<p>Latest reading ' + xml(new Date(latest.at).toISOString()) + ': ' + xml(METRICS.filter(function (m) { return num(latest[m.k]) != null; }).map(function (m) { return m.label + ' ' + latest[m.k] + ' ' + m.unit; }).join(', ') || 'signs only') + '. Level: ' + xml(latest.level || 'ok') + '.</p>' : '') + '</div>';
+    var pRef = add({ resourceType: 'Patient', meta: { tag: [{ system: 'https://sentra-x.app/fhir/source', code: 'sentra-x-care', display: 'Sentra-X Care home monitoring' }] }, text: { status: 'generated', div: nar },
+      identifier: [{ system: 'https://sentra-x.app/care-episode', value: String(ep.id || '') }], active: ep.status !== 'closed', name: [{ use: 'official', text: ep.patientName }],
+      gender: sex === 'male' || sex === 'female' ? sex : 'unknown', telecom: ep.phone ? [{ system: 'phone', value: ep.phone, use: 'mobile' }] : undefined, address: ep.address ? [{ text: ep.address }] : undefined,
+      extension: ep.age ? [{ url: 'https://sentra-x.app/fhir/StructureDefinition/age-years', valueInteger: Math.round(Number(ep.age)) }] : undefined, managingOrganization: { reference: orgRef, display: ep.orgName } });
+    if (ep.condition) add({ resourceType: 'Condition', clinicalStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-clinical', code: 'active', display: 'Active' }] }, code: { text: ep.condition }, subject: { reference: pRef, display: ep.patientName } });
+    if (ep.dischargeNote) add({ resourceType: 'Observation', status: 'final', code: { text: 'Discharge note (written at discharge, not the current condition)' }, subject: { reference: pRef }, effectiveDateTime: ep.dischargeDate || new Date(ep.at || Date.now()).toISOString().slice(0, 10), valueString: String(ep.dischargeNote).slice(0, 900) });
+    if (ep.status !== 'closed' && (ep.alert === 'danger' || ep.alert === 'watch')) add({ resourceType: 'Flag', status: 'active', category: [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/flag-category', code: 'clinical', display: 'Clinical' }] }], code: { text: (ep.alert === 'danger' ? 'DANGER' : 'Watch') + ' signs on home care' + (ep.alertReason ? ': ' + ep.alertReason : '') }, subject: { reference: pRef, display: ep.patientName }, period: ep.lastVitalsAt ? { start: new Date(ep.lastVitalsAt).toISOString() } : undefined });
+    list.forEach(function (e) {
+      var when = new Date(e.at).toISOString(), selfRep = e.kind === 'self', perf = [{ display: who(e) }], tag = { system: 'https://sentra-x.app/fhir/source', code: selfRep ? 'patient-reported' : 'clinician-recorded', display: selfRep ? 'Reported by the patient or family' : 'Recorded by the care team' };
+      function obs(code, display, extra, cat) { var o = { resourceType: 'Observation', meta: { tag: [tag] }, status: 'final', category: [{ coding: [{ system: 'http://terminology.hl7.org/CodeSystem/observation-category', code: cat || 'vital-signs', display: cat === 'laboratory' ? 'Laboratory' : 'Vital Signs' }] }], code: { coding: [{ system: 'http://loinc.org', code: code, display: display }], text: display }, subject: { reference: pRef, display: ep.patientName }, effectiveDateTime: when, performer: perf }; for (var k in extra) o[k] = extra[k]; add(o); }
+      function q(v, unit, ucum) { return { value: num(v), unit: unit, system: 'http://unitsofmeasure.org', code: ucum }; }
+      if (num(e.sys) != null && num(e.dia) != null) obs('85354-9', 'Blood pressure panel', { component: [
+        { code: { coding: [{ system: 'http://loinc.org', code: '8480-6', display: 'Systolic blood pressure' }] }, valueQuantity: q(e.sys, 'mmHg', 'mm[Hg]'), interpretation: interp('sys', num(e.sys)) },
+        { code: { coding: [{ system: 'http://loinc.org', code: '8462-4', display: 'Diastolic blood pressure' }] }, valueQuantity: q(e.dia, 'mmHg', 'mm[Hg]'), interpretation: interp('dia', num(e.dia)) }] });
+      Object.keys(LOINC).forEach(function (k) { if (num(e[k]) != null) obs(LOINC[k][0], LOINC[k][1], { valueQuantity: q(e[k], LOINC[k][2], LOINC[k][2]), interpretation: interp(k, num(e[k])) }, k === 'glucose' ? 'laboratory' : 'vital-signs'); });
+      var fl = (e.flags || []).map(function (id) { var f = FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; });
+      var lvl = e.kind !== 'note' && e.level && e.level !== 'ok' ? 'Sentra-X check: ' + e.level.toUpperCase() + (e.reasons && e.reasons.length ? ' (' + e.reasons.join('; ') + ')' : '') : '';
+      var txt = [lvl, fl.length ? 'Signs ticked: ' + fl.join('; ') : '', e.note ? 'Note: ' + e.note : ''].filter(Boolean).join('. ');
+      if (txt) add({ resourceType: 'Observation', meta: { tag: [tag] }, status: 'final', code: { text: 'Home care visit note, signs and alert level' }, subject: { reference: pRef, display: ep.patientName }, effectiveDateTime: when, performer: perf, valueString: txt.slice(0, 900) });
     });
     return bundle;
   }
 
-  window.SXVitals = { METRICS: METRICS, FLAGS: FLAGS, metricLevel: metricLevel, assess: assess, glucoseToMmol: glucoseToMmol, fmtAt: fmtAt, ago: ago, fhirBundle: fhirBundle, num: num };
+  window.SXVitals = { who: who, healthScore: healthScore, METRICS: METRICS, FLAGS: FLAGS, metricLevel: metricLevel, assess: assess, glucoseToMmol: glucoseToMmol, fmtAt: fmtAt, ago: ago, fhirBundle: fhirBundle, num: num };
 })();

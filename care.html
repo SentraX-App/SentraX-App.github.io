@@ -128,6 +128,29 @@
   .row.tl.watch::before { background:#f59e0b; } .row.tl.danger::before { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.25); } .row.tl.n::before { background:#64748b; }
   .code { font-variant-numeric:tabular-nums; } .note { max-width:78ch; }
   #detail .card h3 { font-size:16px; letter-spacing:-.005em; }
+
+  /* ===== Care v3: clinician vitals page ===== */
+  html, body { overflow-x:hidden; }
+  .grid { grid-template-columns:360px minmax(0,1fr); } #detailpane, #listpane { min-width:0; }
+  header { flex-wrap:nowrap; gap:10px; } header .t { min-width:0; flex:1 1 auto; } header .t, header .t small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  header .sp { display:none; } header .live, header button { flex:0 0 auto; }
+  header button.ghost { min-height:38px; padding:6px 14px; font-size:14px; }
+  @media (max-width:520px) { header .live { padding:4px 9px; font-size:11.5px; } header img { height:28px; } header .t { font-size:15.5px; } }
+  #detail { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); } #detail > .card, #detail > div { margin:0; } #detail > #form:empty { display:none; } #detail:empty { display:grid; }
+  @media (min-width:1240px) { #detail { grid-template-columns:repeat(2,minmax(0,1fr)); } #detail > .span2 { grid-column:1 / -1; } .grid { grid-template-columns:380px minmax(0,1fr); } .wrap { max-width:1440px; } }
+  .score-card { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .score-ring { width:88px; height:88px; flex:0 0 88px; border-radius:50%; display:grid; place-items:center; position:relative; }
+  .score-ring::before { content:""; position:absolute; inset:9px; border-radius:50%; background:var(--card); }
+  .score-ring b { position:relative; font-size:26px; font-variant-numeric:tabular-nums; }
+  .score-text { flex:1; min-width:180px; } .score-text .label { font-size:19px; font-weight:800; letter-spacing:-.01em; } .score-text .sub { font-size:12.5px; color:var(--mut); margin-top:3px; }
+  .trend { display:inline-block; margin-top:7px; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.07); color:#cbd5e1; } .trend.up { color:#6ee7b7; background:rgba(52,211,153,.12); } .trend.down { color:#fca5a5; background:rgba(239,68,68,.14); }
+  .scorecard .why { margin-top:10px; background:none; border:0; color:var(--blue2); font-weight:700; padding:6px 0; min-height:0; cursor:pointer; text-decoration:underline; }
+  .scorecard .panel { margin-top:6px; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.04); border:1px solid var(--line); font-size:13.5px; color:#cbd5e1; } .scorecard .panel p { margin:0 0 8px; } .scorecard .panel ul { margin:0 0 8px; padding-left:18px; } .scorecard .panel .lim { color:var(--mut); margin:0; }
+  .drivers { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; padding:0; list-style:none; } .drivers li { font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; background:rgba(245,158,11,.14); color:#fcd34d; } .drivers li.d { background:rgba(239,68,68,.16); color:#fca5a5; }
+  .dnote { margin:10px 0 0; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.04); border:1px dashed var(--line2); } .dnote small { display:block; color:var(--mut); font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; font-weight:700; margin-bottom:2px; } .dnote div { color:#cbd5e1; font-size:14px; }
+  .dwarn { margin-top:6px; font-size:13px; font-weight:700; color:#fcd34d; } .dwarn::before { content:"\26A0\FE0F  "; }
+  #toast { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom,0)); transform:translateX(-50%); z-index:50; background:#0f172a; color:#e2e8f0; border:1px solid var(--line2); box-shadow:var(--shadow); padding:11px 18px; border-radius:14px; font-size:14px; font-weight:600; max-width:92vw; }
+  #toast[hidden] { display:none; }
   @media (min-width:861px) { #detail:empty { min-height:260px; display:grid; place-items:center; border:1px dashed var(--line2); border-radius:20px; } #detail:empty::before { content:"Select a patient to see their readings, signs and visit log."; color:var(--mut); font-size:14.5px; padding:20px; text-align:center; } }
   @media (max-width:520px) { .wrap { padding-left:12px; padding-right:12px; } .stat b { font-size:26px; } .hdmain h2 { font-size:21px; } }
   @media print { header, .bar, #listpane, .stats, .alertbar, .statusbar, .note, #form { display:none !important; } body { background:#fff !important; color:#000 !important; } .card, .tile, .selfcard { background:#fff !important; color:#000 !important; border:1px solid #bbb !important; box-shadow:none !important; } .mut, small, .tile span { color:#333 !important; } .grid { display:block !important; } #detailpane { display:block !important; } }
@@ -164,6 +187,7 @@
     </div>
   </div>
   <div id="v-msg" class="center" hidden><div class="card" style="max-width:540px"><h3 id="msg-t"></h3><p class="mut" id="msg-b"></p><div class="bar" id="msg-a"></div></div></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="v-app" hidden>
     <div class="statusbar" id="statusbar" hidden></div>
     <div class="alertbar" id="alertbar" role="alert" aria-live="assertive" hidden></div>
@@ -195,6 +219,7 @@
   function fmtD(ms) { return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   var HOUR = 3600000;
   function ini(n) { var p = String(n || '').trim().split(/\s+/).filter(function (w) { return w && !/^(mr|mrs|ms|miss|dr|chief|alhaji|alhaja|engr|prof)\.?$/i.test(w); }); return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+  function flash(msg) { var t = $('toast'); if (!t) return; t.textContent = msg; t.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(function () { t.hidden = true; }, 4200); }
   var HINT = { all: 'on home care', danger: 'review now', watch: 'keep an eye', overdue: 'check is due' };
   var IC = {
     all: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
@@ -343,14 +368,15 @@
     var c = { danger: 0, watch: 0, overdue: 0, ok: 0 }, act = S.eps.filter(function (e) { return e.status !== 'closed'; });
     act.forEach(function (e) { c[lvl(e)]++; });
     $('stats').innerHTML = [['all', 'Active', act.length, 'k'], ['danger', 'Danger', c.danger, 'd'], ['watch', 'Watch', c.watch, 'w'], ['overdue', 'Overdue', c.overdue, 'o']].map(function (x) { return '<div class="stat ' + x[3] + (S.filter === x[0] ? ' sel' : '') + '" data-f="' + x[0] + '" role="button" tabindex="0" aria-pressed="' + (S.filter === x[0]) + '">' + IC[x[0]] + '<b data-n="' + x[2] + '">' + x[2] + '</b><span>' + x[1] + '</span><em>' + HINT[x[0]] + '</em></div>'; }).join('');
-    [].forEach.call(document.querySelectorAll('.stat'), function (b) { var go = function () { S.filter = b.getAttribute('data-f'); drawStats(); drawList(); }; b.onclick = go; b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
+    [].forEach.call(document.querySelectorAll('.stat'), function (b) { var go = function () { var f = b.getAttribute('data-f'); S.filter = (S.filter === f && f !== 'all') ? 'all' : f; drawStats(); drawList(); }; b.onclick = go; b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
   }
   $('search').addEventListener('input', function () { S.q = this.value.trim().toLowerCase(); drawList(); });
   function drawList() {
     var rows = S.eps.filter(function (e) { var l = lvl(e); if (S.filter === 'all') { if (l === 'closed') return false; } else if (l !== S.filter) return false; return !S.q || (e.patientName + ' ' + e.condition).toLowerCase().indexOf(S.q) > -1; })
       .sort(function (a, b) { return RANK[lvl(a)] - RANK[lvl(b)] || (b.lastVitalsAt || 0) - (a.lastVitalsAt || 0); });
     $('list').innerHTML = rows.length ? rows.map(function (e) { var l = lvl(e); return '<div class="pt lv-' + l + (S.sel && S.sel.id === e.id ? ' sel' : '') + '" data-id="' + e.id + '" role="button" tabindex="0"><span class="av ' + l + '">' + ini(e.patientName) + '</span><span style="flex:1;min-width:0"><b>' + esc(e.patientName) + '</b><small>' + esc(e.condition || 'Home care') + ' \u00B7 ' + V.ago(e.lastVitalsAt) + '</small>' + linkLine(e) + '</span><span class="chip ' + l + '">' + (l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>'; }).join('')
-      : '<div class="card"><p class="mut" style="margin:0">' + (S.eps.length ? 'No patients match.' : (S.ctx.canCreate ? 'No patients yet. Tap + Patient to start someone on home care after discharge.' : 'No patients yet.')) + '</p></div>';
+      : '<div class="card"><p class="mut" style="margin:0">' + (S.eps.length ? (S.filter !== 'all' || S.q ? 'No patients in this group right now. <a href="#" class="tel" id="showall">Show everyone</a>' : 'No patients match.') : (S.ctx.canCreate ? 'No patients yet. Tap + Patient to start someone on home care after discharge.' : 'No patients yet.')) + '</p></div>';
+    if ($('showall')) $('showall').onclick = function (ev) { ev.preventDefault(); S.filter = 'all'; S.q = ''; $('search').value = ''; drawStats(); drawList(); };
     [].forEach.call(document.querySelectorAll('.pt'), function (p) { p.onclick = function () { openEp(p.getAttribute('data-id')); }; p.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEp(p.getAttribute('data-id')); } }; });
   }
 
@@ -395,40 +421,63 @@
     return p.join(' \u00B7 ');
   }
   // The newest reading sent from the patient's own app, kept in front of the clinician so it is never missed.
+  var CALM = /\b(nothing serious|no problem|not serious|fine|good|well|okay|ok|normal|stable)\b/i;
   function selfCard(ep) {
     var s = S.vit.filter(function (e) { return e.kind === 'self'; })[0];
     if (!s) return S.ctx.canOrg && ep.status === 'active' ? '<div class="selfcard none"><b>Patient and family readings</b><small>' + (S.links.length ? 'The patient app is linked. Nothing has been sent yet.' : 'The patient app is not linked yet. Give them the care code shown below.') + '</small></div>' : '';
     var lv = s.level || 'ok', fl = (s.flags || []).map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }), nums = fmtEntry(s);
-    return '<div class="selfcard ' + lv + '"><div class="sc-top"><b>Sent from the patient app</b><span class="chip ' + lv + '">' + lv + '</span></div><small>' + V.fmtAt(s.at) + ' (' + V.ago(s.at) + ') by ' + esc(s.byName || 'Patient or family') + '</small>' +
-      '<div class="sc-v">' + esc(nums || 'Signs only, no numbers') + '</div>' + (fl.length ? '<div class="sc-x"><b>Signs ticked:</b> ' + esc(fl.join('; ')) + '</div>' : '') + (s.note ? '<div class="sc-x"><b>Note:</b> ' + esc(s.note) + '</div>' : '') +
+    return '<div class="selfcard ' + lv + '"><div class="sc-top"><b>Sent from the patient app</b><span class="chip ' + lv + '">' + lv + '</span></div><small>' + V.fmtAt(s.at) + ' (' + V.ago(s.at) + ') by ' + esc(V.who(s)) + '</small>' +
+      '<div class="sc-v">' + esc(nums || 'Signs only, no numbers') + '</div>' + (fl.length ? '<div class="sc-x"><b>Signs ticked:</b> ' + esc(fl.join('; ')) + '</div>' : '') + (s.note ? '<div class="sc-x"><b>Note:</b> ' + esc(s.note) + '</div>' : '') + (lv !== 'ok' && s.note && CALM.test(s.note) ? '<div class="sc-x dwarn">The note says all is well, but the readings are in the ' + lv + ' range. Go by the readings.</div>' : '') +
       (lv !== 'ok' && (s.reasons || []).length ? '<div class="sc-x">' + esc(s.reasons.slice(0, 4).join('; ')) + '</div>' : '') + '</div>';
+  }
+
+  // Same ring, bands and wording as the patient app's health score, scored from the latest reading across every sign.
+  function scoreCard(ep) {
+    var hs = V.healthScore(S.vit);
+    if (!hs) return '<div class="card scorecard"><div class="score-card"><div class="score-ring" style="background:conic-gradient(rgba(255,255,255,.12) 0deg,rgba(255,255,255,.12) 360deg)"><b>\u2014</b></div><div class="score-text"><div class="label">Health score</div><div class="sub">Appears after the first reading.</div></div></div></div>';
+    var deg = Math.round(hs.score / 100 * 360), c = hs.color, stale = ep.status === 'active' && Date.now() - hs.at > 48 * HOUR;
+    var tr = hs.delta == null ? '' : (hs.delta > 0 ? '<span class="trend up">\u25B2 up ' + hs.delta + ' on the reading before</span>' : (hs.delta < 0 ? '<span class="trend down">\u25BC down ' + (-hs.delta) + ' on the reading before</span>' : '<span class="trend">\u25AC Steady on the reading before</span>'));
+    var why = '<p><b>How it is worked out.</b> The score looks at the most recent reading (from a visit or from the patient app) and counts every sign in the Watch or Danger range, including ticked symptoms.</p>' +
+      '<ul><li>No signs: 95</li><li>Watch signs only: 80, less 6 for each extra sign (not below 55)</li><li>Any Danger sign: 35, less 5 for each extra Danger sign and 2 for each Watch sign (not below 10)</li></ul>' +
+      '<p><b>This reading:</b> ' + (hs.reasons.length ? esc(hs.reasons.slice(0, 8).join('; ')) : 'no signs outside the usual range') + ' \u2192 ' + hs.score + ' out of 100.</p>' +
+      '<p class="lim"><b>What it cannot tell you.</b> A simple guide to spot change quickly. It does not diagnose, uses common adult limits, and never replaces your clinical judgement.</p>';
+    return '<div class="card scorecard"><div class="score-card"><div class="score-ring" style="background:conic-gradient(' + c + ' 0deg,' + c + ' ' + deg + 'deg,rgba(255,255,255,.12) ' + deg + 'deg)"><b>' + hs.score + '</b></div>' +
+      '<div class="score-text"><div class="label" style="color:' + c + '">Health score: ' + hs.label + '</div><div class="sub">Based on the latest reading, ' + V.fmtAt(hs.at) + ' (' + V.ago(hs.at) + ') by ' + esc(hs.by) + (hs.kind === 'self' ? ', sent from the patient app' : '') + '</div>' + tr +
+      (hs.reasons.length ? '<ul class="drivers" aria-label="What is lowering the score">' + hs.reasons.slice(0, 6).map(function (r) { return '<li class="' + (r.indexOf('DANGER') === 0 ? 'd' : '') + '">' + esc(r.replace(/^(DANGER|Watch): /, '')) + '</li>'; }).join('') + '</ul>' : '') +
+      (stale ? '<div class="dwarn">This reading is over 2 days old, so the score may be out of date.</div>' : '') + '</div></div>' +
+      '<button type="button" class="why" id="sc-why" aria-expanded="' + !!S.scOpen + '">How it is worked out</button><div class="panel" id="sc-panel"' + (S.scOpen ? '' : ' hidden') + '>' + why + '</div></div>';
   }
   function drawDetail(keep) {
     var ep = S.sel, l = lvl(ep), last = S.vit.filter(function (e) { return e.kind !== 'note'; })[0] || {}, canAdd = ep.status === 'active', org = S.ctx.canOrg;
     var reviewed = ep.reviewedAt && ep.reviewedAt >= (ep.lastVitalsAt || 0);
-    var h = '<div class="card hd"><button class="ghost" id="bk">&larr; Patients</button><div class="hdrow"><span class="av lg ' + l + '">' + ini(ep.patientName) + '</span><div class="hdmain"><h2>' + esc(ep.patientName) + '</h2><div class="mut">' + esc([ep.age ? ep.age + ' yrs' : '', ep.sex, ep.condition].filter(Boolean).join(' \u00B7 ')) + '<br>' + (ep.dischargeDate ? 'Discharged ' + esc(ep.dischargeDate) + ' from ' : 'Home care from ') + esc(ep.orgName) + (ep.phone ? '<br><a class="tel" href="tel:' + esc(String(ep.phone).replace(/[^0-9+]/g, '')) + '">' + esc(ep.phone) + '</a>' : '') + (ep.address ? ' \u00B7 ' + esc(ep.address) : '') + '</div></div><span class="chip ' + l + '">' + (l === 'closed' ? 'Closed' : l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>';
-    if (ep.dischargeNote) h += '<p class="mut" style="margin:8px 0 0"><b>Discharge note:</b> ' + esc(ep.dischargeNote) + '</p>';
+    var h = '<div class="card hd span2"><button class="ghost" id="bk">&larr; Patients</button><div class="hdrow"><span class="av lg ' + l + '">' + ini(ep.patientName) + '</span><div class="hdmain"><h2>' + esc(ep.patientName) + '</h2><div class="mut">' + esc([ep.age ? ep.age + ' yrs' : '', ep.sex, ep.condition].filter(Boolean).join(' \u00B7 ')) + '<br>' + (ep.dischargeDate ? 'Discharged ' + esc(ep.dischargeDate) + ' from ' : 'Home care from ') + esc(ep.orgName) + (ep.phone ? '<br><a class="tel" href="tel:' + esc(String(ep.phone).replace(/[^0-9+]/g, '')) + '">' + esc(ep.phone) + '</a>' : '') + (ep.address ? ' \u00B7 ' + esc(ep.address) : '') + '</div></div><span class="chip ' + l + '">' + (l === 'closed' ? 'Closed' : l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>';
     if (l === 'danger' || l === 'watch') h += '<div class="alert ' + l + '"><b>' + (l === 'danger' ? 'Danger signs at the last check' : 'Watch signs at the last check') + ' (' + V.ago(ep.lastVitalsAt) + ')</b>' + esc(ep.alertReason || '') + (reviewed ? '<br><small>Reviewed by ' + esc(ep.reviewedBy || 'a clinician') + ' ' + V.ago(ep.reviewedAt) + '</small>' : '') + (l === 'danger' ? '<br><small>' + (ep.lastAlertAt ? 'The assigned doctor' + (ep.doctorEmail || ep.doctorPhone ? '' : ' or organisation contact') + ' was alerted ' + V.ago(ep.lastAlertAt) + '. ' : (ep.doctorEmail || ep.doctorPhone ? 'The assigned doctor is alerted automatically within a few minutes. ' : 'No doctor is assigned, so the organisation contact is alerted. ')) + 'If the patient is unwell now, call emergency services. This dashboard does not call them for you.</small>' : '') + '</div>';
     if (l === 'overdue') h += '<div class="alert watch"><b>A check is due</b>No reading for ' + V.ago(ep.lastVitalsAt || ep.at).replace(' ago', '') + '.</div>';
     h += selfCard(ep);
-    h += '<div class="bar">' + (canAdd ? '<button id="b-add">+ ' + (S.ctx.canOrg ? 'Add visit readings' : 'Add doctor note') + '</button>' : '') + ((l === 'danger' || l === 'watch') && canAdd && !reviewed ? '<button class="ok" id="b-rev">Mark reviewed</button>' : '') + (org && canAdd ? '<button class="ghost" id="b-lab">Request home lab test</button>' : '') + '<button class="ghost" id="b-fhir">Export for EMR (FHIR)</button>' + (org && canAdd ? '<button class="bad" id="b-close">End home care</button>' : '') + '</div></div>';
-    h += '<div id="form"></div>';
-    h += '<div class="card"><h3>Latest readings</h3><div class="mut" style="margin:-2px 0 4px">' + (last.at ? V.fmtAt(last.at) + ' by ' + esc(last.byName || '') + (last.byRole ? ' (' + esc(last.byRole) + ')' : '') : 'None yet') + '</div><div class="tiles">' + V.METRICS.filter(function (m) { return m.k !== 'dia'; }).map(function (m) { var v = last[m.k]; if (V.num(v) == null) return ''; var lv = V.metricLevel(m.k, v), show = m.k === 'sys' ? v + '/' + (V.num(last.dia) != null ? last.dia : '?') : v; if (m.k === 'sys') lv = Math.max(lv, V.metricLevel('dia', last.dia)); return '<div class="tile l' + lv + '"><b>' + esc(show) + '</b><span>' + (m.k === 'sys' ? 'Blood pressure' : m.label) + ' ' + esc(m.unit) + '</span></div>'; }).join('') + '</div></div>';
-    h += '<div class="card"><h3>Trends</h3><div class="charts"><div class="card"><small>Systolic BP</small>' + spark('sys', '#60a5fa') + '</div><div class="card"><small>Pulse</small>' + spark('pulse', '#f472b6') + '</div><div class="card"><small>Oxygen (SpO2)</small>' + spark('spo2', '#34d399') + '</div><div class="card"><small>Blood sugar</small>' + spark('glucose', '#fbbf24') + '</div><div class="card"><small>Weight</small>' + spark('weight', '#a78bfa') + '</div><div class="card"><small>Temperature</small>' + spark('temp', '#fb923c') + '</div></div></div>';
+    // The discharge note is what was written on the day of discharge. It must never read as today's condition.
+    if (ep.dischargeNote) h += '<div class="dnote"><small>Written at discharge' + (ep.dischargeDate ? ', ' + esc(ep.dischargeDate) : '') + '. Not the current condition.</small><div>' + esc(ep.dischargeNote) + '</div>' +
+      ((l === 'danger' || l === 'watch') && CALM.test(ep.dischargeNote) ? '<div class="dwarn">The patient is now at ' + l + ', so this note no longer matches their condition. Go by the current readings.</div>' : '') + '</div>';
+    h += '<div class="bar">' + (canAdd ? '<button id="b-add">+ ' + (S.ctx.canOrg ? 'Add visit readings' : 'Add doctor note') + '</button>' : '') + ((l === 'danger' || l === 'watch') && canAdd && !reviewed ? '<button class="ok" id="b-rev">Mark reviewed</button>' : '') + (org && canAdd ? '<button class="ghost" id="b-lab">Request home lab test</button>' : '') + '<button class="ghost" id="b-fhir">Export for EMR (FHIR)</button><button class="ghost" id="b-print">Print summary</button>' + (org && canAdd ? '<button class="bad" id="b-close">End home care</button>' : '') + '</div></div>';
+    h += '<div id="form" class="span2"></div>';
+    h += scoreCard(ep);
+    h += '<div class="card"><h3>Latest readings</h3><div class="mut" style="margin:-2px 0 4px">' + (last.at ? V.fmtAt(last.at) + ' by ' + esc(V.who(last)) : 'None yet') + '</div><div class="tiles">' + V.METRICS.filter(function (m) { return m.k !== 'dia'; }).map(function (m) { var v = last[m.k]; if (V.num(v) == null) return ''; var lv = V.metricLevel(m.k, v), show = m.k === 'sys' ? v + '/' + (V.num(last.dia) != null ? last.dia : '?') : v; if (m.k === 'sys') lv = Math.max(lv, V.metricLevel('dia', last.dia)); return '<div class="tile l' + lv + '"><b>' + esc(show) + '</b><span>' + (m.k === 'sys' ? 'Blood pressure' : m.label) + ' ' + esc(m.unit) + '</span></div>'; }).join('') + '</div></div>';
+    h += '<div class="card span2"><h3>Trends</h3><div class="charts"><div class="card"><small>Systolic BP</small>' + spark('sys', '#60a5fa') + '</div><div class="card"><small>Pulse</small>' + spark('pulse', '#f472b6') + '</div><div class="card"><small>Oxygen (SpO2)</small>' + spark('spo2', '#34d399') + '</div><div class="card"><small>Blood sugar</small>' + spark('glucose', '#fbbf24') + '</div><div class="card"><small>Weight</small>' + spark('weight', '#a78bfa') + '</div><div class="card"><small>Temperature</small>' + spark('temp', '#fb923c') + '</div></div></div>';
     if (org) {
       var lk = S.links.length;
       h += '<div class="card"><h3>Patient and family link</h3><div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span><span class="chip ' + (lk ? 'ok' : '') + '">' + (lk ? lk + ' linked' : 'Not linked yet') + '</span></div><p class="mut" style="margin:6px 0 0">Linked people see this patient\'s readings and can add their own. They can unlink at any time.</p>' +
         '<label class="fl">Assigned doctor: email (a registered Sentra-X doctor) and phone for danger-sign alerts</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dr-em" type="email" placeholder="doctor@hospital.ng" value="' + esc(ep.doctorEmail || '') + '" style="flex:2;min-width:180px"><input id="dr-ph" type="tel" maxlength="30" placeholder="Doctor phone" value="' + esc(ep.doctorPhone || '') + '" style="flex:1;min-width:130px"><button class="ghost" id="dr-save" style="margin:4px 0">Save</button></div><p class="mut" style="margin:4px 0 0;font-size:12.5px">Only this doctor (and the organisation\'s registered contact if no doctor is set) is alerted about this patient. Nobody else in Sentra-X is.</p></div>';
       if (S.labs.length) h += '<div class="card"><h3>Home lab tests</h3>' + S.labs.map(labRow).join('') + '</div>';
     }
-    h += '<div class="card"><h3>Visit log</h3>' + (S.vit.length ? S.vit.map(function (e) {
-      return '<div class="row tl ' + (e.kind === 'note' ? 'n' : e.level) + '" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(e.byName || '') + (e.byRole ? ' (' + esc(e.byRole) + ')' : '') + (e.kind === 'self' ? ' \u00B7 from the patient app' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
+    h += '<div class="card span2"><h3>Visit log</h3>' + (S.vit.length ? S.vit.map(function (e) {
+      return '<div class="row tl ' + (e.kind === 'note' ? 'n' : e.level) + '" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(V.who(e)) + (e.kind === 'self' ? ' \u00B7 from the patient app' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
     if ($('b-add')) $('b-add').onclick = visitForm;
     if ($('b-rev')) $('b-rev').onclick = function () { var nm = visitorName() || (S.u.email || ''); db.collection('careEpisodes').doc(ep.id).update({ reviewedAt: Date.now(), reviewedBy: nm }).then(function () { refresh(); }).catch(function () { alert('Could not save. Try again.'); }); };
     if ($('b-lab')) $('b-lab').onclick = labForm;
     $('b-fhir').onclick = exportFhir;
+    if ($('b-print')) $('b-print').onclick = function () { window.print(); };
+    if ($('sc-why')) $('sc-why').onclick = function () { S.scOpen = !S.scOpen; $('sc-panel').hidden = !S.scOpen; this.setAttribute('aria-expanded', String(!!S.scOpen)); };
     if ($('b-close')) $('b-close').onclick = function () { if (!window.confirm('End home care for ' + ep.patientName + '? Readings stay in the record. The patient link stops working.')) return;
       db.collection('careEpisodes').doc(ep.id).update({ status: 'closed' }).then(function () { return db.collection('careCodes').doc(ep.inviteCode).delete().catch(function () { /* already gone */ }); }).then(function () { goList(); refresh(); }).catch(function () { alert('Could not end home care. Try again.'); }); };
     if ($('dr-save')) $('dr-save').onclick = function () { var em = $('dr-em').value.trim().toLowerCase(), ph = $('dr-ph').value.trim(); db.collection('careEpisodes').doc(ep.id).update({ doctorEmail: em, doctorPhone: ph }).then(function () { ep.doctorEmail = em; ep.doctorPhone = ph; $('dr-save').textContent = 'Saved'; }).catch(function () { alert('Could not save.'); }); };
@@ -488,7 +537,7 @@
   /* ---------- export ---------- */
   function exportFhir() {
     var ep = S.sel, b = V.fhirBundle(ep, S.vit.filter(function (e) { return e.kind !== 'note' || e.note; })), blob = new Blob([JSON.stringify(b, null, 2)], { type: 'application/fhir+json' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'sentrax-' + ep.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-fhir.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    a.href = URL.createObjectURL(blob); a.download = 'sentrax-' + ep.patientName.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-fhir.json'; document.body.appendChild(a); a.click(); flash('Saved ' + a.download + '. Import it into your EMR as a FHIR R4 Bundle.'); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
   /* ---------- start a patient on home care ---------- */
@@ -498,7 +547,7 @@
     $('detail').innerHTML = '<div class="card"><button class="ghost" id="bk" style="margin-bottom:8px">&larr; Patients</button><h2>Start home care</h2><p class="mut">For a patient who has been discharged and will be followed at home. Only enter what you need.</p>' +
       '<label class="fl">Patient name</label><input id="n-name" maxlength="80"><div class="f3"><div><label class="fl">Age</label><input id="n-age" type="number" min="0" max="120"></div><div><label class="fl">Sex</label><select id="n-sex"><option value="">-</option><option>Female</option><option>Male</option></select></div><div><label class="fl">Discharge date</label><input id="n-dd" type="date"></div></div>' +
       '<label class="fl">Main condition or reason</label><input id="n-cond" list="conds" maxlength="120" placeholder="e.g. Stroke, hypertension, diabetes"><datalist id="conds"><option>Stroke</option><option>Hypertension</option><option>Diabetes</option><option>Heart failure</option><option>After surgery</option><option>COPD or asthma</option><option>Sickle cell disease</option><option>Kidney disease</option><option>After childbirth</option></datalist>' +
-      '<div class="f2"><div><label class="fl">Patient or family phone</label><input id="n-phone" type="tel" maxlength="30"></div><div><label class="fl">Home address</label><input id="n-addr" maxlength="200"></div></div><label class="fl">Discharge note (optional)</label><textarea id="n-note" rows="2" maxlength="500" placeholder="Medicines, wound care, warning signs to watch for"></textarea>' +
+      '<div class="f2"><div><label class="fl">Patient or family phone</label><input id="n-phone" type="tel" maxlength="30"></div><div><label class="fl">Home address</label><input id="n-addr" maxlength="200"></div></div><label class="fl">Discharge note (optional)</label><textarea id="n-note" rows="2" maxlength="500" placeholder="Condition when leaving hospital, medicines, wound care, warning signs to watch for"></textarea>' +
       '<div class="f2"><div><label class="fl">Assigned doctor email (optional)</label><input id="n-doc" type="email" maxlength="120"></div><div><label class="fl">Doctor phone for danger alerts</label><input id="n-docph" type="tel" maxlength="30"></div></div><label class="chk" style="margin-top:10px"><input type="checkbox" id="n-consent"><span>The patient (or their guardian) agreed to be followed at home on Sentra-X, and understands they can stop at any time.</span></label>' +
       '<div class="bar"><button id="n-go" class="ok">Start home care</button></div><div class="err" id="n-err" role="alert"></div></div>';
     $('bk').onclick = goList;
