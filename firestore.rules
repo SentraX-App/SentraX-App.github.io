@@ -707,8 +707,14 @@ service cloud.firestore {
     function emailOk() { return signedIn() && request.auth.token.email_verified == true; }
     function assignedDoctor(ep) { return isDoctor() && emailOk() && ep.doctorEmail == request.auth.token.email.lower(); }
 
+    // A care code only lets someone ASK. Access starts when the care team approves that person.
+    function careOk(lid) {
+      return exists(/databases/$(database)/documents/careLinks/$(lid))
+             && get(/databases/$(database)/documents/careLinks/$(lid)).data.get('status', '') == 'approved';
+    }
+
     match /careEpisodes/{eid} {
-      function linked() { return signedIn() && exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid)); }
+      function linked() { return signedIn() && careOk(eid + '_' + request.auth.uid); }
       allow read: if signedIn() && (pCare(resource.data.orgId) || assignedDoctor(resource.data) || linked());
       allow create: if signedIn() && pCare(request.resource.data.orgId) && pVerified(request.resource.data.orgId)
                     && get(/databases/$(database)/documents/partnerOrgs/$(request.resource.data.orgId)).data.type in ['hospital', 'clinic']
@@ -737,7 +743,7 @@ service cloud.firestore {
       match /vitals/{vid} {
         function ep() { return get(/databases/$(database)/documents/careEpisodes/$(eid)).data; }
         function numOk(k, lo, hi) { return !(k in request.resource.data) || (request.resource.data[k] is number && request.resource.data[k] >= lo && request.resource.data[k] <= hi); }
-        allow read: if signedIn() && (pCare(ep().orgId) || assignedDoctor(ep()) || exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid)));
+        allow read: if signedIn() && (pCare(ep().orgId) || assignedDoctor(ep()) || careOk(eid + '_' + request.auth.uid));
         allow create: if signedIn() && request.resource.data.by == request.auth.uid && ep().status == 'active'
                       && request.resource.data.keys().hasOnly(['at', 'by', 'byName', 'byRole', 'kind', 'sys', 'dia', 'pulse', 'spo2', 'temp', 'rr', 'glucose', 'weight', 'pain', 'flags', 'note', 'level', 'reasons'])
                       && request.resource.data.kind in ['visit', 'self', 'note'] && request.resource.data.level in ['ok', 'watch', 'danger']
@@ -755,7 +761,7 @@ service cloud.firestore {
       // The patient's own app readings, shared by choice. Only they can write or remove them.
       match /shared/{uid} {
         function ep() { return get(/databases/$(database)/documents/careEpisodes/$(eid)).data; }
-        function isLinked() { return exists(/databases/$(database)/documents/careLinks/$(eid + '_' + uid)); }
+        function isLinked() { return careOk(eid + '_' + uid); }
         allow read: if signedIn() && (request.auth.uid == uid || ((pCare(ep().orgId) || assignedDoctor(ep())) && isLinked()));
         allow create, update: if signedIn() && request.auth.uid == uid && isLinked() && ep().status == 'active'
                       && request.resource.data.keys().hasOnly(['uid', 'readings', 'updatedAt']) && request.resource.data.uid == uid
@@ -773,14 +779,16 @@ service cloud.firestore {
       allow delete: if signedIn() && pCare(resource.data.epOrgId);
     }
     match /careLinks/{lid} {
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'eid', 'epOrgId', 'orgName', 'patientName', 'code', 'at'])
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid', 'eid', 'epOrgId', 'orgName', 'patientName', 'code', 'at', 'status', 'email'])
+                    && request.resource.data.status == 'pending' && request.resource.data.email == request.auth.token.get('email', '')
                     && request.resource.data.uid == request.auth.uid && lid == request.resource.data.eid + '_' + request.auth.uid
                     && exists(/databases/$(database)/documents/careCodes/$(request.resource.data.code))
                     && get(/databases/$(database)/documents/careCodes/$(request.resource.data.code)).data.eid == request.resource.data.eid
                     && get(/databases/$(database)/documents/careCodes/$(request.resource.data.code)).data.epOrgId == request.resource.data.epOrgId;
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || pCare(resource.data.epOrgId));
-      allow update: if false;
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && pCare(resource.data.epOrgId) && request.resource.data.status == 'approved'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt']);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || pCare(resource.data.epOrgId));
     }
 
     match /labListings/{orgId} {
@@ -846,10 +854,10 @@ service cloud.firestore {
                     && (request.resource.data.patientUid == request.auth.uid
                         || (request.resource.data.episodeId != '' && pCare(request.resource.data.episodeOrgId)
                             && get(/databases/$(database)/documents/careEpisodes/$(request.resource.data.episodeId)).data.orgId == request.resource.data.episodeOrgId
-                            && (request.resource.data.patientUid == '' || exists(/databases/$(database)/documents/careLinks/$(request.resource.data.episodeId + '_' + request.resource.data.patientUid)))));
+                            && (request.resource.data.patientUid == '' || careOk(request.resource.data.episodeId + '_' + request.resource.data.patientUid))));
       allow read: if signedIn() && (resource.data.patientUid == request.auth.uid || pCare(resource.data.labOrgId)
                     || (resource.data.episodeOrgId != '' && pCare(resource.data.episodeOrgId))
-                    || (resource.data.episodeId != '' && exists(/databases/$(database)/documents/careLinks/$(resource.data.episodeId + '_' + request.auth.uid))));
+                    || (resource.data.episodeId != '' && careOk(resource.data.episodeId + '_' + request.auth.uid)));
       allow update: if signedIn() && (
                       (pCare(resource.data.labOrgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'scheduledFor', 'results', 'resultNote', 'updatedAt'])
                         && request.resource.data.status in ['scheduled', 'collected', 'resulted', 'cancelled']
