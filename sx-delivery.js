@@ -23,7 +23,18 @@
   // Delivery arranged by Sentra-X itself, used for any area no registered logistics company serves (so today, every area).
   // Sentra-X hires a rider by hand and moves the delivery along from the admin screen. EDIT THESE PRICES: they are placeholders.
   var MANUAL_ID = 'sentrax-manual';
-  var MANUAL_FEES = { 'Yenagoa': 1500, 'Kolokuma/Opokuma': 2500, 'Ogbia': 3000, 'Sagbama': 3500, 'Southern Ijaw': 4000, 'Ekeremor': 4500, 'Nembe': 5000, 'Brass': 5000 };
+  // Yenagoa is priced by neighbourhood in two zones. EDIT THE LISTS OR FEES HERE and every screen follows.
+  // An area that is in both of your lists is priced in the Central zone (the cheaper, nearer one).
+  var CENTRAL_FEE = 2500, INNER_FEE = 3000;
+  var CENTRAL_YENAGOA = ['Tombia Roundabout & Tombia axis', 'Opolo & Ekeki', 'Onopa & Ovom', 'Swali', 'Azikoro & Kpansia'];
+  var INNER_YENAGOA = ['Amarata', 'Okaka', 'Yenizue-Epie', 'Yenizue-Gene', 'Biogbolo', 'Edepie', 'Agudama-Epie', 'Akenfa', 'Yenegwe'];
+  var OTHER_LGAS = ['Kolokuma/Opokuma', 'Southern Ijaw', 'Ogbia', 'Sagbama', 'Ekeremor', 'Nembe', 'Brass'];
+  var MANUAL_FEES = { 'Kolokuma/Opokuma': 2500, 'Ogbia': 3000, 'Sagbama': 3500, 'Southern Ijaw': 4000, 'Ekeremor': 4500, 'Nembe': 5000, 'Brass': 5000 };
+  var ZONE_OF = {};
+  CENTRAL_YENAGOA.forEach(function (a) { MANUAL_FEES[a] = CENTRAL_FEE; ZONE_OF[a] = 'Central Yenagoa'; });
+  INNER_YENAGOA.forEach(function (a) { MANUAL_FEES[a] = INNER_FEE; ZONE_OF[a] = 'Inner Yenagoa'; });
+  // What a logistics company can price in its tiers: every Yenagoa neighbourhood, the other local government areas, and "Yenagoa" as a whole (kept so older tiers still work).
+  var TIER_AREAS = CENTRAL_YENAGOA.concat(INNER_YENAGOA, OTHER_LGAS, ['Yenagoa']);
   var KIND_LABEL = { pharmacy: 'Medicine', marketplace: 'Marketplace order', lab: 'Lab test' };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -79,21 +90,35 @@
       cacheAt = Date.now(); return cache;
     });
   }
+  // The areas a patient can choose, in display order: Central Yenagoa, Inner Yenagoa, then the other local government areas.
   function areasOf(list) {
     var seen = {};
     list.forEach(function (c) { (c.x.tiers || []).forEach(function (t) { if (t && t.f > 0) (t.a || []).forEach(function (a) { seen[a] = 1; }); }); });
-    return AREAS.filter(function (a) { return seen[a] || MANUAL_FEES[a]; });
+    var yen = !!seen['Yenagoa'];
+    return CENTRAL_YENAGOA.concat(INNER_YENAGOA, OTHER_LGAS).filter(function (a) { return seen[a] || MANUAL_FEES[a] || (yen && ZONE_OF[a]); });
   }
+  function groupLabel(a) { return ZONE_OF[a] || 'Other parts of Bayelsa'; }
   // Every company that serves `area`, cheapest first, with the fee of its tier for that area.
   function optionsFor(list, area) {
     var out = [];
     list.forEach(function (c) {
       var best = null;
-      (c.x.tiers || []).forEach(function (t) { if (t && t.f > 0 && (t.a || []).indexOf(area) > -1 && (!best || t.f < best.f)) best = t; });
+      (c.x.tiers || []).forEach(function (t) { if (t && t.f > 0 && ((t.a || []).indexOf(area) > -1 || (ZONE_OF[area] && (t.a || []).indexOf('Yenagoa') > -1)) && (!best || t.f < best.f)) best = t; });
       if (best) out.push({ id: c.id, name: c.x.name, riders: c.x.riders || 0, tier: best.n || '', fee: best.f, phone: c.x.phone || '', hours: c.x.hours || '' });
     });
-    if (!out.length && MANUAL_FEES[area]) out.push({ id: MANUAL_ID, name: 'Sentra-X Delivery', riders: 0, tier: 'Arranged by Sentra-X', fee: MANUAL_FEES[area], phone: '', hours: '' });
+    if (!out.length && MANUAL_FEES[area]) out.push({ id: MANUAL_ID, name: 'Sentra-X Delivery', riders: 0, tier: (ZONE_OF[area] ? ZONE_OF[area] + ' \u00B7 ' : '') + 'Arranged by Sentra-X', fee: MANUAL_FEES[area], phone: '', hours: '' });
     return out.sort(function (a, b) { return a.fee - b.fee || (b.riders - a.riders); });
+  }
+
+  // <option> list grouped by zone, each area showing the lowest fee on offer for it.
+  function areaOptions(areas, list) {
+    var out = '', cur = null;
+    areas.forEach(function (a) {
+      var g = groupLabel(a), o = optionsFor(list, a), f = o.length ? o[0].fee : 0;
+      if (g !== cur) { if (cur !== null) out += '</optgroup>'; cur = g; out += '<optgroup label="' + esc(g) + '">'; }
+      out += '<option value="' + esc(a) + '">' + esc(a + (f ? ' \u00B7 ' + naira(f) : '')) + '</option>';
+    });
+    return out + (cur !== null ? '</optgroup>' : '');
   }
 
   /* ------------------------------------------------------------------ picker */
@@ -131,7 +156,7 @@
       st.list = list;
       ctl.available = true;
       var areas = areasOf(list);
-      el.innerHTML = '<div class="sxd"><label class="sxd-l" for="sxd-area">Delivery area (Bayelsa)</label><select id="sxd-area"><option value="">Choose your area</option>' + areas.map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select>' +
+      el.innerHTML = '<div class="sxd"><label class="sxd-l" for="sxd-area">Delivery area (Bayelsa)</label><select id="sxd-area"><option value="">Choose your area</option>' + areaOptions(areas, list) + '</select>' +
         (opts.getAddress ? '' : '<label class="sxd-l" for="sxd-addr">Delivery address</label><textarea id="sxd-addr" data-sxd="addr" rows="2" maxlength="200" placeholder="Street, house number and a landmark">' + esc(opts.address || '') + '</textarea>') +
         '<div data-sxd="cos"></div></div>';
       el.querySelector('#sxd-area').onchange = function () { st.area = this.value; st.pick = ''; drawCos(); };
@@ -359,7 +384,7 @@
   if (document.head) injectCss(); else document.addEventListener('DOMContentLoaded', injectCss);
 
   window.SXDelivery = {
-    AREAS: AREAS, MANUAL_ID: MANUAL_ID, MANUAL_FEES: MANUAL_FEES, KIND_LABEL: KIND_LABEL, naira: naira, esc: esc, newRef: newRef, injectCss: injectCss,
+    AREAS: AREAS, TIER_AREAS: TIER_AREAS, CENTRAL_YENAGOA: CENTRAL_YENAGOA, INNER_YENAGOA: INNER_YENAGOA, ZONE_OF: ZONE_OF, MANUAL_ID: MANUAL_ID, MANUAL_FEES: MANUAL_FEES, KIND_LABEL: KIND_LABEL, naira: naira, esc: esc, newRef: newRef, injectCss: injectCss,
     loadCompanies: loadCompanies, optionsFor: optionsFor, mountPicker: mountPicker,
     pay: pay, payError: payError, payPharmacyOrder: payPharmacyOrder, payNewOrder: payNewOrder, dispatch: dispatch, retryPending: retryPending,
     watchMine: watchMine, confirmArrived: confirmArrived, pharmacyProgress: pharmacyProgress, deliveryProgress: deliveryProgress,

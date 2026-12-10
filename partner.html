@@ -635,7 +635,7 @@
   }
 
   function company() {
-    var o = S.org, ver = o.status === 'verified', can = isMgr() && ver, lref = db.collection('logisticsListings').doc(S.orgId), AR = (window.SXDelivery && SXDelivery.AREAS) || [];
+    var o = S.org, ver = o.status === 'verified', can = isMgr() && ver, lref = db.collection('logisticsListings').doc(S.orgId), AR = (window.SXDelivery && (SXDelivery.TIER_AREAS || SXDelivery.AREAS)) || [];
     $('view').innerHTML = '<div class="card"><h3>Your company in the Sentra-X app</h3><div id="cp">Loading\u2026</div></div>';
     Promise.all([lref.get(), logDocs()]).then(function (r) {
       if (S.tab !== 'company') return;
@@ -674,7 +674,7 @@
         sync(); if (!can) return;
         $('t-add').onclick = function () { if (tiers.length >= 12) { toast('You can have up to 12 tiers.'); return; } tiers.push({ n: '', f: '', a: [] }); draw(); };
         if ($('t-start')) $('t-start').onclick = function () {
-          tiers = [{ n: 'Tier 1 \u00B7 Yenagoa city', f: '', a: ['Yenagoa'] }, { n: 'Tier 2 \u00B7 Near Yenagoa', f: '', a: ['Kolokuma/Opokuma', 'Ogbia'] }, { n: 'Tier 3 \u00B7 Mid distance', f: '', a: ['Sagbama', 'Southern Ijaw'] }, { n: 'Tier 4 \u00B7 Far and riverine', f: '', a: ['Ekeremor', 'Nembe', 'Brass'] }]; draw();
+          tiers = [{ n: 'Tier 1 \u00B7 Central Yenagoa', f: '', a: (window.SXDelivery && SXDelivery.CENTRAL_YENAGOA || []).slice() }, { n: 'Tier 2 \u00B7 Inner Yenagoa', f: '', a: (window.SXDelivery && SXDelivery.INNER_YENAGOA || []).slice() }, { n: 'Tier 3 \u00B7 Near Yenagoa', f: '', a: ['Kolokuma/Opokuma', 'Ogbia'] }, { n: 'Tier 4 \u00B7 Mid distance', f: '', a: ['Sagbama', 'Southern Ijaw'] }, { n: 'Tier 5 \u00B7 Far and riverine', f: '', a: ['Ekeremor', 'Nembe', 'Brass'] }]; draw();
           toast('Now type your own price for each tier. Change the areas to suit you.');
         };
         $('pl-save').onclick = function () {
