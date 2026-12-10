@@ -20,15 +20,18 @@ window.SX_B2B = {
   // The plan is never shown publicly or requestable: an admin grants it from the organisation's page in the partner portal.
   pioneer: { slots: 2 },
   costModel: { smsCost: 20, infraPerPatient: 5, fixedPlatformShare: 40000 },
+  // Sentra-X's share of each pharmacy and lab sale (medicines, tests and the lab technician's home-visit fee). Delivery fees are not part of it.
+  // EDIT THIS NUMBER: 10 is a placeholder.
+  commissionPct: 10,
   types: { hospital: 'Hospital', clinic: 'Clinic or home-care provider', lab: 'Diagnostic centre / lab', pharmacy: 'Pharmacy', hmo: 'HMO / insurer', workplace: 'School, church or company', gov: 'Government / public health', logistics: 'Logistics / delivery company' },
   typeBlurb: {
     clinic:   'Private clinics, specialist practices, primary care centres and home-care nursing providers.',
     hospital: 'General and specialist hospitals, priced by size so a district hospital and a teaching hospital each pay what fits.',
     lab:      'Laboratories and imaging centres, priced by monthly result volume and number of branches.',
+    logistics:'Dispatch and courier companies that deliver medicines, marketplace orders and lab samples across Bayelsa. You set your own prices by area and manage your riders from your own dashboard.',
     pharmacy: 'Licensed community and hospital pharmacies. Prescriptions are always verified and dispensed by a licensed pharmacist; Sentra-X never prescribes, renews or substitutes medicines.',
     hmo:      'Health maintenance organisations and insurers, priced per enrolled member with a monthly minimum.',
     workplace:'Schools, churches, companies and community groups that want to support the health of their members, staff or congregation.',
-    logistics:'Delivery and dispatch companies that bring medicines, lab samples and marketplace orders to patients. Each company gets its own dashboard, sets its own prices by area and manages its own riders.',
     gov:      'State and local health agencies and public programmes. Agreed as a contract, so there is no list price.'
   },
   roles: { owner: 'Owner', admin: 'Admin', staff: 'Staff', billing: 'Billing' },
@@ -144,6 +147,10 @@ window.SX_B2B = {
       { id: 'facility', name: 'NHIA or NAICOM Operating License', why: 'Current licence to operate as an HMO or insurer', number: 'Licence number', expiry: true, file: true },
       { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
     ],
+    logistics: [
+      { id: 'cac', name: 'CAC Registration Certificate', why: 'Proof the logistics company is a registered business', number: 'CAC / RC number', expiry: false, file: true },
+      { id: 'tin', name: 'Tax Identification Number (TIN)', why: 'For payment and invoicing', number: 'TIN', expiry: false, file: false }
+    ],
     workplace: [
       { id: 'cac', name: 'CAC or Ministry of Education Registration', why: 'Proof the school, church or company is a registered body', number: 'Registration number', expiry: false, file: true }
     ]
@@ -154,6 +161,7 @@ window.SX_B2B = {
     hospital: ['Home-care dashboard: follow discharged patients, record vital signs at home visits and see danger signs in one place', 'A care code per patient so they and their family see the readings, with consent they can withdraw', 'Order home lab tests from partner labs and receive the results in the patient record', 'Export to your EMR as standard HL7 FHIR, so Sentra-X sits beside your EMR instead of replacing it', 'Verified staff accounts with roles, and an audit trail'],
     clinic:   ['Home-care dashboard for nurses and doctors: vital signs at every home visit, with danger signs flagged', 'A care code per patient so they and their family see the readings, with consent they can withdraw', 'Order home lab tests from partner labs and receive the results in the patient record', 'Export to any EMR as standard HL7 FHIR', 'Verified staff accounts with roles, and an audit trail'],
     lab:      ['A verified listing patients and home-care teams can find, with your test menu and prices', 'Home sample collection requests from patients and nurses, with scheduling you control', 'Results sent straight to the patient and their care team', 'Delivery by secure upload, CSV or API, and an audit trail'],
+    logistics:['Your own dashboard: every delivery from pharmacies, the marketplace and lab tests assigned to you in one place','Set your pricing tiers by area across Bayelsa; patients see your price before they pay','Assign riders and update each delivery so patients see Rider assigned, On its way and Arrived','Delivery fees are paid by the patient in the app at checkout'],
     hmo:      ['Your own member code so enrolled members can link to you', 'Consented adherence and alert updates, with no access to private records', 'Anonymised insight across your members', 'A single place to manage staff and billing'],
     workplace:['Your own member code for staff, students or congregation', 'Health reminders and consented summaries for your group', 'Coordinator accounts with roles', 'Group quest challenges on Sentra Quest'],
     gov:      ['Programme-level onboarding agreed as a contract', 'Anonymised public-health insight', 'Dedicated support']

@@ -149,5 +149,13 @@
     return bundle;
   }
 
-  window.SXVitals = { who: who, healthScore: healthScore, METRICS: METRICS, FLAGS: FLAGS, metricLevel: metricLevel, assess: assess, glucoseToMmol: glucoseToMmol, fmtAt: fmtAt, ago: ago, fhirBundle: fhirBundle, num: num };
+  // A reassuring note ("good", "nothing serious") must never sit next to danger or watch readings: the screen would say two opposite things.
+  // In that case the note is folded away behind a plain warning and the readings lead.
+  var CALM_RE = /\b(good|well|fine|ok|okay|normal|stable|healthy|great|improving|better|nothing serious|not serious|nothing wrong|no problem|no issues?|all is well|all good)\b/i;
+  function calm(t) { return CALM_RE.test(String(t || '')); }
+  function noteHtml(text, level, esc) {
+    if ((level === 'danger' || level === 'watch') && calm(text)) return '<details class="nfold"><summary style="cursor:pointer;color:#fcd34d">Note hidden: it does not match the ' + level + ' readings</summary>' + esc(text) + '</details>';
+    return esc(text);
+  }
+  window.SXVitals = { calm: calm, noteHtml: noteHtml, who: who, healthScore: healthScore, METRICS: METRICS, FLAGS: FLAGS, metricLevel: metricLevel, assess: assess, glucoseToMmol: glucoseToMmol, fmtAt: fmtAt, ago: ago, fhirBundle: fhirBundle, num: num };
 })();

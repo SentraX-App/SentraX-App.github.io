@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sentrax-sw-fix-20261209h';
+const CACHE_NAME = 'sentrax-sw-delivery-20261210b';
 const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
 
 const CORE_ASSETS = [
@@ -35,10 +35,9 @@ const CORE_ASSETS = [
   'pharmacies.html',
   'mycare.html',
   'pharmacy.html',
-  'deliveries.html',
-  'delivery-core.js',
   'labs.html',
   'care-favs.js',
+  'sx-delivery.js',
   'subpage-nav.js',
   'care.html',
   'care-vitals.js',
@@ -234,11 +233,6 @@ self.addEventListener('fetch', function (event) {
   const request = event.request;
 
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
-    return;
-  }
-
-  // Payment checks (/api/...) are always asked live and never saved, so an old answer can never be shown as a new one.
-  if (new URL(request.url).pathname.indexOf('/api/') === 0) {
     return;
   }
 

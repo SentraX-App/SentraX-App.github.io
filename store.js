@@ -342,8 +342,8 @@
       '<div class="mkt-header">' +
       '<div class="mkt-header-row">' +
       '<div><h3>Marketplace</h3><p>Everyday fitness, comfort, and household essentials, delivered to your door.</p></div>' +
-      '<button class="mkt-cart-btn" onclick="SentraXStore.openCart()" aria-label="Cart">🛒<span id="mkt-cart-badge" class="mkt-cart-badge" style="display:none;">0</span></button>' +
-      '</div></div>' +
+      '<div style="display:flex;gap:8px;">' + (window.SXDelivery ? '<button class="mkt-cart-btn" onclick="SentraXStore.showDeliveries()" aria-label="My deliveries">🚚</button>' : '') + '<button class="mkt-cart-btn" onclick="SentraXStore.openCart()" aria-label="Cart">🛒<span id="mkt-cart-badge" class="mkt-cart-badge" style="display:none;">0</span></button>' +
+      '</div></div></div>' +
       '<p class="mkt-disclaimer">Sentra-X Marketplace offers everyday health-related products — none of them are medicines, medical devices, diagnostic tools, or treatments, and we do not claim that any product here diagnoses, treats, cures, or prevents any disease or condition.</p>' +
       chipsHtml + gridHtml;
 
@@ -515,11 +515,65 @@
   }
 
   function proceedToCheckout() {
-    coinsToApply = 0;
+    coinsToApply = 0; mktSel = null; mktSelRestore = null;
     renderCheckoutStep();
   }
 
   let coinsToApply = 0; // reset each time checkout is (re)opened, see proceedToCheckout()
+
+  // ---- Delivery by a Sentra-X logistics partner (optional) ------------------------------------------------------------
+  // If verified logistics companies exist and the person is signed in, checkout offers "Deliver to me" with the company's price
+  // for their area. If not, checkout is exactly as before ("Included in item price"). The paid delivery is recorded in the shared
+  // `deliveries` collection, which is what each logistics company's dashboard reads.
+  // TODO (store owner): fill in where riders collect marketplace orders, so the logistics dashboard shows it.
+  const STORE_PICKUP = { name: 'Sentra-X Marketplace', address: '', phone: '' };
+  let mktSel = null;       // { area, logisticsOrgId, logisticsName, tier, fee, phone } or null
+  let mktSelRestore = null; // remembers the choice when the checkout sheet redraws (for example when coins are toggled)
+  function sxDb() { try { return (window.firebase && firebase.apps && firebase.apps.length) ? firebase.firestore() : null; } catch (e) { return null; } }
+  function sxUser() { try { return firebase.auth().currentUser; } catch (e) { return null; } }
+  function mktFee() { return mktSel && mktSel.fee > 0 ? mktSel.fee : 0; }
+  function updateCheckoutTotals() {
+    const items = Math.max(0, cartTotal(getCart()) - coinDiscountNaira()), fee = mktFee(), row = document.getElementById('mkt-del-val'), tot = document.getElementById('mkt-total-val'), btn = document.getElementById('mkt-pay-btn');
+    if (row) row.textContent = fee > 0 ? formatPrice(fee) + ' (' + mktSel.logisticsName + ')' : 'Included in item price';
+    if (tot) tot.textContent = formatPrice(items + fee);
+    if (btn && !btn.disabled) btn.textContent = 'Pay ' + formatPrice(items + fee);
+  }
+  function mountMktDelivery() {
+    const box = document.getElementById('mkt-delivery-box'), db = sxDb(), user = sxUser();
+    if (!box || !window.SXDelivery || !db || !user) return;
+    box.innerHTML = '<div style="font-size:13px;color:#94a3b8;margin:10px 0 2px;">Delivery</div><div class="mkt-seg-wrap"></div>';
+    const wrap = box.querySelector('.mkt-seg-wrap');
+    SXDelivery.mountPicker(wrap, {
+      db: db, initial: mktSelRestore,
+      getAddress: function () { const a = document.getElementById('mkt-co-address'); return a ? a.value : ''; },
+      onChange: function (_r, sel) { mktSel = sel; mktSelRestore = sel ? { area: sel.area, pick: sel.logisticsOrgId } : null; updateCheckoutTotals(); }
+    });
+  }
+  function dispatchMktDelivery(order) {
+    if (!order.delivery || order.status !== 'paid' || !window.SXDelivery) return;
+    const db = sxDb(), user = sxUser(); if (!db || !user) return;
+    SXDelivery.dispatch(db, { kind: 'marketplace', refId: order.ref, uid: user.uid, customerName: order.name, phone: order.phone, dropAddress: order.address, area: order.delivery.area,
+      pickupOrgId: '', pickupName: STORE_PICKUP.name, pickupAddress: STORE_PICKUP.address, pickupPhone: STORE_PICKUP.phone,
+      logisticsOrgId: order.delivery.logisticsOrgId, logisticsName: order.delivery.logisticsName, fee: order.delivery.fee, itemNote: order.items.length + ' item' + (order.items.length === 1 ? '' : 's'),
+      payRef: order.paystackRef, paidAt: Date.now() });
+  }
+  // "My deliveries": a live list of this person's marketplace deliveries.
+  let mktDelOff = null;
+  function showDeliveries() {
+    const db = sxDb(), user = sxUser(); if (!db || !user || !window.SXDelivery) return;
+    const overlay = ensureOverlay('mkt-cart-overlay');
+    overlay.className = 'mkt-sheet-backdrop';
+    overlay.innerHTML = mktSheetShell('My deliveries', '<div id="mkt-deliveries"><p style="color:#94a3b8;font-size:14px;">Loading\u2026</p></div>');
+    overlay.style.display = 'block';
+    if (!mktHistoryPushed) { history.pushState({ sxMktOverlay: true }, ''); mktHistoryPushed = true; }
+    if (mktDelOff) { mktDelOff(); mktDelOff = null; }
+    mktDelOff = SXDelivery.watchMine(db, user.uid, function (list) {
+      const el = document.getElementById('mkt-deliveries'); if (!el) return;
+      if (!list) { el.innerHTML = '<p style="color:#94a3b8;font-size:14px;">Could not load your deliveries.</p>'; return; }
+      SXDelivery.renderList(el, list, ['marketplace'], db);
+      if (!el.innerHTML) el.innerHTML = '<p style="color:#94a3b8;font-size:14px;">No deliveries yet. When you pay for home delivery at checkout, you can follow it here.</p>';
+    });
+  }
   let pendingFallbackOrder = null; // set when Paystack couldn't be used, so the customer can explicitly choose to proceed without it
 
   function coinDiscountNaira() {
@@ -551,7 +605,8 @@
     const rewards = window.SentraXRewards;
     const balance = rewards ? rewards.getCoins() : 0;
     const discount = coinDiscountNaira();
-    const payable = Math.max(0, total - discount);
+    const fee = mktFee();
+    const payable = Math.max(0, total - discount) + fee;
 
     let coinsBlockHtml = '';
     if (rewards && balance > 0) {
@@ -571,14 +626,14 @@
       '<input type="text" id="mkt-co-name" placeholder="Full name">' +
       '<input type="email" id="mkt-co-email" placeholder="Email address (for payment receipt)">' +
       '<input type="tel" id="mkt-co-phone" placeholder="Phone number, e.g. 2348012345678">' +
-      '<select id="mkt-co-zone" aria-label="Delivery area in Bayelsa" style="width:100%;padding:13px;margin:6px 0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;font-size:16px;background:rgba(255,255,255,0.06);color:#f1f5f9;font-family:inherit;">' + marketZones().map(function (z) { return '<option style="color:#0f172a">' + z + '</option>'; }).join('') + '</select>' +
       '<textarea id="mkt-co-address" placeholder="Delivery address" rows="3" style="width:100%;padding:13px;margin:6px 0;border:1px solid rgba(255,255,255,0.14);border-radius:12px;font-size:16px;background:rgba(255,255,255,0.06);color:#f1f5f9;font-family:inherit;resize:vertical;"></textarea>' +
+      '<div id="mkt-delivery-box"></div>' +
       '<div class="mkt-paystack-note">Secure card payment via Paystack.</div>' +
       '<div class="mkt-order-summary-box">' +
         '<div class="mkt-order-summary-row"><span>Items subtotal</span><span>' + formatPrice(total) + '</span></div>' +
         (discount > 0 ? '<div class="mkt-order-summary-row"><span>Coins discount</span><span>−' + formatPrice(discount) + '</span></div>' : '') +
-        '<div class="mkt-order-summary-row"><span>Delivery / logistics</span><span>Included in item price</span></div>' +
-        '<div class="mkt-order-summary-row mkt-order-summary-total"><span>Total payable</span><span>' + formatPrice(payable) + '</span></div>' +
+        '<div class="mkt-order-summary-row"><span>Delivery / logistics</span><span id="mkt-del-val">' + (fee > 0 ? formatPrice(fee) + ' (' + esc(mktSel.logisticsName) + ')' : 'Included in item price') + '</span></div>' +
+        '<div class="mkt-order-summary-row mkt-order-summary-total"><span>Total payable</span><span id="mkt-total-val">' + formatPrice(payable) + '</span></div>' +
       '</div>' +
       '<div class="mkt-policy-note">' +
         'Orders are typically delivered within 2–5 business days depending on location. ' +
@@ -587,7 +642,8 @@
         'By placing an order you agree to our Terms & Conditions and Privacy Policy.' +
       '</div>' +
       '<div id="mkt-co-error" style="color:#fca5a5;font-size:13px;margin-top:4px;min-height:16px;"></div>' +
-      '<button onclick="SentraXStore.placeOrder()">Pay ' + formatPrice(payable) + '</button>');
+      '<button id="mkt-pay-btn" onclick="SentraXStore.placeOrder()">Pay ' + formatPrice(payable) + '</button>');
+    mountMktDelivery();
   }
 
   // Emails the store owner directly the moment an order is placed. Orders
@@ -608,7 +664,8 @@
       'Total: ' + formatPrice(order.total) + '\n' +
       'Items: ' + itemLines + '\n' +
       'Customer: ' + order.name + ' — ' + order.phone + '\n' +
-      'Delivery address: ' + order.address;
+      'Delivery address: ' + order.address +
+      (order.delivery ? '\nDELIVERY: ' + order.delivery.logisticsName + ', ' + order.delivery.area + ', fee ' + formatPrice(order.delivery.fee) + (order.status === 'paid' ? ' (paid, now on the logistics dashboard)' : ' (NOT paid yet)') : '');
 
     fetch('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST',
@@ -646,7 +703,6 @@
     const email = (document.getElementById('mkt-co-email').value || '').trim();
     const phone = (document.getElementById('mkt-co-phone').value || '').trim();
     const address = (document.getElementById('mkt-co-address').value || '').trim();
-    const zoneEl = document.getElementById('mkt-co-zone'), zone = zoneEl ? zoneEl.value : '';
     const errEl = document.getElementById('mkt-co-error');
     if (!name || !email || !phone || !address) {
       if (errEl) errEl.textContent = 'Please fill in your name, email, phone number, and delivery address.';
@@ -664,7 +720,14 @@
     });
     const total = cartTotal(cart);
     const discount = coinDiscountNaira();
-    const payable = Math.max(0, total - discount);
+    const payable = Math.max(0, total - discount);   // the items only (this is what rewards are earned on)
+    const sel = mktSel && mktSel.fee > 0 ? mktSel : null;
+    const fee = sel ? sel.fee : 0;
+    const charge = payable + fee;                    // what Paystack charges: items + delivery
+    if (sel && address.length < 5) {
+      if (errEl) errEl.textContent = 'Please type your full delivery address (street and a landmark).';
+      return;
+    }
     const order = {
       ref: 'SXM-' + Date.now().toString(36).toUpperCase(),
       items: items,
@@ -676,7 +739,7 @@
       email: email,
       phone: phone,
       address: address,
-      zone: zone,
+      delivery: sel ? { area: sel.area, logisticsOrgId: sel.logisticsOrgId, logisticsName: sel.logisticsName, fee: fee } : null,
       status: 'pending_payment',
       createdAt: Date.now()
     };
@@ -684,7 +747,7 @@
     // Fully covered by coin discount — nothing left to charge. Paystack
     // doesn't support ₦0 transactions and would hang if we tried, so skip
     // it entirely and finalize the order as paid via coins.
-    if (payable <= 0) {
+    if (charge <= 0) {
       order.status = 'paid';
       order.paystackRef = 'COIN_REDEMPTION';
       finalizeOrder(order);
@@ -703,7 +766,7 @@
     let popupLoaded = false;
 
     function resetButton() {
-      if (btn) { btn.disabled = false; btn.textContent = 'Pay ' + formatPrice(payable); }
+      if (btn) { btn.disabled = false; btn.textContent = 'Pay ' + formatPrice(charge); }
     }
 
     try {
@@ -711,14 +774,15 @@
       const transaction = popup.newTransaction({
         key: PAYSTACK_PUBLIC_KEY,
         email: email,
-        amount: Math.round(payable * 100),
+        amount: Math.round(charge * 100),
         currency: 'NGN',
         reference: order.ref,
         metadata: {
           custom_fields: [
             { display_name: 'Customer Name', variable_name: 'customer_name', value: name },
             { display_name: 'Phone', variable_name: 'phone', value: phone },
-            { display_name: 'Delivery Address', variable_name: 'address', value: address }
+            { display_name: 'Delivery Address', variable_name: 'address', value: address },
+            { display_name: 'Delivery company', variable_name: 'logistics', value: sel ? sel.logisticsName + ' (' + fee + ')' : 'none' }
           ]
         },
         onLoad: function () {
@@ -792,34 +856,9 @@
     }
 
     notifySellerOfOrder(order);
-    createMarketDelivery(order);
+    dispatchMktDelivery(order);
     saveCart({});
     renderSuccessStep(order);
-  }
-
-  // Marketplace orders that are paid get a delivery job for the cheapest Bayelsa delivery company that serves the buyer's area, so they
-  // appear on that company's dashboard and the buyer can follow them under My deliveries. If nothing is available (no company yet, not signed in,
-  // database rules not published) the order simply carries on as before: the seller is emailed and arranges delivery by phone.
-  function marketZones() { return (window.SXD && window.SXD.ZONES) || ['Yenagoa', 'Kolokuma/Opokuma', 'Southern Ijaw', 'Ogbia', 'Nembe', 'Brass', 'Sagbama', 'Ekeremor']; }
-  function createMarketDelivery(order) {
-    try {
-      if (order.status !== 'paid' || !order.zone || !window.firebase || !firebase.auth || !firebase.auth().currentUser) return;
-      const u = firebase.auth().currentUser, fdb = firebase.firestore();
-      fdb.collection('logisticsListings').where('active', '==', true).get().then(function (snap) {
-        let best = null;
-        snap.docs.forEach(function (d) {
-          const x = d.data(), t = (x.tiers || []).filter(function (q) { return q && q.z === order.zone && Number(q.f) > 0; })[0];
-          if (t && Number(x.riderCount || 0) > 0 && (!best || Number(t.f) < best.fee)) best = { id: d.id, name: x.name, fee: Number(t.f) };
-        });
-        if (!best) return null;
-        return fdb.collection('deliveries').doc('marketplace_' + order.ref).set({
-          source: 'marketplace', sourceId: order.ref, kind: 'goods', patientUid: u.uid, patientName: order.name || '', phone: order.phone || '',
-          pickName: 'Sentra-X Marketplace', pickAddress: 'Sentra-X dispatch', pickPhone: '', dropName: order.name || '', dropAddress: order.address || '', dropPhone: order.phone || '',
-          zone: order.zone, fromOrgId: 'marketplace', fromName: 'Sentra-X Marketplace', logisticsOrgId: best.id, logisticsName: best.name, fee: 0, payStatus: 'included',
-          item: order.items.map(function (it) { return it.qty + 'x ' + it.name; }).join(', ').slice(0, 160), status: 'assigned', riderName: '', riderPhone: '', at: Date.now(), updatedAt: Date.now()
-        });
-      }).catch(function () { /* delivery tracking is optional; the order itself is already saved */ });
-    } catch (e) { /* ignore */ }
   }
 
   function payWithPaystack(order) {
@@ -838,7 +877,7 @@
       '<div class="mkt-success-ref">Order ' + order.ref + '</div>' +
       '<div class="mkt-checkout-summary" style="margin-bottom:14px;">' + order.items.length + ' item' + (order.items.length === 1 ? '' : 's') + ' · <b>' + formatPrice(order.total) + '</b></div>' +
       '<p style="font-size:13.5px;color:#cbd5e1;line-height:1.5;text-align:center;">' + message + '</p>' +
-      (paid ? '<p style="font-size:13px;text-align:center;margin:8px 0;"><a href="deliveries.html" style="color:#93c5fd;font-weight:700;">Track my delivery</a></p>' : '') +
+      (order.delivery && paid ? '<div class="mkt-order-summary-box" style="margin:10px 0;"><div class="mkt-order-summary-row"><span>Delivery by</span><span>' + esc(order.delivery.logisticsName) + '</span></div><div class="mkt-order-summary-row"><span>Delivery paid</span><span>' + formatPrice(order.delivery.fee) + '</span></div></div><button onclick="SentraXStore.showDeliveries()" style="margin-bottom:8px;">Track my delivery</button>' : '') +
       '<button onclick="SentraXStore.closeCart()">Continue Shopping</button>');
   }
 
@@ -868,6 +907,7 @@
       toggleUseCoins: toggleUseCoins,
       placeOrder: placeOrder,
       placeOrderWithoutPaystack: placeOrderWithoutPaystack,
+      showDeliveries: showDeliveries,
       PRODUCTS: PRODUCTS
     };
   }

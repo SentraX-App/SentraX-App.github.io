@@ -427,7 +427,7 @@
     if (!s) return S.ctx.canOrg && ep.status === 'active' ? '<div class="selfcard none"><b>Patient and family readings</b><small>' + (S.links.length ? 'The patient app is linked. Nothing has been sent yet.' : 'The patient app is not linked yet. Give them the care code shown below.') + '</small></div>' : '';
     var lv = s.level || 'ok', fl = (s.flags || []).map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }), nums = fmtEntry(s);
     return '<div class="selfcard ' + lv + '"><div class="sc-top"><b>Sent from the patient app</b><span class="chip ' + lv + '">' + lv + '</span></div><small>' + V.fmtAt(s.at) + ' (' + V.ago(s.at) + ') by ' + esc(V.who(s)) + '</small>' +
-      '<div class="sc-v">' + esc(nums || 'Signs only, no numbers') + '</div>' + (fl.length ? '<div class="sc-x"><b>Signs ticked:</b> ' + esc(fl.join('; ')) + '</div>' : '') + (s.note ? '<div class="sc-x"><b>Note:</b> ' + esc(s.note) + '</div>' : '') + (lv !== 'ok' && s.note && CALM.test(s.note) ? '<div class="sc-x dwarn">The note says all is well, but the readings are in the ' + lv + ' range. Go by the readings.</div>' : '') +
+      '<div class="sc-v">' + esc(nums || 'Signs only, no numbers') + '</div>' + (fl.length ? '<div class="sc-x"><b>Signs ticked:</b> ' + esc(fl.join('; ')) + '</div>' : '') + (s.note ? '<div class="sc-x"><b>Note:</b> ' + V.noteHtml(s.note, lv, esc) + '</div>' : '') +
       (lv !== 'ok' && (s.reasons || []).length ? '<div class="sc-x">' + esc(s.reasons.slice(0, 4).join('; ')) + '</div>' : '') + '</div>';
   }
 
@@ -455,8 +455,7 @@
     if (l === 'overdue') h += '<div class="alert watch"><b>A check is due</b>No reading for ' + V.ago(ep.lastVitalsAt || ep.at).replace(' ago', '') + '.</div>';
     h += selfCard(ep);
     // The discharge note is what was written on the day of discharge. It must never read as today's condition.
-    if (ep.dischargeNote) h += '<div class="dnote"><small>Written at discharge' + (ep.dischargeDate ? ', ' + esc(ep.dischargeDate) : '') + '. Not the current condition.</small><div>' + esc(ep.dischargeNote) + '</div>' +
-      ((l === 'danger' || l === 'watch') && CALM.test(ep.dischargeNote) ? '<div class="dwarn">The patient is now at ' + l + ', so this note no longer matches their condition. Go by the current readings.</div>' : '') + '</div>';
+    if (ep.dischargeNote) h += '<div class="dnote"><small>Written at discharge' + (ep.dischargeDate ? ', ' + esc(ep.dischargeDate) : '') + '. Not the current condition.</small><div>' + V.noteHtml(ep.dischargeNote, l, esc) + '</div></div>';
     h += '<div class="bar">' + (canAdd ? '<button id="b-add">+ ' + (S.ctx.canOrg ? 'Add visit readings' : 'Add doctor note') + '</button>' : '') + ((l === 'danger' || l === 'watch') && canAdd && !reviewed ? '<button class="ok" id="b-rev">Mark reviewed</button>' : '') + (org && canAdd ? '<button class="ghost" id="b-lab">Request home lab test</button>' : '') + '<button class="ghost" id="b-fhir">Export for EMR (FHIR)</button><button class="ghost" id="b-print">Print summary</button>' + (org && canAdd ? '<button class="bad" id="b-close">End home care</button>' : '') + '</div></div>';
     h += '<div id="form" class="span2"></div>';
     h += scoreCard(ep);
@@ -469,7 +468,7 @@
       if (S.labs.length) h += '<div class="card"><h3>Home lab tests</h3>' + S.labs.map(labRow).join('') + '</div>';
     }
     h += '<div class="card span2"><h3>Visit log</h3>' + (S.vit.length ? S.vit.map(function (e) {
-      return '<div class="row tl ' + (e.kind === 'note' ? 'n' : e.level) + '" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(V.who(e)) + (e.kind === 'self' ? ' \u00B7 from the patient app' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + esc(e.note) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
+      return '<div class="row tl ' + (e.kind === 'note' ? 'n' : e.level) + '" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + V.fmtAt(e.at) + '</b> <small style="display:inline">by ' + esc(V.who(e)) + (e.kind === 'self' ? ' \u00B7 from the patient app' : (e.kind === 'note' ? ' \u00B7 note' : '')) + '</small><small>' + esc(fmtEntry(e)) + '</small>' + ((e.flags || []).length ? '<small>Signs: ' + esc(e.flags.map(function (id) { var f = V.FLAGS.filter(function (x) { return x.id === id; })[0]; return f ? f.label : id; }).join('; ')) + '</small>' : '') + (e.note ? '<small>' + V.noteHtml(e.note, e.kind === 'note' ? 'ok' : e.level, esc) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">No visits recorded yet.</p>') + '</div>';
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
     if ($('b-add')) $('b-add').onclick = visitForm;

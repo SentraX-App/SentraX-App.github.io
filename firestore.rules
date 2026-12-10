@@ -362,20 +362,6 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if (pMgr(orgId) || request.auth.uid == uid) && resource.data.role != 'owner';
       }
-      // Logistics companies only: CAC / TIN and the rider roster. Private to the company's own team and Sentra-X admins;
-      // patients and pharmacies only ever see the public logisticsListings document (rider COUNT and prices, no phone numbers).
-      match /logisticsPrivate/{docId} {
-        allow read: if pMember(orgId) || isAdmin();
-        allow create, update: if pMgr(orgId)
-                              && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'logistics'
-                              && request.resource.data.updatedAt is number
-                              && ((docId == 'kyc' && request.resource.data.keys().hasOnly(['cac', 'tin', 'updatedAt'])
-                                   && request.resource.data.cac is string && request.resource.data.cac.size() <= 40
-                                   && request.resource.data.tin is string && request.resource.data.tin.size() <= 40)
-                                  || (docId == 'riders' && request.resource.data.keys().hasOnly(['list', 'updatedAt'])
-                                   && request.resource.data.list is list && request.resource.data.list.size() <= 200));
-        allow delete: if false;
-      }
       match /integrations/{id} {
         allow read: if pMember(orgId) || isAdmin();
         allow create: if pMgr(orgId) && pVerified(orgId)
@@ -473,7 +459,7 @@ service cloud.firestore {
                     && request.resource.data.contact is string && request.resource.data.contact.size() <= 80
                     && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
                     && request.resource.data.message is string && request.resource.data.message.size() <= 800
-                    && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo', 'pharmacy', 'workplace', 'gov'];
+                    && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo', 'pharmacy', 'workplace', 'gov', 'logistics'];
       allow read, update: if isAdmin();
       allow delete: if false;
     }
@@ -519,13 +505,20 @@ service cloud.firestore {
     }
     match /refillRequests/{id} {
       allow create: if signedIn()
-                    && request.resource.data.keys().hasOnly(['patientUid', 'orgId', 'orgName', 'medName', 'note', 'patientName', 'phone', 'status', 'at', 'fulfil', 'zone', 'delAddress'])
-                    && (!('fulfil' in request.resource.data)
-                        || (request.resource.data.fulfil in ['pickup', 'delivery']
-                            && request.resource.data.zone is string && request.resource.data.zone.size() <= 40
-                            && request.resource.data.delAddress is string && request.resource.data.delAddress.size() <= 200
-                            && (request.resource.data.fulfil == 'pickup' || (request.resource.data.zone.size() >= 2 && request.resource.data.delAddress.size() >= 5))))
+                    && request.resource.data.keys().hasOnly(['patientUid', 'orgId', 'orgName', 'medName', 'note', 'patientName', 'phone', 'status', 'at',
+                                                             'fulfilment', 'dropAddress', 'area', 'logisticsOrgId', 'logisticsName', 'deliveryFee'])
                     && request.resource.data.patientUid == request.auth.uid && request.resource.data.status == 'new'
+                    // Optional home delivery. Orders without these fields (pick-up) are exactly as before.
+                    && (!('fulfilment' in request.resource.data) || request.resource.data.fulfilment == 'pickup'
+                        || (request.resource.data.fulfilment == 'delivery'
+                            && request.resource.data.dropAddress is string && request.resource.data.dropAddress.size() >= 5 && request.resource.data.dropAddress.size() <= 200
+                            && request.resource.data.area is string && request.resource.data.area.size() <= 60
+                            && request.resource.data.logisticsOrgId is string && request.resource.data.logisticsOrgId.size() > 0
+                            && (request.resource.data.logisticsOrgId == 'sentrax-manual'
+                                || (exists(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId))
+                                    && get(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId)).data.active == true))
+                            && request.resource.data.logisticsName is string && request.resource.data.logisticsName.size() <= 120
+                            && request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 200000))
                     && exists(/databases/$(database)/documents/pharmacyListings/$(request.resource.data.orgId))
                     && get(/databases/$(database)/documents/pharmacyListings/$(request.resource.data.orgId)).data.acceptsRefills == true
                     && request.resource.data.orgName is string && request.resource.data.orgName.size() <= 120
@@ -536,25 +529,116 @@ service cloud.firestore {
                     && request.resource.data.at is number;
       allow read: if signedIn() && (resource.data.patientUid == request.auth.uid || pMember(resource.data.orgId) || isAdmin());
       allow update: if signedIn() && (
-                      // Pharmacy team: the original replies, plus (delivery orders) the quote and the preparing / dispatched steps.
-                      (pMember(resource.data.orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt', 'itemsTotal', 'deliveryFee', 'totalDue', 'logisticsOrgId', 'logisticsName'])
-                        && request.resource.data.status in ['seen', 'ready', 'unavailable', 'collected', 'quoted', 'preparing', 'dispatched']
+                      // The pharmacy replies, and may confirm the price of the medicines (drugTotal) until the patient has paid.
+                      (pMember(resource.data.orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'updatedAt', 'drugTotal'])
+                        && request.resource.data.status in ['seen', 'ready', 'unavailable', 'collected']
                         && (!('reply' in request.resource.data) || (request.resource.data.reply is string && request.resource.data.reply.size() <= 200))
-                        && (request.resource.data.status != 'quoted'
-                            || (resource.data.get('fulfil', 'pickup') == 'delivery' && resource.data.status in ['new', 'seen', 'quoted'] && resource.data.get('payStatus', '') != 'paid'
-                                && request.resource.data.itemsTotal is number && request.resource.data.itemsTotal > 0 && request.resource.data.itemsTotal <= 5000000
-                                && request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 100000
-                                && request.resource.data.totalDue == request.resource.data.itemsTotal + request.resource.data.deliveryFee
-                                && exists(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId))))
-                        && (!(request.resource.data.status in ['preparing', 'dispatched']) || resource.data.get('payStatus', '') == 'paid'))
-                      // Patient: cancel before paying, exactly as before.
-                      || (resource.data.patientUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled' && resource.data.status in ['new', 'seen', 'quoted'])
-                      // Patient: pay the quote the pharmacy sent. The payment itself is checked against Paystack by the Sentra-X worker (see src/worker.js).
-                      || (resource.data.patientUid == request.auth.uid && resource.data.status == 'quoted'
-                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'payStatus', 'payRef', 'paidAt', 'updatedAt'])
-                          && request.resource.data.status == 'paid' && request.resource.data.payStatus == 'paid'
-                          && request.resource.data.payRef is string && request.resource.data.payRef.size() >= 6 && request.resource.data.payRef.size() <= 80
-                          && request.resource.data.paidAt is number));
+                        && (!('drugTotal' in request.resource.data) || (request.resource.data.drugTotal is number && request.resource.data.drugTotal >= 0 && request.resource.data.drugTotal <= 5000000))
+                        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['drugTotal']) || !('payStatus' in resource.data)))
+                      // The patient cancels (unchanged).
+                      || (resource.data.patientUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled')
+                      // The patient pays the confirmed total (medicines + delivery fee) once, after the pharmacy confirmed the price.
+                      || (resource.data.patientUid == request.auth.uid
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payStatus', 'payRef', 'paidAt', 'paidTotal'])
+                          && request.resource.data.payStatus == 'paid' && !('payStatus' in resource.data)
+                          && resource.data.status == 'ready' && resource.data.get('drugTotal', 0) > 0
+                          && request.resource.data.payRef is string && request.resource.data.payRef.size() >= 4 && request.resource.data.payRef.size() <= 80
+                          && request.resource.data.paidAt is number
+                          && request.resource.data.paidTotal == resource.data.drugTotal + resource.data.get('deliveryFee', 0)));
+      allow delete: if false;
+    }
+    // ====================================================================
+    // Delivery (logistics partners) - ADDED.
+    //  logisticsListings : the public listing of a verified logistics company (name, where it works, number of riders, price tiers).
+    //                      CAC number and TIN are NOT here: they stay in the organisation's private documents.
+    //  deliveries        : ONE collection for every delivery in the app (kind = pharmacy, marketplace or lab). Created by the patient when
+    //                      the delivery has been paid. The logistics company sees only what a rider needs (where to collect, where to drop,
+    //                      who to call), never the medicine or test names. The pharmacy or lab can follow progress.
+    // ====================================================================
+    match /logisticsListings/{orgId} {
+      function logOk() {
+        return request.resource.data.keys().hasOnly(['name', 'state', 'address', 'phone', 'hours', 'riders', 'tiers', 'active', 'updatedAt'])
+            && request.resource.data.name == get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.name
+            && request.resource.data.state is string && request.resource.data.state.size() <= 40
+            && request.resource.data.address is string && request.resource.data.address.size() <= 200
+            && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+            && request.resource.data.hours is string && request.resource.data.hours.size() <= 120
+            && request.resource.data.riders is int && request.resource.data.riders >= 0 && request.resource.data.riders <= 10000
+            && request.resource.data.tiers is list && request.resource.data.tiers.size() <= 12
+            && request.resource.data.active is bool;
+      }
+      allow read: if signedIn();
+      allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId))) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'logistics' && logOk();
+      allow update: if (pMgr(orgId) && pVerified(orgId) && logOk()) || isAdmin();
+      allow delete: if pMgr(orgId) || isAdmin();
+    }
+    match /deliveries/{id} {
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['kind', 'refId', 'patientUid', 'customerName', 'phone', 'dropAddress', 'area', 'pickupOrgId', 'pickupName', 'pickupAddress', 'pickupPhone',
+                                                             'logisticsOrgId', 'logisticsName', 'fee', 'itemNote', 'payRef', 'paidAt', 'status', 'riderName', 'riderPhone', 'at', 'updatedAt'])
+                    && request.resource.data.patientUid == request.auth.uid && request.resource.data.status == 'paid'
+                    && request.resource.data.kind in ['pharmacy', 'marketplace', 'lab']
+                    && request.resource.data.refId is string && request.resource.data.refId.size() >= 3 && request.resource.data.refId.size() <= 60
+                    && request.resource.data.fee is number && request.resource.data.fee >= 0 && request.resource.data.fee <= 200000
+                    && request.resource.data.payRef is string && request.resource.data.payRef.size() >= 4 && request.resource.data.payRef.size() <= 80
+                    && request.resource.data.paidAt is number && request.resource.data.at is number
+                    && request.resource.data.customerName is string && request.resource.data.customerName.size() <= 80
+                    && request.resource.data.phone is string && request.resource.data.phone.size() >= 6 && request.resource.data.phone.size() <= 30
+                    && request.resource.data.dropAddress is string && request.resource.data.dropAddress.size() >= 5 && request.resource.data.dropAddress.size() <= 200
+                    && request.resource.data.area is string && request.resource.data.area.size() <= 60
+                    && request.resource.data.pickupOrgId is string && request.resource.data.pickupOrgId.size() <= 60
+                    && request.resource.data.pickupName is string && request.resource.data.pickupName.size() <= 120
+                    && request.resource.data.pickupAddress is string && request.resource.data.pickupAddress.size() <= 200
+                    && request.resource.data.pickupPhone is string && request.resource.data.pickupPhone.size() <= 30
+                    && request.resource.data.itemNote is string && request.resource.data.itemNote.size() <= 80
+                    && request.resource.data.logisticsName is string && request.resource.data.logisticsName.size() <= 120
+                    && request.resource.data.logisticsOrgId is string && request.resource.data.logisticsOrgId.size() > 0
+                    && (request.resource.data.logisticsOrgId == 'sentrax-manual'
+                        || (exists(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId))
+                            && get(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId)).data.active == true))
+                    && (request.resource.data.kind == 'pharmacy'
+                        ? (get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.patientUid == request.auth.uid
+                           && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.logisticsOrgId == request.resource.data.logisticsOrgId
+                           && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.deliveryFee == request.resource.data.fee)
+                        : (request.resource.data.kind == 'lab'
+                           ? get(/databases/$(database)/documents/labRequests/$(request.resource.data.refId)).data.patientUid == request.auth.uid
+                           : true));
+      allow read: if signedIn() && (resource.data.patientUid == request.auth.uid
+                    || pMember(resource.data.logisticsOrgId)
+                    || (resource.data.pickupOrgId != '' && pMember(resource.data.pickupOrgId))
+                    || isAdmin());
+      allow update: if signedIn() && (
+                      // The logistics company assigns a rider and moves the delivery along.
+                      (pMember(resource.data.logisticsOrgId)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'riderName', 'riderPhone', 'updatedAt'])
+                        && request.resource.data.status in ['assigned', 'on_the_way', 'delivered', 'failed']
+                        && resource.data.status in ['paid', 'assigned', 'on_the_way']
+                        && (!('riderName' in request.resource.data) || (request.resource.data.riderName is string && request.resource.data.riderName.size() <= 60))
+                        && (!('riderPhone' in request.resource.data) || (request.resource.data.riderPhone is string && request.resource.data.riderPhone.size() <= 30)))
+                      // Sentra-X moves deliveries it arranges by hand (no logistics company on the platform yet).
+                      || (isAdmin() && resource.data.logisticsOrgId == 'sentrax-manual'
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'riderName', 'riderPhone', 'updatedAt'])
+                          && request.resource.data.status in ['assigned', 'on_the_way', 'delivered', 'failed'])
+                      // The patient can confirm that it arrived.
+                      || (resource.data.patientUid == request.auth.uid
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+                          && request.resource.data.status == 'delivered' && resource.data.status == 'on_the_way'));
+      allow delete: if false;
+    }
+    // A pharmacy or lab asks Sentra-X to pay out what it has earned (sales less Sentra-X's percentage). Only an admin marks it paid.
+    match /payouts/{id} {
+      allow create: if signedIn() && pMgr(request.resource.data.orgId) && pVerified(request.resource.data.orgId)
+                    && request.resource.data.keys().hasOnly(['orgId', 'orgName', 'orgType', 'amount', 'sales', 'feePct', 'orders', 'bankName', 'accountName', 'accountNumber', 'status', 'requestedBy', 'at'])
+                    && (!('sales' in request.resource.data) || (request.resource.data.sales is number && request.resource.data.feePct is number && request.resource.data.orders is number))
+                    && request.resource.data.status == 'requested' && request.resource.data.requestedBy == request.auth.uid
+                    && request.resource.data.orgType in ['pharmacy', 'lab', 'logistics']
+                    && request.resource.data.amount is number && request.resource.data.amount >= 1000 && request.resource.data.amount <= 50000000
+                    && request.resource.data.bankName is string && request.resource.data.bankName.size() >= 2 && request.resource.data.bankName.size() <= 60
+                    && request.resource.data.accountName is string && request.resource.data.accountName.size() >= 2 && request.resource.data.accountName.size() <= 80
+                    && request.resource.data.accountNumber is string && request.resource.data.accountNumber.size() >= 8 && request.resource.data.accountNumber.size() <= 20
+                    && request.resource.data.at is number;
+      allow read: if signedIn() && (pMember(resource.data.orgId) || isAdmin());
+      allow update: if isAdmin();
       allow delete: if false;
     }
     // The patient's own care team favourites: pharmacies and labs they chose to keep. Private to the patient.
@@ -705,7 +789,16 @@ service cloud.firestore {
     }
     match /labRequests/{id} {
       allow create: if signedIn()
-                    && request.resource.data.keys().hasOnly(['patientUid', 'patientName', 'phone', 'address', 'labOrgId', 'labName', 'tests', 'note', 'preferredDate', 'status', 'episodeId', 'episodeOrgId', 'requestedBy', 'requestedByName', 'at'])
+                    && request.resource.data.keys().hasOnly(['patientUid', 'patientName', 'phone', 'address', 'labOrgId', 'labName', 'tests', 'note', 'preferredDate', 'status', 'episodeId', 'episodeOrgId', 'requestedBy', 'requestedByName', 'at',
+                                                             'testsTotal', 'collectionFee', 'payStatus', 'payRef', 'paidAt', 'paidTotal'])
+                    // Optional payment taken when the tests were chosen. Requests without it are exactly as before.
+                    && (!('payStatus' in request.resource.data)
+                        || (request.resource.data.payStatus == 'paid' && request.resource.data.patientUid == request.auth.uid
+                            && request.resource.data.testsTotal is number && request.resource.data.testsTotal >= 0 && request.resource.data.testsTotal <= 5000000
+                            && request.resource.data.collectionFee is number && request.resource.data.collectionFee >= 0 && request.resource.data.collectionFee <= 200000
+                            && request.resource.data.paidTotal == request.resource.data.testsTotal + request.resource.data.collectionFee
+                            && request.resource.data.payRef is string && request.resource.data.payRef.size() >= 4 && request.resource.data.payRef.size() <= 80
+                            && request.resource.data.paidAt is number))
                     && request.resource.data.status == 'requested' && request.resource.data.requestedBy == request.auth.uid
                     && exists(/databases/$(database)/documents/labListings/$(request.resource.data.labOrgId))
                     && get(/databases/$(database)/documents/labListings/$(request.resource.data.labOrgId)).data.active == true
@@ -731,62 +824,6 @@ service cloud.firestore {
                         && (!('results' in request.resource.data) || (request.resource.data.results is list && request.resource.data.results.size() <= 40)))
                    || ((resource.data.requestedBy == request.auth.uid || resource.data.patientUid == request.auth.uid)
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled' && resource.data.status == 'requested'));
-      allow delete: if false;
-    }
-
-    // ====================================================================
-    // Delivery and logistics - ADDED. Nothing above was removed.
-    //  logisticsListings : the public profile of a verified logistics company (name, location, rider COUNT, Bayelsa price tiers)
-    //  deliveries        : one job per order that needs a rider, from the pharmacy, the lab or the marketplace.
-    //                      Readable by the patient, the sending organisation and the logistics company. Only the logistics team moves it forward.
-    // ====================================================================
-    match /logisticsListings/{orgId} {
-      function lgOk() {
-        return request.resource.data.keys().hasOnly(['name', 'state', 'address', 'phone', 'hours', 'riderCount', 'tiers', 'active', 'updatedAt'])
-            && request.resource.data.name == get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.name
-            && request.resource.data.state is string && request.resource.data.state.size() <= 40
-            && request.resource.data.address is string && request.resource.data.address.size() <= 200
-            && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
-            && request.resource.data.hours is string && request.resource.data.hours.size() <= 120
-            && request.resource.data.riderCount is number && request.resource.data.riderCount >= 0 && request.resource.data.riderCount <= 1000
-            && request.resource.data.tiers is list && request.resource.data.tiers.size() <= 30
-            && request.resource.data.active is bool;
-      }
-      allow read: if signedIn();
-      allow create: if ((pMgr(orgId) && pVerified(orgId)) || (isAdmin() && pVerified(orgId))) && get(/databases/$(database)/documents/partnerOrgs/$(orgId)).data.type == 'logistics' && lgOk();
-      allow update: if (pMgr(orgId) && pVerified(orgId) && lgOk()) || isAdmin();
-      allow delete: if pMgr(orgId) || isAdmin();
-    }
-    match /deliveries/{id} {
-      allow read: if signedIn() && (resource.data.patientUid == request.auth.uid || pMember(resource.data.logisticsOrgId) || pMember(resource.data.fromOrgId) || isAdmin());
-      allow create: if signedIn()
-                    && request.resource.data.keys().hasOnly(['source', 'sourceId', 'kind', 'patientUid', 'patientName', 'phone', 'pickName', 'pickAddress', 'pickPhone', 'dropName', 'dropAddress', 'dropPhone', 'zone', 'fromOrgId', 'fromName', 'logisticsOrgId', 'logisticsName', 'fee', 'payStatus', 'item', 'status', 'riderName', 'riderPhone', 'at', 'updatedAt'])
-                    && id == request.resource.data.source + '_' + request.resource.data.sourceId
-                    && request.resource.data.status == 'assigned'
-                    && request.resource.data.fee is number && request.resource.data.fee >= 0 && request.resource.data.fee <= 100000
-                    && request.resource.data.at is number
-                    && exists(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId))
-                    && get(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId)).data.active == true
-                    && (
-                      (request.resource.data.source == 'pharmacy' && pMember(request.resource.data.fromOrgId) && pVerified(request.resource.data.fromOrgId)
-                        && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.sourceId)).data.orgId == request.resource.data.fromOrgId
-                        && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.sourceId)).data.get('payStatus', '') == 'paid'
-                        && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.sourceId)).data.patientUid == request.resource.data.patientUid
-                        && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.sourceId)).data.logisticsOrgId == request.resource.data.logisticsOrgId
-                        && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.sourceId)).data.deliveryFee == request.resource.data.fee)
-                      || (request.resource.data.source == 'lab' && pMember(request.resource.data.fromOrgId) && pVerified(request.resource.data.fromOrgId)
-                        && get(/databases/$(database)/documents/labRequests/$(request.resource.data.sourceId)).data.labOrgId == request.resource.data.fromOrgId)
-                      || (request.resource.data.source == 'marketplace' && request.resource.data.patientUid == request.auth.uid
-                        && request.resource.data.fromOrgId == 'marketplace' && request.resource.data.fee == 0)
-                      || isAdmin());
-      allow update: if signedIn() && (
-                      (pMember(resource.data.logisticsOrgId) && pVerified(resource.data.logisticsOrgId)
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'riderName', 'riderPhone', 'updatedAt'])
-                        && request.resource.data.status in ['assigned', 'accepted', 'picked_up', 'on_the_way', 'delivered', 'failed']
-                        && resource.data.status != 'delivered'
-                        && request.resource.data.riderName is string && request.resource.data.riderName.size() <= 60
-                        && request.resource.data.riderPhone is string && request.resource.data.riderPhone.size() <= 30)
-                      || isAdmin());
       allow delete: if false;
     }
   }

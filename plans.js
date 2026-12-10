@@ -19,7 +19,7 @@
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
     duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
     family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
-    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550 },   // weekly: one payment = 7 days (no yearly option)
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000, weeks: 52 },   // weekly: one payment = 7 days; yearly: one payment = 365 days (doctor.html checks the same 6,000)
     /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
        visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = professional home carers assigned. */
     basic:      { id: 'basic',      name: 'Basic',    who: 'Stable & low risk',                seats: 1, price: 10000, yearly: 115000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },
@@ -46,8 +46,8 @@
     return f.concat(TIER_CORE);
   }
 
-  var FREE_AI_PER_DAY = 5;          // free Health Assistant questions per day
-  var FREE_SCANS_PER_MONTH = 2;     // free document scans per month
+  var FREE_AI_PER_DAY = 0;          // Health Assistant is a plan feature: locked until a plan is paid (set back to 5 to give a free allowance again)
+  var FREE_SCANS_PER_MONTH = 0;     // Document scanning is a plan feature: locked until a plan is paid (set back to 2 to give a free allowance again)
   var PRIMARY_SOS_RESERVE = 0;      // extra SOS texts a month for the primary caregiver once the plan's SMS allowance is used. 0 = SMS stops at the limit (email, WhatsApp and the call button still work)
   var PAID_AI_PER_DAY = 15;         // fair-use cap on Health Assistant questions a day for paid plans (keeps AI costs and free-tier limits safe)
   var PAID_SCANS_PER_MONTH = 5;     // fair-use cap on document scans a month for paid plans
@@ -155,7 +155,7 @@
   function freeHtml() {
     function row(k, v) { return '<div class="care-allow-row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
     return '<div class="card care-free"><h3>Still free for everyone</h3><ul class="care-list care-list-free">' + STAYS_FREE.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<div class="care-allow"><div class="care-allow-title">Free allowances</div>' + row('Health Assistant', FREE_AI_PER_DAY + ' questions a day') + row('Document scan', FREE_SCANS_PER_MONTH + ' a month') +
+      '<div class="care-allow"><div class="care-allow-title">Free allowances</div>' + row('Health Assistant', FREE_AI_PER_DAY ? FREE_AI_PER_DAY + ' questions a day' : 'Plan feature') + row('Document scan', FREE_SCANS_PER_MONTH ? FREE_SCANS_PER_MONTH + ' a month' : 'Plan feature') +
       row('Caregiver SMS', SOS_SMS.free + ' for SOS, ' + ALERT_SMS.free + ' for alerts') +
       '<div class="care-allow-note">Caregiver email, WhatsApp and the emergency call button are always free.</div></div></div>';
   }
@@ -173,7 +173,7 @@
 
   function plansHtml() {
     var cards = ORDER.map(function (id) {
-      var p = PLANS[id], yearly = st.cycle === 'yearly' && !!p.yearly, price = priceFor(id), promo = !yearly && id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats), saves = p.yearly ? p.price * 12 - p.yearly : 0;
+      var p = PLANS[id], yearly = st.cycle === 'yearly' && !!p.yearly, price = priceFor(id), promo = !yearly && id === 'duo' && price === p.promoPrice, per = Math.round(price / p.seats), saves = p.yearly ? p.price * (p.weeks || 12) - p.yearly : 0;
       var ribbon = promo ? '<div class="care-ribbon">Launch offer \u00B7 ' + st.promoLeft + ' of ' + p.promoLimit + ' left</div>' : (id === 'familyplus' ? '<div class="care-ribbon alt">Best value</div>' : (id === 'advanced' ? '<div class="care-ribbon alt">Closest care</div>' : ''));
       var seats = p.seats === 1 ? '1 person' : ((id === 'family' || id === 'familyplus') ? 'Up to ' + p.seats + ' people' : p.seats + ' people');
       var multi = p.seats > 1;
@@ -182,7 +182,7 @@
         '<div class="care-price">' + fmt(price) + '<span>/ ' + (yearly ? 'year' : (id === 'tele' ? 'week' : 'month')) + '</span></div></div>' +
         '<div class="care-meta"><span>' + seats + '</span>' + (multi ? '<span>about ' + fmt(per) + ' each</span>' : '') + (promo ? '<span>then ' + fmt(p.price) + '</span>' : '') + (yearly && saves > 0 ? '<span>save ' + fmt(saves) + ' a year</span>' : '') + '</div>' +
         (BEST_FOR[id] ? '<div class="care-for"><div class="care-for-t">Best for</div><ul>' + BEST_FOR[id].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '') +
-        '<ul class="care-plan-facts">' + tierFacts(p).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (multi ? '<li>A private doctor chat for each person</li>' : '') +
+        '<ul class="care-plan-facts">' + tierFacts(p).map(function (x) { return '<li>' + esc(yearly && id === 'tele' && x === 'Expires every week' ? 'Valid for a full year' : x) + '</li>'; }).join('') + (multi ? '<li>A private doctor chat for each person</li>' : '') +
         (id === 'tele' ? '' : '<li>Caregiver SMS' + (multi ? ' per person' : '') + ': ' + SOS_SMS[id] + ' SOS \u00B7 ' + ALERT_SMS[id] + ' alerts a month</li>') + '</ul>' +
         '<button type="button" class="care-choose" data-act="choose" data-plan="' + id + '">' + (st.ent ? 'Renew with ' : 'Choose ') + p.name + '</button></div>';
     }).join('');
@@ -512,9 +512,9 @@
   function scansLeft() { return Math.max(0, scanCap() - usage().scans); }
 
   var SHEETS = {
-    ai: { ico: '\uD83D\uDCAC', title: 'You have used today\u2019s free questions', msg: 'Free accounts get ' + FREE_AI_PER_DAY + ' Health Assistant questions a day. They reset tomorrow. With a Doctor Care plan you get ' + PAID_AI_PER_DAY + ' questions a day.' },
-    scan: { ico: '\uD83D\uDCF7', title: 'You have used this month\u2019s free scans', msg: 'Free accounts get ' + FREE_SCANS_PER_MONTH + ' document scans a month. With a Doctor Care plan you get ' + PAID_SCANS_PER_MONTH + ' scans a month.' },
-    report: { ico: '\uD83D\uDCC4', title: 'Doctor-ready health report', msg: 'Print or save a clear summary of your last 90 days of readings and medicines to show a doctor. It comes with every Doctor Care plan.' }
+    ai: { ico: '\uD83D\uDD12', title: 'Health Assistant is part of a plan', msg: 'Subscribe to a Doctor Care plan (Basic and above) to use the Health Assistant. You get ' + PAID_AI_PER_DAY + ' questions a day.' },
+    scan: { ico: '\uD83D\uDD12', title: 'Document scanning is part of a plan', msg: 'Subscribe to a Doctor Care plan (Basic and above) to scan documents into your Passport. You get ' + PAID_SCANS_PER_MONTH + ' scans a month.' },
+    report: { ico: '\uD83D\uDCC4', title: 'Doctor-ready health report', msg: 'Print or save a clear summary of your last 90 days of readings and medicines to show a doctor. It is unlocked by a Doctor Care plan.' }
   };
   function showSheet(kind) {
     var t = SHEETS[kind]; if (!t) return;
@@ -561,10 +561,12 @@
     }
     if (a) {
       if (!limited()) a.style.display = 'none';
+      else if (FREE_AI_PER_DAY === 0) { a.style.display = 'flex'; a.innerHTML = '<span>\uD83D\uDD12 Health Assistant unlocks with a plan</span><button type="button" class="care-meter-link" data-care-go="1">See plans</button>'; }
       else { var n = aiLeft(); a.style.display = 'flex'; a.innerHTML = '<span>' + (n > 0 ? '<b>' + n + '</b> of ' + FREE_AI_PER_DAY + ' free questions left today' : 'Free questions used for today. They reset tomorrow.') + '</span><button type="button" class="care-meter-link" data-care-go="1">Upgrade</button>'; }
     }
     if (s) {
       if (!limited()) s.style.display = 'none';
+      else if (FREE_SCANS_PER_MONTH === 0) { s.style.display = 'flex'; s.innerHTML = '<span>\uD83D\uDD12 Document scanning unlocks with a plan</span><button type="button" class="care-meter-link" data-care-go="1">See plans</button>'; }
       else { var k = scansLeft(); s.style.display = 'flex'; s.innerHTML = '<span><b>' + k + '</b> of ' + FREE_SCANS_PER_MONTH + ' free scans left this month</span><button type="button" class="care-meter-link" data-care-go="1">Upgrade</button>'; }
     }
     if (st.user && st.loaded && st.lastLoad && Date.now() - st.lastLoad > 300000) { st.lastLoad = Date.now(); load().then(function () { refreshMeters(); }).catch(function () { /* keep what we know */ }); }
