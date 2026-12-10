@@ -1,4 +1,5 @@
 name = "sentrax-sos-sms"
+account_id = "cccb72a91c42c6400a7c09e9b7a1efb9"
 main = "worker.js"
 compatibility_date = "2026-09-01"
 keep_vars = true
