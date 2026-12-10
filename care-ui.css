@@ -1,0 +1,79 @@
+/* care-ui.css: organised patient page for care.sentra-x.app (additive; loads after the page styles) */
+#printsheet { display: none; }
+@media print {
+  body > *:not(#printsheet) { display: none !important; }
+  html, body { background: #fff !important; overflow: visible !important; }
+  #printsheet { display: block !important; color: #111; font-family: Arial, Helvetica, sans-serif; padding: 0; }
+  #printsheet hr { border: 0; border-top: 1px solid #bbb; margin: 8px 0; }
+}
+
+/* collapsible sections */
+.sec, .day { background: var(--card); border: 1px solid var(--line2); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+.sec > summary, .day > summary, .ent > summary, .menu > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; -webkit-tap-highlight-color: transparent; }
+.sec > summary::-webkit-details-marker, .day > summary::-webkit-details-marker, .ent > summary::-webkit-details-marker, .menu > summary::-webkit-details-marker { display: none; }
+.sec > summary { padding: 15px 18px; min-height: 56px; }
+.sec .st { font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; flex: 1; }
+.sec .sm { display: inline-flex; align-items: center; gap: 6px; }
+.sec .cnt { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(148,163,184,.16); color: #cbd5e1; }
+.chev { width: 9px; height: 9px; border-right: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; transform: rotate(45deg); transition: transform .18s ease; flex: 0 0 9px; margin: 0 4px 3px 2px; }
+details[open] > summary > .chev { transform: rotate(-135deg); margin-bottom: -3px; }
+.sec > .sb { padding: 2px 18px 18px; border-top: 1px solid var(--line2); padding-top: 14px; }
+.sec .charts .card { background: var(--card2) !important; }
+.sec.latestsec { border-color: rgba(96,165,250,.38); }
+#detail > .sec, #detail > .day { margin: 0; }
+
+/* readings tiles with their band */
+.tile em.band { display: block; font-style: normal; font-size: 11.5px; font-weight: 700; margin-top: 3px; color: #94a3b8; line-height: 1.25; }
+.tile.l1 em.band { color: #fcd34d; } .tile.l2 em.band { color: #fca5a5; } .tile.l0 em.band { color: #6ee7b7; }
+.tile.l0 { border-color: rgba(52,211,153,.28); }
+.tiles { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.eb .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 4px 0; }
+.eb .tile { padding: 9px 11px; border-radius: 12px; } .eb .tile b { font-size: 20px; } .eb .tile span { font-size: 11.5px; }
+@media (min-width: 700px) { .eb .tiles { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+
+/* reasons */
+.why-list { margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.why-list li { position: relative; padding: 7px 12px 7px 30px; border-radius: 12px; font-size: 14px; font-weight: 600; background: rgba(245,158,11,.1); color: #fde68a; }
+.why-list li.d { background: rgba(239,68,68,.14); color: #fecaca; }
+.why-list li::before { content: ""; position: absolute; left: 12px; top: 13px; width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; }
+.why-list li.d::before { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.25); }
+.alert b { font-size: 15.5px; margin-bottom: 2px; } .alert small { color: inherit; opacity: .85; display: block; margin-top: 6px; }
+.alert.good small { color: #a7f3d0; }
+
+/* action bar and More menu */
+.acts { align-items: flex-start; }
+.menu { position: relative; }
+.menu > summary { min-height: 42px; padding: 10px 16px; border-radius: 12px; font-weight: 700; background: rgba(59,130,246,.15); color: var(--blue2); }
+.menu[open] > summary { background: rgba(59,130,246,.28); }
+.mnu { position: absolute; z-index: 12; left: 0; top: calc(100% + 6px); min-width: 250px; display: grid; gap: 6px; padding: 10px; border-radius: 16px; background: #0b1426; border: 1px solid var(--line2); box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+.mnu button { width: 100%; text-align: left; }
+@media (max-width: 520px) { .menu { flex: 1 1 100%; } .menu > summary { justify-content: center; } .mnu { position: static; margin-top: 6px; min-width: 0; } }
+
+/* history grouped by day */
+.sec.span2 > .sb .day { box-shadow: none; background: var(--card2); border-radius: 16px; margin: 0 0 10px; }
+.day > summary { padding: 12px 14px; min-height: 52px; }
+.day .dl { font-weight: 800; flex: 1; font-size: 15px; } .day .dc { font-size: 12.5px; color: var(--mut); }
+.day > .db { padding: 0 10px 10px; }
+.ent { border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid var(--line); margin: 6px 0; border-left: 4px solid #22c55e; }
+.ent.watch { border-left-color: #f59e0b; } .ent.danger { border-left-color: #ef4444; } .ent.n { border-left-color: #64748b; }
+.ent > summary { padding: 10px 12px; min-height: 52px; }
+.ent .dot2 { display: none; }
+.ent .et { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 14px; min-width: 42px; }
+.ent .el { flex: 1; min-width: 0; } .ent .el b { font-size: 14px; } .ent .el small { display: inline; color: var(--mut); font-size: 12px; }
+.ent .el .ln { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; font-size: 12.5px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.ent .eb { padding: 4px 12px 12px; }
+.sc-x { font-size: 13.5px; color: #cbd5e1; margin-top: 8px; }
+
+/* note vs readings */
+.nwarn { margin: 6px 0; padding: 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #fcd34d; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.4); }
+.nfold { margin-top: 4px; font-size: 13px; color: #94a3b8; } .nfold summary { cursor: pointer; color: #93c5fd; font-weight: 600; }
+.dnote { margin: 0; }
+
+/* criteria */
+.crit { display: grid; gap: 10px; } .crit div { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.crit b { display: block; font-size: 14px; margin-bottom: 2px; } .crit span { font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+.crit i { font-style: normal; font-weight: 800; } .crit i.w { color: #fcd34d; } .crit i.d { color: #fca5a5; }
+
+/* score card sits as a section */
+.scorecard { padding: 18px; }
+@media (min-width: 1240px) { #detail > .sec.latestsec, #detail > .scorecard { align-self: stretch; } }
