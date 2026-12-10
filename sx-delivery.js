@@ -28,8 +28,8 @@
   var CENTRAL_FEE = 2500, INNER_FEE = 3000;
   var CENTRAL_YENAGOA = ['Tombia Roundabout & Tombia axis', 'Opolo & Ekeki', 'Onopa & Ovom', 'Swali', 'Azikoro & Kpansia'];
   var INNER_YENAGOA = ['Amarata', 'Okaka', 'Yenizue-Epie', 'Yenizue-Gene', 'Biogbolo', 'Edepie', 'Agudama-Epie', 'Akenfa', 'Yenegwe'];
-  var OTHER_LGAS = ['Kolokuma/Opokuma', 'Southern Ijaw', 'Ogbia', 'Sagbama', 'Ekeremor', 'Nembe', 'Brass'];
-  var MANUAL_FEES = { 'Kolokuma/Opokuma': 2500, 'Ogbia': 3000, 'Sagbama': 3500, 'Southern Ijaw': 4000, 'Ekeremor': 4500, 'Nembe': 5000, 'Brass': 5000 };
+  var OTHER_LGAS = [];   // delivery is offered in Yenagoa only
+  var MANUAL_FEES = {};
   var ZONE_OF = {};
   CENTRAL_YENAGOA.forEach(function (a) { MANUAL_FEES[a] = CENTRAL_FEE; ZONE_OF[a] = 'Central Yenagoa'; });
   INNER_YENAGOA.forEach(function (a) { MANUAL_FEES[a] = INNER_FEE; ZONE_OF[a] = 'Inner Yenagoa'; });
