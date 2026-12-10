@@ -316,7 +316,7 @@
   // Which patients have linked the Sentra-X app (so staff know who can share readings here).
   function loadLinks() {
     if (!S.ctx || !S.ctx.canOrg) return;
-    db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}; s.forEach(function (d) { var x = d.data(); m[x.eid] = (m[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
+    db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}; s.forEach(function (d) { var x = d.data(); if (x.status === 'approved') m[x.eid] = (m[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
   }
   function linkLine(e) {
     var n = S.linkN ? (S.linkN[e.id] || 0) : null, bits = [];
@@ -549,14 +549,20 @@
       '<div class="dnote"><small>Written at discharge' + (ep.dischargeDate ? ', ' + esc(ep.dischargeDate) : '') + '. Not the current condition.</small><div>' + V.noteHtml(ep.dischargeNote, l === 'danger' || l === 'watch' ? l : 'ok', esc) + '</div>' + ((l === 'danger' || l === 'watch') ? '<div class="nwarn">\u26A0 The patient is now at ' + l + ', so this note no longer matches their condition. Go by the current readings.</div>' : '') + '</div>', false);
     if (org) {
       if (S.labs.length) h += sec('labs', 'Home lab tests', '<span class="cnt">' + S.labs.length + '</span>', S.labs.map(labRow).join(''), true);
-      var lk = S.links.length;
-      h += sec('link', 'Patient, family and doctor', chipLv(lk ? 'ok' : 'watch', lk ? lk + ' linked' : 'Not linked'),
-        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span></div><p class="mut" style="margin:6px 0 0">Linked people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
+      var lk = S.links.filter(function (l) { return l.status === 'approved'; }).length, wn = S.links.length - lk;
+      var people = S.links.map(function (l) { var ok = l.status === 'approved'; return '<div class="row"><span><b>' + esc(l.patientName || 'No name given') + '</b><small>' + esc(l.email || 'No email on record') + (ok ? ' \u00B7 approved' : ' \u00B7 asking for access') + '</small></span><span>' + (ok ? '' : '<button type="button" data-ok="' + esc(l.uid) + '">Approve</button> ') + '<button type="button" data-no="' + esc(l.uid) + '">Remove</button></span></div>'; }).join('');
+      h += sec('link', 'Patient, family and doctor', chipLv(lk && !wn ? 'ok' : 'watch', wn ? wn + ' waiting for approval' : (lk ? lk + ' linked' : 'Not linked')),
+        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span></div>' + people + '<p class="mut" style="margin:6px 0 0">Approve only people you know. Approved people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
         '<label class="fl">Assigned doctor: email (a registered Sentra-X doctor) and phone for danger-sign alerts</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dr-em" type="email" placeholder="doctor@hospital.ng" value="' + esc(ep.doctorEmail || '') + '" style="flex:2;min-width:180px"><input id="dr-ph" type="tel" maxlength="30" placeholder="Doctor phone" value="' + esc(ep.doctorPhone || '') + '" style="flex:1;min-width:130px"><button class="ghost" id="dr-save" style="margin:4px 0">Save</button></div><p class="mut" style="margin:4px 0 0;font-size:12.5px">Only this doctor (and the organisation\'s registered contact if no doctor is set) is alerted about this patient. Nobody else in Sentra-X is.</p>', false);
     }
     h += sec('crit', 'How levels are worked out', '', CRITERIA, false, 'span2');
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
+    [].forEach.call(document.querySelectorAll('[data-ok],[data-no]'), function (b) { b.onclick = function () {
+      var yes = b.hasAttribute('data-ok'), uid = b.getAttribute(yes ? 'data-ok' : 'data-no'), ref = db.collection('careLinks').doc(ep.id + '_' + uid);
+      if (!window.confirm(yes ? 'Is this the patient or their family? They will see this care record.' : 'Remove this person\u2019s access?')) return;
+      (yes ? ref.update({ status: 'approved', approvedAt: Date.now() }) : ref.delete()).then(function () { loadLinks(); refresh(); }).catch(function () { alert('Could not save. Try again.'); });
+    }; });
     if ($('b-add')) $('b-add').onclick = visitForm;
     if ($('b-rev')) $('b-rev').onclick = function () { var nm = visitorName() || (S.u.email || ''); db.collection('careEpisodes').doc(ep.id).update({ reviewedAt: Date.now(), reviewedBy: nm }).then(function () { refresh(); }).catch(function () { alert('Could not save. Try again.'); }); };
     if ($('b-lab')) $('b-lab').onclick = labForm;

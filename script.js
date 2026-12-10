@@ -2567,11 +2567,11 @@ async function triggerSOS() {
           phone = '';
           if (!email) { try { sosTracker.record({ name: cg.name, httpOk: false }); } catch (_e) { /* status display only */ } return; }   // phone-only caregiver beyond the allowance: shown as not reached
         }
-        sxWorkerFetch(SOS_SMS_WORKER_URL, {
+        sxIdToken().then(function (idToken) { return sxWorkerFetch(SOS_SMS_WORKER_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Sentra-Secret': SOS_WORKER_SHARED_SECRET },
-          body: JSON.stringify({ phone: phone, email: email, name: name, message: caregiverMsgPlain, uid: (typeof firebase !== 'undefined' && firebase.auth().currentUser) ? firebase.auth().currentUser.uid : '' })
-        }).then(function (res) {
+          body: JSON.stringify({ idToken: idToken, phone: phone, email: email, name: name, message: caregiverMsgPlain, uid: (typeof firebase !== 'undefined' && firebase.auth().currentUser) ? firebase.auth().currentUser.uid : '' })
+        }); }).then(function (res) {
           // A response coming back at all doesn't mean the alert actually went
           // out — the worker can return 200 while one or both channels failed
           // server-side (bad API key, provider rejected the address, etc.).
@@ -2616,11 +2616,11 @@ async function triggerSOS() {
       // caregiver loop above so it can never affect caregiver delivery even
       // if this call fails.
       if (notifyStateLine && (BAYELSA_EMERGENCY_PHONE || BAYELSA_EMERGENCY_EMAIL)) {
-        sxWorkerFetch(SOS_SMS_WORKER_URL, {
+        sxIdToken().then(function (idToken) { return sxWorkerFetch(SOS_SMS_WORKER_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Sentra-Secret': SOS_WORKER_SHARED_SECRET },
-          body: JSON.stringify({ phone: normalizeNigerianPhone(BAYELSA_EMERGENCY_PHONE), email: BAYELSA_EMERGENCY_EMAIL, name: name, message: stateMsg })
-        }).then(function (res) {
+          body: JSON.stringify({ idToken: idToken, phone: normalizeNigerianPhone(BAYELSA_EMERGENCY_PHONE), email: BAYELSA_EMERGENCY_EMAIL, name: name, message: stateMsg })
+        }); }).then(function (res) {
           // Same response-body check as the caregiver loop above — a 200
           // here doesn't guarantee delivery, and a rejected SMS to the
           // state line should be visible, not silently swallowed.
@@ -4016,6 +4016,12 @@ const SX_POLICY_VERSION = '2026-11-18';
 // Sends the user's Firebase ID token inside the JSON body so a Worker can verify
 // who is calling. It is added only when a token is available within 1.5 s, so an
 // SOS is never held up for long, and the request is otherwise unchanged.
+// Who is asking, for the server's SOS text limit. Never delays an alert by more than 2.5 seconds.
+function sxIdToken() {
+  var u = typeof firebase !== 'undefined' && firebase.auth().currentUser;
+  if (!u) return Promise.resolve('');
+  return Promise.race([u.getIdToken().catch(function () { return ''; }), new Promise(function (r) { setTimeout(function () { r(''); }, 2500); })]);
+}
 function sxWorkerFetch(url, opts) {
   let user = null;
   try { user = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) || null; } catch (_e) { user = null; }

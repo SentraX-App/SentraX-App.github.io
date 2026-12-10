@@ -39,7 +39,7 @@
     // Called after the app saves readings: refreshes only the teams where sharing is already on.
     push: function (db, uid, vitals) {
       return db.collection('careLinks').where('uid', '==', uid).get().then(function (s) {
-        return Promise.all(s.docs.map(function (d) {
+        return Promise.all(s.docs.filter(function (d) { return d.data().status === 'approved'; }).map(function (d) {
           var eid = d.data().eid;
           return ref(db, eid, uid).get().then(function (x) { return x.exists ? write(db, eid, uid, vitals) : null; }).catch(function () { /* ended care or offline */ });
         }));

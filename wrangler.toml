@@ -1,12 +1,10 @@
-name = "sentrax-app-github-io"
-main = "src/worker.js"
-compatibility_date = "2026-08-07"
-compatibility_flags = ["nodejs_compat"]
-
-[assets]
-directory = "./"
-binding = "ASSETS"
-# The Worker runs first for these paths so that partners.sentra-x.app and care.sentra-x.app can each show
-# their own front page, and so a page that belongs to the other address is redirected to it
-# (see src/worker.js). Every other path is still served straight from the static files.
-run_worker_first = ["/", "/portal", "/register", "/care", "/care.html", "/partner.html", "/b2b.html", "/partner", "/b2b", "/api/paystack/verify"]
+name = "sentrax-sos-sms"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+keep_vars = true
+workers_dev = true
+[observability]
+enabled = true
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "dd0767f67ae944b69f0665dfa56406af"

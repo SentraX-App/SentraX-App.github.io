@@ -37,6 +37,7 @@
   .meds { margin:8px 0 0; padding:0; list-style:none; font-size:14px; } .meds li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
   details summary { cursor:pointer; color:var(--blue2); font-weight:700; font-size:14px; margin-top:8px; }
   .partners { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .partners:empty { display:none; } .msg:empty { min-height:0; margin:0; } .pchip { display:inline-flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:13px; } .pchip button { min-height:28px; padding:2px 10px; font-size:12px; border-radius:999px; }
+  details summary:focus, details summary:focus-visible { outline:none; } details summary { -webkit-tap-highlight-color:transparent; }
   .cacts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .cacts a { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:8px 16px; border-radius:12px; font-weight:700; text-decoration:none; font-size:14.5px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); background:rgba(59,130,246,.1); } .cacts a.pri { background:linear-gradient(135deg,#34d399,#059669); border-color:transparent; color:#fff; } .cacts a.wa { border-color:rgba(52,211,153,.45); color:#6ee7b7; background:rgba(16,185,129,.1); }
   .alert.good { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.5); color:#a7f3d0; }
   .empty { text-align:center; padding:22px 10px; color:var(--mut); font-size:14px; }
@@ -59,7 +60,8 @@
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
       <div id="allow"></div>
-      <div id="eps"></div><div id="epview"></div>
+      <div id="waiting"></div>
+    <div id="eps"></div><div id="epview"></div>
     </section>
 
     <div class="card">
@@ -143,8 +145,9 @@
     Promise.all([db.collection('careCodes').doc(c).get().catch(function () { return null; }), db.collection('partnerCodes').doc(c).get().catch(function () { return null; })]).then(function (r) {
       var cc = r[0] && r[0].exists ? r[0].data() : null, pc = r[1] && r[1].exists ? r[1].data() : null;
       if (cc) {
-        return db.collection('careLinks').doc(cc.eid + '_' + U.uid).set({ uid: U.uid, eid: cc.eid, epOrgId: cc.epOrgId, orgName: cc.orgName, patientName: $('lname').value.trim().slice(0, 80), code: c, at: Date.now() })
-          .then(function () { say('link-msg', 'Linked with ' + cc.orgName + ' for home care.', true); $('code').value = ''; loadEps(); });
+        var ref = db.collection('careLinks').doc(cc.eid + '_' + U.uid);
+        return ref.get().then(function (d) { return d.exists; }, function () { return false; }).then(function (had) { return had ? null : ref.set({ uid: U.uid, eid: cc.eid, epOrgId: cc.epOrgId, orgName: cc.orgName, patientName: $('lname').value.trim().slice(0, 80), code: c, at: Date.now(), status: 'pending', email: U.email || '' })
+          .then(function () { say('link-msg', had ? 'You already sent this request to ' + cc.orgName + '.' : 'Request sent to ' + cc.orgName + '. You will see the record once they approve you.', true); $('code').value = ''; loadEps(); }); });
       }
       if (pc) {
         return db.collection('partnerLinks').doc(pc.orgId + '_' + U.uid).set({ uid: U.uid, orgId: pc.orgId, orgName: pc.orgName, type: pc.type, code: c, at: Date.now() })
@@ -179,7 +182,10 @@
   /* ---------- home care ---------- */
   function loadEps() {
     db.collection('careLinks').where('uid', '==', U.uid).get().then(function (s) {
-      var links = s.docs.map(function (d) { return d.data(); }); EPS_N = links.length;
+      var all = s.docs.map(function (d) { return d.data(); }), links = all.filter(function (l) { return l.status === 'approved'; }); EPS_N = links.length;
+      var wait = all.filter(function (l) { return l.status !== 'approved'; });
+      $('waiting').innerHTML = wait.map(function (l) { return '<div class="card"><b>Waiting for ' + esc(l.orgName) + ' to approve you</b><p class="mut">Ask your care team to tap Approve. You cannot see any record until then.</p><button type="button" class="quiet" data-cancel="' + esc(l.eid) + '">Cancel request</button></div>'; }).join('');
+      [].forEach.call(document.querySelectorAll('[data-cancel]'), function (b) { b.onclick = function () { db.collection('careLinks').doc(b.getAttribute('data-cancel') + '_' + U.uid).delete().then(loadEps); }; });
       if (!links.length) { $('eps').innerHTML = '<div class="card"><div class="empty">No home care linked yet.<br>When your nurse or clinic starts home care after you leave hospital, they give you a care code. Enter it under Add a code below.</div></div>'; $('epview').innerHTML = ''; $('home-dot').hidden = true; return; }
       return Promise.all(links.map(function (l) { return db.collection('careEpisodes').doc(l.eid).get().then(function (d) { return d.exists ? Object.assign({ id: d.id, link: l }, d.data()) : null; }).catch(function () { return null; }); })).then(function (eps) {
         eps = eps.filter(Boolean);
