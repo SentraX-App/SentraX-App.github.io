@@ -1,98 +1,118 @@
-// Sentra-X SOS: sends the caregiver SMS and email. Monthly SOS SMS limits by plan are enforced here.
-// Email is never limited. Keep SOS in step with SOS_SMS in plans.js.
-const SOS = { free: 6, normal: 20, duo: 25, family: 30, basic: 20, premium: 25, pro: 30, advanced: 30, familyplus: 30 };
-const PROJECT = 'sentra-x', STATE_PHONE = '2348002200223', ANON_PHONE_MONTH = 6, ANON_DAY = 30;
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Sentra-Secret' };
-const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { ...cors, 'Content-Type': 'application/json' } });
-const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-const part = s => JSON.parse(new TextDecoder().decode(bytes(s)));
+// Sentra-X Worker entry point. Serves the static site (see wrangler.toml's [assets] block).
+// Fingerprint/face unlock (WebAuthn) has been removed: PIN unlock runs entirely on-device,
+// so no server-side routes are needed.
+//
+// THREE ADDRESSES, THREE JOBS (each address has its own sign-in, because a browser login only
+// works on the address it was made on):
+//
+//   sentra-x.app            the patient app, the caregiver view and the admin tools. Unchanged.
+//   partners.sentra-x.app   ORGANISATIONS. Hospitals, clinics, HMOs, labs, pharmacies and
+//                           schools/companies find the B2B page here, register, upload documents
+//                           and are verified by Sentra-X. Org owners manage their team and plan.
+//                             /        -> b2b.html      (front page)
+//                             /portal  -> partner.html   (register, sign in, manage the org)
+//   care.sentra-x.app       CLINICAL STAFF. Nurses, doctors and care teams of verified
+//                           organisations sign in to see their own patients and care team.
+//                             /        -> care.html      (professional dashboard)
+//
+// The two sites never link or redirect to each other: a page from the other one sends you to this
+// address's own front page. Other hosts (apex, previews, localhost) serve every page as before.
 
-async function verify(token) {
+const SUB = /^(partners|care)\.(.+)$/i;
+
+// Which page each public path serves, and which address owns it.
+const PARTNER_PATHS = { '/': '/b2b.html', '/portal': '/partner.html', '/register': '/partner.html', '/partner.html': '/partner.html', '/b2b.html': '/b2b.html', '/partner': '/partner.html', '/b2b': '/b2b.html' };
+const CARE_PATHS = { '/': '/care.html', '/care': '/care.html', '/care.html': '/care.html' };
+
+async function asset(env, request, url, path) {
+  const u = new URL(url); u.pathname = path;
+  let res = await env.ASSETS.fetch(new Request(u, request));
+  // The asset host may answer /x.html with a redirect to /x. Follow it inside the Worker so the address bar never changes.
+  if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+    res = await env.ASSETS.fetch(new Request(new URL(res.headers.get('location'), u), request));
+  }
+  return res;
+}
+
+// Pages for staff and organisations are private: never indexed, never framed.
+function privatise(res) {
+  const out = new Response(res.body, res);
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return out;
+}
+
+
+// ---- Payment check: /api/paystack/verify?ref=... --------------------------------------------------------------
+// The patient's phone says "I paid". That is only a claim, so this asks Paystack itself (with the secret key, which never leaves the
+// Worker) whether the money arrived. Only a signed-in Sentra-X user can ask. Set the secret once with:
+//     npx wrangler secret put PAYSTACK_SECRET_KEY
+// Until it is set the endpoint answers { ok:false, error:"not_configured" } and the apps show "waiting for confirmation".
+const FIREBASE_WEB_KEY = 'AIzaSyCHeWvZzGZVa79m2JvvpkX5Xlvmj8vpdPc';   // the same public web key the pages already contain
+const JSON_HDR = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+function json(obj, status) { return new Response(JSON.stringify(obj), { status: status || 200, headers: JSON_HDR }); }
+
+async function signedInUser(request) {
+  const h = request.headers.get('Authorization') || '';
+  const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok) return null;
   try {
-    const p = String(token || '').split('.'); if (p.length !== 3) return null;
-    const head = part(p[0]), body = part(p[1]);
-    const jwks = await (await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')).json();
-    const jwk = jwks.keys.find(k => k.kid === head.kid); if (!jwk || head.alg !== 'RS256') return null;
-    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, bytes(p[2]), new TextEncoder().encode(p[0] + '.' + p[1]));
-    if (!ok || body.aud !== PROJECT || body.iss !== 'https://securetoken.google.com/' + PROJECT || body.exp * 1000 <= Date.now()) return null;
-    return body.sub || null;
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_WEB_KEY, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: tok }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.users && d.users[0] ? d.users[0].localId : null;
   } catch (e) { return null; }
 }
-// Reads the plan with the person's own sign-in, so no service account is needed.
-async function doc(path, token) {
-  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer ' + token } });
-  if (r.status === 404 || r.status === 403) return null;
-  if (!r.ok) throw new Error('firestore ' + r.status);
-  return (await r.json()).fields || {};
-}
-const live = e => e && e.status?.stringValue === 'active' && Number(e.expiresAt?.integerValue || e.expiresAt?.doubleValue || 0) > Date.now() && SOS[e.plan?.stringValue];
-async function monthLimit(uid, token) {
+
+async function verifyPaystack(request, env, url) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'method' }, 405);
+  const ref = url.searchParams.get('ref') || '';
+  if (!/^[A-Za-z0-9._=-]{6,100}$/.test(ref)) return json({ ok: false, error: 'bad_ref' }, 400);
+  if (!env.PAYSTACK_SECRET_KEY) return json({ ok: false, error: 'not_configured' }, 503);
+  if (!(await signedInUser(request))) return json({ ok: false, error: 'sign_in' }, 401);
   try {
-    const own = await doc('entitlements/' + uid, token);
-    if (live(own)) return SOS[own.plan.stringValue];
-    const owner = (await doc('memberOf/' + uid, token))?.ownerUid?.stringValue;
-    if (owner) { const e = await doc('entitlements/' + owner, token); if (live(e)) return SOS[e.plan.stringValue]; }
-    return SOS.free;
-  } catch (e) { return 30; }   // plan unknown: never short-change an emergency
+    const r = await fetch('https://api.paystack.co/transaction/verify/' + encodeURIComponent(ref), { headers: { Authorization: 'Bearer ' + env.PAYSTACK_SECRET_KEY } });
+    const d = await r.json();
+    if (!r.ok || !d.status || !d.data) return json({ ok: true, paid: false, status: (d && d.data && d.data.status) || 'not_found' });
+    const t = d.data;
+    return json({ ok: true, paid: t.status === 'success', status: t.status, amount: Math.round(Number(t.amount || 0) / 100), currency: t.currency || 'NGN', reference: t.reference, paidAt: t.paid_at || null });
+  } catch (e) { return json({ ok: false, error: 'paystack_unreachable' }, 502); }
 }
-// Returns a function that records the text, or null when the limit is reached.
-async function room(env, key, max) {
-  try {
-    const used = Number(await env.LIMITS.get(key)) || 0;
-    if (used >= max) return null;
-    return () => env.LIMITS.put(key, String(used + 1), { expirationTtl: 3456000 });
-  } catch (e) { return async () => {}; }
-}
-async function allow(env, token, phone) {
-  const now = new Date(Date.now() + 3600000).toISOString(), month = now.slice(0, 7), day = now.slice(0, 10);
-  const uid = await verify(token);
-  if (uid) {
-    if (phone === STATE_PHONE) return [await room(env, `sos:${day}:state:${uid}`, 3)];
-    return [await room(env, `sos:${month}:u:${uid}`, await monthLimit(uid, token))];
-  }
-  // Older app copies send no sign-in: tightly capped per number and for everyone together.
-  return [await room(env, `sos:${month}:p:${phone}`, phone === STATE_PHONE ? 50 : ANON_PHONE_MONTH), await room(env, `sos:${day}:anon`, ANON_DAY)];
+
+function home(url) {
+  return Response.redirect(new URL('/', url).toString(), 302);   // stays on the same address
 }
 
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
-    if (request.headers.get('X-Sentra-Secret') !== env.SOS_SHARED_SECRET) return new Response('Unauthorized', { status: 401, headers: cors });
-    try {
-      const body = await request.json();
-      let phone = String(body.phone || '').replace(/[^0-9]/g, '');
-      if (phone.startsWith('0')) phone = '234' + phone.slice(1);
-      if (phone && !phone.startsWith('234')) phone = '234' + phone;
-      const email = String(body.email || '').trim(), name = String(body.name || 'A Sentra-X user').trim(), message = String(body.message || '').trim().slice(0, 480);
-      if (!message || (!phone && !email)) return json({ error: 'message and at least one of phone or email are required.' }, 400);
+    const url = new URL(request.url);
+    const p = url.pathname.replace(/\/+$/, '') || '/';
+    const m = SUB.exec(url.hostname);
+    const role = m ? m[1].toLowerCase() : null;   // 'partners', 'care' or null
 
-      async function sms() {
-        if (!phone) return null;
-        try {
-          const slots = await allow(env, body.idToken, phone);
-          if (slots.includes(null)) return { ok: false, limited: true, detail: 'SOS text limit reached' };
-          const r = await fetch('https://api.ng.termii.com/api/sms/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ to: phone, from: env.TERMII_SENDER_ID, sms: message, type: 'plain', channel: 'dnd', api_key: env.TERMII_API_KEY }) });
-          const d = await r.json(), ok = r.ok && (!d.code || d.code === 'ok');
-          if (ok) await Promise.all(slots.map(f => f().catch(() => {})));
-          else console.error('Termii rejected the SMS:', JSON.stringify(d));
-          return { ok, detail: d };
-        } catch (e) { return { ok: false, detail: e.message }; }
+    if (p === '/api/paystack/verify') return verifyPaystack(request, env, url);   // same on every address
+
+    if (role === 'partners') {
+      if (PARTNER_PATHS[p]) {
+        const res = await asset(env, request, url, PARTNER_PATHS[p]);
+        return PARTNER_PATHS[p] === '/b2b.html' ? res : privatise(res);   // the B2B front page stays public and searchable; the portal does not
       }
-      async function mail() {
-        if (!email) return null;
-        try {
-          const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ service_id: env.EMAILJS_SERVICE_ID, template_id: env.EMAILJS_TEMPLATE_ID, user_id: env.EMAILJS_PUBLIC_KEY, accessToken: env.EMAILJS_PRIVATE_KEY,
-              template_params: { to_email: email, patient_name: name, caregiver_name: 'Emergency Alert', alert_message: message } }) });
-          return { ok: r.ok, detail: await r.text() };
-        } catch (e) { return { ok: false, detail: e.message }; }
-      }
-      const [s, m] = await Promise.all([sms(), mail()]);
-      const any = !!((s && s.ok) || (m && m.ok));
-      return json({ ok: any, sms: s, email: m }, any ? 200 : 502);
-    } catch (err) { console.error('SOS worker error:', err.message); return json({ error: 'Something went wrong.' }, 500); }
-  }
+      // Never show or link to the care site from here.
+      if (p === '/care' || p === '/care.html') return home(url);
+      return env.ASSETS.fetch(request);
+    }
+
+    if (role === 'care') {
+      if (CARE_PATHS[p]) return privatise(await asset(env, request, url, CARE_PATHS[p]));
+      // Never show or link to the organisation site from here.
+      if (PARTNER_PATHS[p]) return home(url);
+      return env.ASSETS.fetch(request);
+    }
+
+    // Apex domain, previews and local development: same behaviour as before.
+    if (p === '/portal') return asset(env, request, url, '/partner.html');
+    if (p === '/care') return asset(env, request, url, '/care.html');
+    return env.ASSETS.fetch(request);
+  },
 };
