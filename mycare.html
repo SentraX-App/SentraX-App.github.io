@@ -65,12 +65,12 @@
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><a href="pharmacy.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Find a pharmacy</button></a><a href="labs.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Book a lab test</button></a></div>
     </div>
 
-    <div class="card">
-      <h3>Hospitals &amp; clinics</h3>
-      <p class="mut" style="margin:0 0 6px">Verified hospitals and clinics on Sentra-X. Search by name, state or town, for example Yenagoa or Bayelsa. Linking with one needs the code they give you above.</p>
+    <details class="card" id="facd">
+      <summary style="cursor:pointer;font-size:17px;font-weight:800">Hospitals &amp; clinics <span id="facn" class="mut" style="font-weight:400;font-size:14px"></span></summary>
+      <p class="mut" style="margin:8px 0 6px">Verified hospitals and clinics on Sentra-X. Search by name, state or town, for example Yenagoa or Bayelsa. Linking with one needs the code they give you above.</p>
       <input id="fq" placeholder="Search by name, state or town" autocomplete="off" aria-label="Search hospitals and clinics">
       <div id="fac"><p class="mut">Loading&hellip;</p></div>
-    </div>
+    </details>
 
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
@@ -114,12 +114,13 @@
   function mapLink(f) { var a = String(f.address || ''), st = f.state && a.toLowerCase().indexOf(String(f.state).toLowerCase()) < 0 ? f.state : ''; return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([f.name, a, st].filter(Boolean).join(', ')); }
   function facHits(hay, q) { var t = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w && w !== 'state'; }); hay = String(hay).toLowerCase().replace(/[^a-z0-9 ]+/g, ' '); return t.every(function (w) { return hay.indexOf(w) > -1; }); }
   function drawFac() {
+    if ($('facn')) $('facn').textContent = FAC.length ? '(' + FAC.length + ')' : '';
     var q = $('fq').value.trim(), rows = FAC.filter(function (f) { return !q || facHits(f.name + ' ' + f.state + ' ' + f.address + ' ' + (TYPES[f.type] || ''), q); })
       .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     $('fac').innerHTML = rows.length ? rows.map(function (f) {
-      return '<div class="card" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>' + esc(f.name) + '</h3><span class="chip">' + esc(TYPES[f.type] || 'Facility') + '</span></div>' +
+      return '<details class="card" style="margin:8px 0"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center;list-style:none"><span><b>' + esc(f.name) + '</b><br><small class="mut">' + esc(f.state || '') + '</small></span><span class="chip">' + esc(TYPES[f.type] || 'Facility') + '</span></summary>' +
         '<p class="mut" style="margin:2px 0">' + esc([f.address, f.state].filter(Boolean).join(', ')) + (f.hours ? '<br>' + esc(f.hours) : '') + '</p>' +
-        '<div class="cacts">' + (f.phone ? '<a class="pri" href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">Call ' + esc(f.phone) + '</a>' : '') + (waNum(f.phone) ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + waNum(f.phone) + '">WhatsApp</a>' : '') + (f.address || f.state ? '<a target="_blank" rel="noopener" href="' + esc(mapLink(f)) + '">Directions</a>' : '') + '</div></div>';
+        '<div class="cacts">' + (f.phone ? '<a class="pri" href="tel:' + esc(f.phone.replace(/[^0-9+]/g, '')) + '">Call ' + esc(f.phone) + '</a>' : '') + (waNum(f.phone) ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + waNum(f.phone) + '">WhatsApp</a>' : '') + (f.address || f.state ? '<a target="_blank" rel="noopener" href="' + esc(mapLink(f)) + '">Directions</a>' : '') + '</div></details>';
     }).join('') : '<p class="mut">' + (FAC.length ? 'No hospital or clinic matches your search.' : 'No hospitals or clinics are listed yet.') + '</p>';
   }
   function loadFacilities() {
@@ -177,7 +178,7 @@
         eps = eps.filter(Boolean);
         var worst = eps.some(function (e) { return e.status !== 'closed' && e.alert === 'danger'; }) ? 'danger' : (eps.some(function (e) { return e.status !== 'closed' && e.alert === 'watch'; }) ? 'watch' : '');
         $('home-dot').hidden = !worst || eps.length < 2; $('home-dot').className = 'chip ' + (worst === 'watch' ? 'watch' : 'danger'); $('home-dot').textContent = worst === 'watch' ? 'Keep watching' : 'Needs attention';
-        $('eps').innerHTML = eps.map(function (e) { var a = e.status === 'closed' ? '' : (e.alert || 'ok'); return '<div class="card" style="cursor:pointer" data-open="' + e.id + '" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(e.link.patientName || e.patientName) + '</h3><span class="chip ' + a + '">' + (e.status === 'closed' ? 'Ended' : (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track'))) + '</span></div><div class="mut">' + esc(e.orgName) + (e.condition ? ' \u00B7 ' + esc(e.condition) : '') + '<br>Last reading: ' + V.ago(e.lastVitalsAt) + '</div></div>'; }).join('');
+        $('eps').innerHTML = '<details class="card" id="epsd" open><summary style="cursor:pointer;font-size:17px;font-weight:800">Linked home care (' + eps.length + ')</summary>' + eps.map(function (e) { var a = e.status === 'closed' ? '' : (e.alert || 'ok'); return '<div class="card" style="cursor:pointer" data-open="' + e.id + '" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(e.link.patientName || e.patientName) + '</h3><span class="chip ' + a + '">' + (e.status === 'closed' ? 'Ended' : (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track'))) + '</span></div><div class="mut">' + esc(e.orgName) + (e.condition ? ' \u00B7 ' + esc(e.condition) : '') + '<br>Last reading: ' + V.ago(e.lastVitalsAt) + '</div></div>'; }).join('') + '</details>';
         if (eps.length === 1) $('eps').innerHTML = '';   // one care team: its full view is already open below, so do not show it twice
         [].forEach.call(document.querySelectorAll('[data-open]'), function (c) { c.onclick = function () { openEp(eps.filter(function (e) { return e.id === c.getAttribute('data-open'); })[0]); }; });
         if (eps.length === 1 && !OPEN) openEp(eps[0]);

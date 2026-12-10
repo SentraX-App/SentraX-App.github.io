@@ -229,6 +229,34 @@
       });
     });
   }
+  // PAY FIRST: the patient pays for the medicine (and delivery, if it is coming to them) when they order, exactly like a lab test.
+  // The order is then created already paid, and for a delivery the delivery is created in the same save.
+  //   a = { order: {patientUid, orgId, orgName, medName, note, patientName, phone, qty, [fulfilment, dropAddress, area, logisticsOrgId, logisticsName, deliveryFee]}, drugTotal, pharmacy: {address, state, phone} }
+  function payNewOrder(db, user, a, email, onPaid) {
+    var x = a.order, fee = x.fulfilment === 'delivery' ? (Number(x.deliveryFee) || 0) : 0, total = (Number(a.drugTotal) || 0) + fee, ref = newRef('SXP', user.uid);
+    return pay({ amount: total, email: email, ref: ref, fields: [
+      { display_name: 'Pharmacy', variable_name: 'pharmacy', value: x.orgName || '' },
+      { display_name: 'Medicine', variable_name: 'medicine', value: (x.medName || '') + (x.qty > 1 ? ' x' + x.qty : '') },
+      { display_name: 'Medicines', variable_name: 'medicines', value: String(a.drugTotal) },
+      { display_name: 'Delivery', variable_name: 'delivery', value: String(fee) },
+      { display_name: 'Sentra-X ID', variable_name: 'uid', value: user.uid }
+    ] }).then(function (r) { if (onPaid) { try { onPaid(); } catch (e) { /* page error must not lose the payment */ } } return saveNew(db, user, a, r.reference, total); });
+  }
+  function saveNew(db, user, a, ref, total) {
+    var id = db.collection('refillRequests').doc().id, now = Date.now(), ph = a.pharmacy || {};
+    var order = Object.assign({}, a.order, { status: 'new', at: now, drugTotal: a.drugTotal, payStatus: 'paid', payRef: ref, paidAt: now, paidTotal: total });
+    var doc = order.fulfilment === 'delivery' ? deliveryDoc({ kind: 'pharmacy', refId: id, uid: user.uid, customerName: order.patientName, phone: order.phone, dropAddress: order.dropAddress, area: order.area,
+      pickupOrgId: order.orgId, pickupName: order.orgName, pickupAddress: [ph.address, ph.state].filter(Boolean).join(', '), pickupPhone: ph.phone || '',
+      logisticsOrgId: order.logisticsOrgId, logisticsName: order.logisticsName, fee: order.deliveryFee, itemNote: 'Medicine pack', payRef: ref, paidAt: now }) : null;
+    var job = { t: 'neworder', id: id, order: order, doc: doc, n: 0 };
+    return commitNew(db, job).then(function () { return { reference: ref, saved: true, id: id }; }).catch(function () {
+      try { var q = JSON.parse(localStorage.getItem('sx_pay_pending') || '[]'); q.push(job); localStorage.setItem('sx_pay_pending', JSON.stringify(q.slice(-10))); } catch (e) { /* storage blocked */ }
+      return { reference: ref, saved: false, id: id };
+    });
+  }
+  function commitNew(db, j) {
+    var b = db.batch(); b.set(db.collection('refillRequests').doc(j.id), j.order); if (j.doc) b.set(db.collection('deliveries').doc(j.doc.payRef), j.doc); return b.commit();
+  }
   // Sends again anything that was paid but could not be saved. Called by each page when it opens.
   function retryPending(db, uid) {
     var q = []; try { q = JSON.parse(localStorage.getItem('sx_pay_pending') || '[]'); } catch (e) { q = []; }
@@ -237,7 +265,8 @@
     return q.reduce(function (p, j) {
       return p.then(function () {
         var go;
-        if (j.t === 'delivery') { if (j.doc.patientUid !== uid) { keep.push(j); return; } go = db.collection('deliveries').doc(j.doc.payRef).set(j.doc); }
+        if (j.t === 'neworder') { if (j.order.patientUid !== uid) { keep.push(j); return; } go = commitNew(db, j); }
+        else if (j.t === 'delivery') { if (j.doc.patientUid !== uid) { keep.push(j); return; } go = db.collection('deliveries').doc(j.doc.payRef).set(j.doc); }
         else { if (j.doc && j.doc.patientUid !== uid) { keep.push(j); return; }
           var b = db.batch(); b.update(db.collection('refillRequests').doc(j.id), j.upd); if (j.doc) b.set(db.collection('deliveries').doc(j.doc.payRef), j.doc); go = b.commit(); }
         return go.then(function () { done++; }).catch(function (e) { j.n = (j.n || 0) + 1; if (!(e && e.code === 'permission-denied' && j.n > 2)) keep.push(j); });
@@ -268,31 +297,33 @@
   //   o = refillRequests data, d = its delivery (or null).
   function pharmacyProgress(o, d) {
     var home = o.fulfilment === 'delivery', paid = o.payStatus === 'paid', priced = Number(o.drugTotal) > 0, st = o.status, ds = d ? d.status : '';
+    var tot = (Number(o.drugTotal) || 0) + (home ? Number(o.deliveryFee) || 0 : 0), pre = paid && o.at && o.paidAt && Math.abs(o.paidAt - o.at) < 1800000;   // paid when ordering (the normal way now)
     if (st === 'cancelled') return { say: 'This order was cancelled.', tone: 'r', html: '' };
-    if (st === 'unavailable') return { say: 'The pharmacy does not have this right now. Please call them or try another pharmacy.', tone: 'r', html: '' };
-    var confirmed = st === 'ready' || st === 'collected' || paid;
-    var steps = [['Order sent', '', 'done']];
-    steps.push(['Pharmacy confirmed', confirmed && priced ? 'Total ' + naira(Number(o.drugTotal) + (home ? Number(o.deliveryFee) || 0 : 0)) : '', confirmed ? 'done' : 'now']);
-    var payState = paid ? 'done' : (confirmed && priced ? 'now' : '');
-    steps.push([paid ? 'Payment received' : 'Payment', paid ? naira(o.paidTotal || (Number(o.drugTotal) + (Number(o.deliveryFee) || 0))) + ' \u00B7 ' + (o.payRef || '') : '', payState || 'todo']);
+    if (st === 'unavailable') return { say: paid ? 'The pharmacy does not have this right now. Sentra-X will refund your payment.' : 'The pharmacy does not have this right now. Please call them or try another pharmacy.', tone: 'r', html: '' };
+    var confirmed = st === 'ready' || st === 'collected' || (paid && !pre);
+    var payStep = [paid ? 'Payment received' : 'Payment', paid ? naira(o.paidTotal || tot) + ' \u00B7 ' + (o.payRef || '') : '', paid ? 'done' : (confirmed && priced ? 'now' : 'todo')];
+    var steps = pre ? [payStep, ['Pharmacy confirmed', '', confirmed ? 'done' : 'now']] : [['Order sent', '', 'done'], ['Pharmacy confirmed', confirmed && priced ? 'Total ' + naira(tot) : '', confirmed ? 'done' : 'now'], payStep];
     if (home) {
       var way = ds === 'on_the_way' || ds === 'delivered', arrived = ds === 'delivered';
-      steps.push(['On its way', ds === 'assigned' ? 'Rider assigned: ' + (d.riderName || '') : (ds === 'on_the_way' ? (d.riderName ? 'Rider: ' + d.riderName : '') : ''), way ? 'done' : (paid ? 'now' : 'todo')]);
+      steps.push(['On its way', ds === 'assigned' ? 'Rider assigned: ' + (d.riderName || '') : (ds === 'on_the_way' ? (d.riderName ? 'Rider: ' + d.riderName : '') : ''), way ? 'done' : (paid && confirmed ? 'now' : 'todo')]);
       steps.push(['Arrived', '', arrived ? 'done' : (way ? 'now' : 'todo')]);
-      if (ds === 'failed') steps[3] = ['Delivery problem', 'The delivery company will call you', 'bad'];
+      if (ds === 'failed') steps[steps.length - 2] = ['Delivery problem', 'The delivery company will call you', 'bad'];
     } else if (paid) {
-      steps.push(['Ready to collect at the pharmacy', '', st === 'collected' ? 'done' : 'now']);
+      steps.push(['Ready to collect at the pharmacy', '', st === 'collected' ? 'done' : (confirmed ? 'now' : 'todo')]);
     }
     var say, tone = '';
-    if (st === 'new') say = 'Your order was sent. Waiting for the pharmacy to confirm.', tone = '';
+    if (pre && st === 'new') say = 'Payment received. Waiting for the pharmacy to confirm.', tone = 'g';
+    else if (pre && st === 'seen') say = 'Payment received. The pharmacist is preparing your order.', tone = 'g';
+    else if (st === 'new') say = 'Your order was sent. Waiting for the pharmacy to confirm.';
     else if (st === 'seen') say = 'The pharmacist is checking your order.';
-    else if (!paid && st === 'ready' && priced) say = 'Confirmed by the pharmacy. Pay ' + naira(Number(o.drugTotal) + (home ? Number(o.deliveryFee) || 0 : 0)) + (home ? ' and we will send it to you.' : ' now, or pay when you collect.'), tone = 'a';
+    else if (!paid && st === 'ready' && priced) say = 'Confirmed by the pharmacy. Pay ' + naira(tot) + (home ? ' and we will send it to you.' : ' now, or pay when you collect.'), tone = 'a';
     else if (!paid && st === 'ready') say = home ? 'The pharmacy is confirming your price. This takes a moment.' : 'Ready for pickup. You pay the pharmacy when you collect.', tone = home ? '' : 'g';
     else if (paid && home && ds === 'delivered') say = 'Your medicine has arrived. Take care.', tone = 'g';
     else if (paid && home && ds === 'on_the_way') say = 'Your medicine is on its way.', tone = 'g';
     else if (paid && home && ds === 'assigned') say = (d.riderName || 'A rider') + ' is going to collect your medicine from the pharmacy.', tone = 'g';
     else if (paid && home && ds === 'failed') say = 'The delivery could not be completed. The delivery company will call you.', tone = 'r';
     else if (paid && home) say = 'Payment received. We are getting a rider for you.', tone = 'g';
+    else if (paid && st === 'collected') say = 'Collected. Thank you.', tone = 'g';
     else if (paid) say = 'Payment received. Your medicine is ready at the pharmacy.', tone = 'g';
     else if (st === 'collected') say = 'Collected. Thank you.', tone = 'g';
     else say = '';
@@ -330,7 +361,7 @@
   window.SXDelivery = {
     AREAS: AREAS, MANUAL_ID: MANUAL_ID, MANUAL_FEES: MANUAL_FEES, KIND_LABEL: KIND_LABEL, naira: naira, esc: esc, newRef: newRef, injectCss: injectCss,
     loadCompanies: loadCompanies, optionsFor: optionsFor, mountPicker: mountPicker,
-    pay: pay, payError: payError, payPharmacyOrder: payPharmacyOrder, dispatch: dispatch, retryPending: retryPending,
+    pay: pay, payError: payError, payPharmacyOrder: payPharmacyOrder, payNewOrder: payNewOrder, dispatch: dispatch, retryPending: retryPending,
     watchMine: watchMine, confirmArrived: confirmArrived, pharmacyProgress: pharmacyProgress, deliveryProgress: deliveryProgress,
     sayHtml: sayHtml, riderHtml: riderHtml, renderList: renderList
   };

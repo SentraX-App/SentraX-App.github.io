@@ -472,17 +472,19 @@
         if (open && !paid) {
           act = '<input type="number" min="0" data-price="' + r.id + '" placeholder="Total \u20A6 for medicines" value="' + esc(priced ? x.drugTotal : priceGuess(x.medName)) + '" style="width:170px;margin:0">' +
             ' <button class="ok" data-rr="' + r.id + '" data-st="ready">' + (home ? 'Confirm price and ask for payment' : 'Ready for pickup') + '</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available</button>';
+        } else if (paid && (x.status === 'new' || x.status === 'seen')) {
+          act = '<button class="ok" data-rr="' + r.id + '" data-st="ready">' + (home ? 'Ready: rider can collect' : 'Ready for pickup') + '</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available (refund)</button>';
         } else if (paid && x.status === 'ready') {
           act = '<button class="ghost" data-rr="' + r.id + '" data-st="collected">' + (home ? 'Handed to rider' : 'Collected') + '</button>';
         }
-        return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:220px"><b>' + esc(x.medName) + '</b><small>' + info + '</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end"><span class="chip ' + stc + '">' + esc(x.status) + '</span>' + (paid ? '<span class="chip g">paid</span>' : '') + (ds ? '<span class="chip ' + (d.status === 'delivered' ? 'g' : (d.status === 'failed' ? 'r' : 'a')) + '">' + esc(ds) + '</span>' : '') + act + '</span></div>';
+        return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:220px"><b>' + esc(x.medName) + (x.qty > 1 ? ' \u00D7 ' + x.qty : '') + '</b><small>' + info + '</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end"><span class="chip ' + stc + '">' + esc(x.status) + '</span>' + (paid ? '<span class="chip g">paid</span>' : '') + (ds ? '<span class="chip ' + (d.status === 'delivered' ? 'g' : (d.status === 'failed' ? 'r' : 'a')) + '">' + esc(ds) + '</span>' : '') + act + '</span></div>';
       }).join('') : '<p class="mut">No orders yet. They appear here as soon as a patient sends one.</p>';
       document.querySelectorAll('button[data-rr]').forEach(function (b) { b.onclick = function () {
         var id = b.getAttribute('data-rr'), st = b.getAttribute('data-st'), upd = { status: st, updatedAt: Date.now() }, ord = ORD.filter(function (o) { return o.id === id; })[0];
         var pin = document.querySelector('input[data-price="' + id + '"]'), price = pin ? Math.max(0, parseInt(pin.value, 10) || 0) : 0, home = ord && ord.d.fulfilment === 'delivery';
-        if (st === 'ready' && home && !price) { toast('Enter the total price of the medicines first.'); return; }
+        if (st === 'ready' && home && !price && ord.d.payStatus !== 'paid') { toast('Enter the total price of the medicines first.'); return; }
         if (st === 'ready' && price) upd.drugTotal = price;
-        upd.reply = st === 'ready' ? (price ? (home ? 'Confirmed. Please pay in the app and we will send it.' : 'Ready for pickup. You can pay in the app or at the pharmacy.') : 'Ready for pickup') : (st === 'unavailable' ? 'Not available right now. Please call us.' : (home ? 'Handed to the rider' : 'Collected'));
+        upd.reply = st === 'ready' ? (price ? (home ? 'Confirmed. Please pay in the app and we will send it.' : 'Ready for pickup. You can pay in the app or at the pharmacy.') : (ord.d.payStatus === 'paid' ? (home ? 'Ready. The rider will collect it.' : 'Ready for pickup') : 'Ready for pickup')) : (st === 'unavailable' ? (ord.d.payStatus === 'paid' ? 'Not available. Sentra-X will refund you.' : 'Not available right now. Please call us.') : (home ? 'Handed to the rider' : 'Collected'));
         b.disabled = true;
         db.collection('refillRequests').doc(id).update(upd).then(function () { audit(S.orgId, 'Order ' + st); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
     }

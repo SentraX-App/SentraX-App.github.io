@@ -506,7 +506,16 @@ service cloud.firestore {
     match /refillRequests/{id} {
       allow create: if signedIn()
                     && request.resource.data.keys().hasOnly(['patientUid', 'orgId', 'orgName', 'medName', 'note', 'patientName', 'phone', 'status', 'at',
-                                                             'fulfilment', 'dropAddress', 'area', 'logisticsOrgId', 'logisticsName', 'deliveryFee'])
+                                                             'fulfilment', 'dropAddress', 'area', 'logisticsOrgId', 'logisticsName', 'deliveryFee',
+                                                             'qty', 'drugTotal', 'payStatus', 'payRef', 'paidAt', 'paidTotal'])
+                    && (!('qty' in request.resource.data) || (request.resource.data.qty is int && request.resource.data.qty >= 1 && request.resource.data.qty <= 50))
+                    // Paying when ordering (like a lab test): the order is created already paid. Orders without payment are exactly as before.
+                    && (!('payStatus' in request.resource.data)
+                        || (request.resource.data.payStatus == 'paid'
+                            && request.resource.data.drugTotal is number && request.resource.data.drugTotal > 0 && request.resource.data.drugTotal <= 5000000
+                            && request.resource.data.paidTotal == request.resource.data.drugTotal + (request.resource.data.get('fulfilment', 'pickup') == 'delivery' ? request.resource.data.deliveryFee : 0)
+                            && request.resource.data.payRef is string && request.resource.data.payRef.size() >= 4 && request.resource.data.payRef.size() <= 80
+                            && request.resource.data.paidAt is number))
                     && request.resource.data.patientUid == request.auth.uid && request.resource.data.status == 'new'
                     // Optional home delivery. Orders without these fields (pick-up) are exactly as before.
                     && (!('fulfilment' in request.resource.data) || request.resource.data.fulfilment == 'pickup'
@@ -597,9 +606,9 @@ service cloud.firestore {
                         || (exists(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId))
                             && get(/databases/$(database)/documents/logisticsListings/$(request.resource.data.logisticsOrgId)).data.active == true))
                     && (request.resource.data.kind == 'pharmacy'
-                        ? (get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.patientUid == request.auth.uid
-                           && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.logisticsOrgId == request.resource.data.logisticsOrgId
-                           && get(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.deliveryFee == request.resource.data.fee)
+                        ? (getAfter(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.patientUid == request.auth.uid
+                           && getAfter(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.logisticsOrgId == request.resource.data.logisticsOrgId
+                           && getAfter(/databases/$(database)/documents/refillRequests/$(request.resource.data.refId)).data.deliveryFee == request.resource.data.fee)
                         : (request.resource.data.kind == 'lab'
                            ? get(/databases/$(database)/documents/labRequests/$(request.resource.data.refId)).data.patientUid == request.auth.uid
                            : true));

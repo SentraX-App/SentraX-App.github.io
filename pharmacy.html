@@ -179,7 +179,7 @@
     var sa = $('showall'); if (sa) sa.onclick = function (e) { e.preventDefault(); drawPharm(); };
     loadThumbs();
     [].forEach.call(document.querySelectorAll('details.drug'), function (d) { d.ontoggle = function () { OPEN[d.getAttribute('data-k')] = d.open; }; });
-    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { var i = +b.getAttribute('data-rf'); openForm(offers[i].p, i, b, offers[i].m && offers[i].m.n); }; });
+    [].forEach.call(document.querySelectorAll('button[data-rf]'), function (b) { b.onclick = function () { var i = +b.getAttribute('data-rf'); openForm(offers[i].p, i, b, offers[i].m && offers[i].m.n, offers[i].m && offers[i].m.p); }; });
     [].forEach.call(document.querySelectorAll('button[data-fav]'), function (b) { b.onclick = function () { toggleFav(offers[+b.getAttribute('data-fav')].p, b, only); }; });
     var mine = myMeds().slice(0, 6);
     $('mine').innerHTML = mine.length ? '<div class="sect">Refill your medicines</div><div class="favrow">' + mine.map(function (n) { return '<button type="button" class="favbtn" data-med="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
@@ -191,47 +191,73 @@
     go.then(function () { return loadFavs(); }).then(function () { drawPharm(only); });
   }
   function myMeds() { try { var a = JSON.parse(localStorage.getItem('meds') || '[]'); return a.map(function (m) { return m && m.name; }).filter(Boolean).slice(0, 30); } catch (e) { return []; } }
-  function openForm(p, i, btn, med) {
+  function openForm(p, i, btn, med, price) {
     var f = document.querySelector('[data-form="' + i + '"]'); btn.hidden = true; f.hidden = false;
     var nm = '', addr = ''; try { nm = localStorage.getItem('sx_refill_name') || ''; addr = localStorage.getItem('sx_drop_addr') || ''; } catch (e) { /* ignore */ }
-    var mine = myMeds(), mode = 'pickup', ctl = null;
-    f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc(med || $('q').value.trim()) + '"><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
-      '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy and rider can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Quantity or note for the pharmacist (optional)"></textarea>' +
+    var mine = myMeds(), mode = 'pickup', ctl = null, priced = Number(price) > 0, price0 = Number(price) || 0;
+    // When the pharmacy has listed a price, the patient pays right here (like a lab test). No price listed: the old way, the pharmacy confirms first.
+    f.innerHTML = '<input data-f="med" list="mymeds" placeholder="Medicine name (as on your prescription)" maxlength="80" value="' + esc(med || $('q').value.trim()) + '"' + (priced ? ' readonly' : '') + '><datalist id="mymeds">' + mine.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      (priced ? '<label class="fl">How many?</label><input data-f="qty" type="number" min="1" max="20" value="1" inputmode="numeric">' : '') +
+      '<input data-f="name" placeholder="Your name" maxlength="60" value="' + esc(nm) + '"><input data-f="phone" type="tel" placeholder="Phone so the pharmacy and rider can reach you" maxlength="30"><textarea data-f="note" rows="2" maxlength="300" placeholder="Note for the pharmacist (optional)"></textarea>' +
       '<div class="sxd-seg" role="group" aria-label="How do you want to get it?"><button type="button" data-fu="pickup" class="on">I will collect</button><button type="button" data-fu="delivery">Deliver to me</button></div>' +
-      '<div data-pick hidden></div>' +
+      '<div data-pick hidden></div><div class="sxd-sum" data-sum hidden></div>' +
       '<p class="mut" data-note style="margin:2px 0 8px;font-size:12.5px"></p><div style="display:flex;gap:8px"><button type="button" data-send style="flex:1">Send order</button><button type="button" class="ghost" data-cancel>Cancel</button></div><div class="msg" data-msg role="status"></div>';
-    function g(k) { return f.querySelector('[data-f="' + k + '"]').value.trim(); }
-    function note() {
-      f.querySelector('[data-note]').textContent = mode === 'delivery'
-        ? 'The pharmacy confirms your price first. Then you pay once, for the medicine and the delivery together, and follow your order here until it arrives. Your name, phone and address go to ' + p.x.name + ' and the delivery company only.'
-        : 'Your name, phone and note go to ' + p.x.name + ' only, so they can answer you. You pay the pharmacy when you collect, or pay online once they confirm the price.';
+    function g(k) { var e = f.querySelector('[data-f="' + k + '"]'); return e ? e.value.trim() : ''; }
+    function qty() { return priced ? Math.min(20, Math.max(1, parseInt(g('qty'), 10) || 1)) : 1; }
+    function fee() { var s0 = mode === 'delivery' && ctl && ctl.selected ? ctl.selected() : null; return s0 ? s0.fee : 0; }
+    function totals() {
+      var q = qty(), drug = priced ? price0 * q : 0, fe = fee(), tot = drug + fe, sum = f.querySelector('[data-sum]');
+      sum.hidden = !priced;
+      if (priced) sum.innerHTML = '<div><span>' + esc(g('med')) + (q > 1 ? ' \u00D7 ' + q : '') + '</span><span>' + naira(drug) + '</span></div>' + (mode === 'delivery' ? '<div><span>Delivery</span><span>' + (fe ? naira(fe) : 'Choose area and company') + '</span></div>' : '') + '<div><span>Total</span><span>' + naira(tot) + '</span></div>';
+      f.querySelector('[data-send]').textContent = priced ? 'Pay ' + naira(tot) + ' and send order' : 'Send order';
+      return { drug: drug, fee: fe, total: tot, q: q };
     }
-    note();
+    function note() {
+      f.querySelector('[data-note]').textContent = priced
+        ? (mode === 'delivery' ? 'You pay for the medicine and the delivery together, now. Then follow your order here until it arrives. Your name, phone and address go to ' + p.x.name + ' and the rider only.' : 'You pay for the medicine now, then collect it from ' + p.x.name + '. No delivery fee.')
+        : (mode === 'delivery' ? 'The pharmacy confirms your price first. Then you pay once, for the medicine and the delivery together, and follow your order here until it arrives.' : 'Your name, phone and note go to ' + p.x.name + ' only. They confirm the price and you pay when you collect, or online.');
+    }
+    note(); totals();
+    var qe = f.querySelector('[data-f="qty"]'); if (qe) qe.oninput = totals;
     [].forEach.call(f.querySelectorAll('button[data-fu]'), function (bt) {
       bt.onclick = function () {
         mode = bt.getAttribute('data-fu');
         [].forEach.call(f.querySelectorAll('button[data-fu]'), function (o) { o.classList.toggle('on', o === bt); });
         var box = f.querySelector('[data-pick]'); box.hidden = mode !== 'delivery';
-        if (mode === 'delivery' && !ctl) ctl = SXDelivery.mountPicker(box, { db: db, address: addr });
-        note();
+        if (mode === 'delivery' && !ctl) ctl = SXDelivery.mountPicker(box, { db: db, address: addr, onChange: totals });
+        note(); totals();
       };
     });
     f.querySelector('[data-cancel]').onclick = function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; };
     f.querySelector('[data-send]').onclick = function () {
-      var m = f.querySelector('[data-msg]'), s = f.querySelector('[data-send]');
-      if (g('med').length < 2) { m.className = 'msg err'; m.textContent = 'Type the medicine name.'; return; }
-      if (g('phone').length < 6) { m.className = 'msg err'; m.textContent = 'Add a phone number so the pharmacy can reach you.'; return; }
-      var order = { patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone'), status: 'new', at: Date.now() };
+      var m = f.querySelector('[data-msg]'), s = f.querySelector('[data-send]'), t = totals();
+      function bad(x) { m.className = 'msg err'; m.textContent = x; }
+      if (g('med').length < 2) return bad('Type the medicine name.');
+      if (g('phone').length < 6) return bad('Add a phone number so the pharmacy can reach you.');
+      var order = { patientUid: U.uid, orgId: p.id, orgName: p.x.name, medName: g('med'), note: g('note'), patientName: g('name'), phone: g('phone') };
+      if (priced) order.qty = t.q;
       if (mode === 'delivery') {
-        if (!ctl || !ctl.available) { m.className = 'msg err'; m.textContent = 'Delivery is not available yet. Choose "I will collect".'; return; }
-        var r = ctl.get(); if (!r.ok) { m.className = 'msg err'; m.textContent = r.msg; return; }
+        if (!ctl || !ctl.available) return bad('Delivery is not available yet. Choose "I will collect".');
+        var r = ctl.get(); if (!r.ok) return bad(r.msg);
         order.fulfilment = 'delivery'; order.dropAddress = r.address; order.area = r.area; order.logisticsOrgId = r.logisticsOrgId; order.logisticsName = r.logisticsName; order.deliveryFee = r.fee;
         try { localStorage.setItem('sx_drop_addr', r.address); } catch (e) { /* ignore */ }
       }
-      s.disabled = true; try { localStorage.setItem('sx_refill_name', g('name')); } catch (e) { /* ignore */ }
-      db.collection('refillRequests').add(order)
-        .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Order sent. Send another'; loadRequests(); })
-        .catch(function () { s.disabled = false; m.className = 'msg err'; m.textContent = mode === 'delivery' ? 'Could not send. Delivery may not be switched on for this pharmacy yet. Try "I will collect".' : 'Could not send. This pharmacy may have paused orders. Try calling them.'; });
+      try { localStorage.setItem('sx_refill_name', g('name')); } catch (e) { /* ignore */ }
+      s.disabled = true;
+      if (!priced) {   // no price listed: send it, the pharmacy confirms the price, then the patient pays
+        order.status = 'new'; order.at = Date.now();
+        db.collection('refillRequests').add(order)
+          .then(function () { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Order sent. Send another'; loadRequests(); })
+          .catch(function () { s.disabled = false; bad(mode === 'delivery' ? 'Could not send. Try "I will collect".' : 'Could not send. This pharmacy may have paused orders. Try calling them.'); });
+        return;
+      }
+      var email = U.email || ''; try { email = email || localStorage.getItem('sx_pay_email') || ''; } catch (e) { /* ignore */ }
+      if (!email) { email = (window.prompt('Your email, so Paystack can send your payment receipt:') || '').trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { s.disabled = false; return bad('Please enter a valid email to pay.'); } try { localStorage.setItem('sx_pay_email', email); } catch (e) { /* ignore */ } }
+      m.className = 'msg'; m.textContent = 'Opening payment\u2026';
+      SXDelivery.payNewOrder(db, U, { order: order, drugTotal: t.drug, pharmacy: p.x }, email, function () { m.className = 'msg okm'; m.textContent = 'Payment received. Sending your order\u2026'; }).then(function (res) {
+        if (res.saved) { f.hidden = true; f.innerHTML = ''; btn.hidden = false; btn.textContent = 'Paid and sent. Order another'; loadRequests(); }
+        else { m.className = 'msg okm'; m.textContent = 'Your payment went through (reference ' + res.reference + ') but we could not save the order just now. It will be sent again automatically. If it does not appear in My orders, contact us with that reference.'; }
+      }).catch(function (e) { s.disabled = false; var x = SXDelivery.payError(e); if (x) bad(x); else { m.textContent = ''; } });
     };
   }
 
@@ -263,7 +289,7 @@
     if (!ORD.length) { $('reqs').innerHTML = '<div class="card"><div class="empty">No orders yet.</div></div>'; return; }
     $('reqs').innerHTML = ORD.map(function (r) {
       var x = r.x, d = DEL[r.id] || null, home = x.fulfilment === 'delivery', priced = Number(x.drugTotal) > 0, paid = x.payStatus === 'paid';
-      var rich = home || priced || paid, open = x.status === 'new' || x.status === 'seen' || (x.status === 'ready' && !paid && rich);
+      var rich = home || priced || paid, open = !paid && (x.status === 'new' || x.status === 'seen' || (x.status === 'ready' && rich));
       if (!rich) {   // an ordinary pick-up order, shown exactly as before
         return '<div class="card" style="padding:4px 16px"><div class="row"><span><b>' + esc(x.medName) + '</b><small>' + esc(x.orgName) + ' \u00B7 ' + dd(x.at) + (x.reply && x.reply !== STATUS_TXT[x.status] ? '<br>' + esc(x.reply) : '') + '</small></span><span><span class="chip ' + stColor(x.status) + '">' + esc(STATUS_TXT[x.status] || x.status) + '</span>' + (open ? ' <button class="bad" data-cx="' + r.id + '" style="min-height:36px;padding:6px 12px">Cancel</button>' : '') + '</span></div></div>';
       }
