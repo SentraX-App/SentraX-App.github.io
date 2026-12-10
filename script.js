@@ -29,6 +29,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 function showScreen(name) {
+  if (name === 'passport' && window.SXCare && SXCare.allow && !SXCare.allow('passport')) return;   // plan feature
   if (name !== 'vitals' && typeof cancelHeartRateMeasure === 'function') { try { cancelHeartRateMeasure(); } catch (_e) { /* scanner not loaded */ } }   // leaving Vitals mid-scan must switch the camera and flash off
   expireOldMeds();
 
@@ -857,8 +858,10 @@ function checkBP() {
 
   const now = new Date();
   const vitals = JSON.parse(localStorage.getItem('vitals') || '[]');
+  if (window.SXCare && SXCare.bpAllowed && !SXCare.bpAllowed(sys, dia)) return;   // free logs used up
   vitals.unshift({ dateISO: now.toISOString(), date: now.toLocaleString(), sys: sys, dia: dia, hr: hr, weight: weight, level: risk.level, color: risk.color, severity: risk.severity });
   localStorage.setItem('vitals', JSON.stringify(vitals));
+  if (window.SXCare && SXCare.bpUsed) SXCare.bpUsed();
   updateStreak();
   syncToFirestore({ vitals: vitals, streak: localStorage.getItem('streak'), lastActive: localStorage.getItem('lastActive') });
 
@@ -2479,6 +2482,7 @@ function showWhatsAppSOSButton(phone, message) {
 }
 
 async function triggerSOS() {
+  if (window.SXCare && SXCare.allow && !SXCare.allow('sos')) return;   // plan feature
   const isOffline = await isReallyOffline();
   const confirmMsg = (isOffline ? '⚠️ You appear to be offline — SMS, email, and WhatsApp may not send until you have signal. If possible, move toward network coverage or call for help directly.\n\n' : '') +
     'This sends an SOS alert with your location to your saved caregivers by SMS and email, and prepares a WhatsApp message for your primary caregiver (one tap to send). It does NOT contact emergency services: if you need them, call 112' + (getEmergencyTarget(null).bayelsa ? ' or the state emergency line' : '') +
@@ -4424,7 +4428,7 @@ function sxHelpSections() {
     ['Log a blood pressure reading', ['Open the Vitals tab.', 'Type the top number (Systolic) and the bottom number (Diastolic). Heart rate and weight are optional.', 'Tap Save & Check My Risk. The colour shows your risk level, and the reading is saved in History.']],
     ['Check your heart rate with the camera', ['In a well-lit place, sit still and tap Check Heart Rate (Camera).', 'Cover the back camera lens with your fingertip and press lightly. You do not need to cover the flash.', 'Hold still for about 20 seconds. Green means a good signal. If it turns amber, press a little lighter.', 'The result goes into the Heart rate box. Pulse varies a little, so take 2 or 3 scans and use the average. It is an estimate, not a medical test. If the camera keeps failing, check your pulse by hand (next section).'], 'camera-pulse'],
     ['Check your pulse by hand (if the camera gives trouble)', ['Sit and rest for 5 minutes.', 'Place two fingers on the inside of your wrist, just below the thumb. Do not use your thumb or press on your neck.', 'Count the beats for 30 seconds, then multiply by 2.', 'Type the number in the Heart rate box on the Vitals tab.', 'A usual resting pulse is 60 to 100. If yours stays outside that, tell a doctor. If you also feel dizzy, faint or have chest pain, get medical care now.'], 'manual-pulse'],
-    ['What the plans include', ['Free for everyone: readings, the camera heart-rate scan, medicines and reminders, history, caregivers, Emergency SOS, First Aid, your Passport, the Health Library, Marketplace and Rewards.', 'Free allowance: 5 Health Assistant questions a day, 2 document scans a month, and a monthly number of SMS to your caregivers. Email, WhatsApp and the emergency call button are always free. SOS texts follow your plan\u2019s monthly allowance; when it is used up, SOS still alerts caregivers by email and WhatsApp.', 'Every paid plan adds chat with a doctor, up to 15 Assistant questions a day, up to 5 document scans a month, a printable doctor-ready health report and more caregiver SMS each month.', 'Doctor Care plans, per month: Telemedicine \u20A6550 (doctor appointments only), Basic \u20A610,000, Premium \u20A615,000, Pro \u20A625,000, Advanced \u20A630,000 (for stage 2 hypertension) and Family \u20A685,000 for up to 6 people. Every plan can also be paid yearly. The home-care plans differ in visit length, visits a week and the number of professional home carers. Find them under More, then Doctor Care.'], 'plans-info'],
+    ['What the plans include', ['Free for everyone: your first 10 blood pressure logs, the camera heart-rate scan, medicines and reminders, history, caregivers, the emergency call button, First Aid, the Health Library, Marketplace and Rewards.', 'Free allowance: 5 Health Assistant questions a day, 2 document scans a month, and a monthly number of SMS to your caregivers. Email, WhatsApp and the emergency call button are always free. SOS texts follow your plan\u2019s monthly allowance; when it is used up, SOS still alerts caregivers by email and WhatsApp.', 'Every paid plan adds chat with a doctor, up to 15 Assistant questions a day, up to 5 document scans a month, a printable doctor-ready health report and more caregiver SMS each month.', 'Doctor Care plans, per month: Telemedicine \u20A6550 (doctor appointments only), Basic \u20A610,000, Premium \u20A615,000, Pro \u20A625,000, Advanced \u20A630,000 (for stage 2 hypertension) and Family \u20A685,000 for up to 6 people. Every plan can also be paid yearly. The home-care plans differ in visit length, visits a week and the number of professional home carers. Find them under More, then Doctor Care.'], 'plans-info'],
     ['Medicines and reminders', ['Open the Meds tab and add the name, time and how long you take it.', 'You get a reminder at that time. Tap to mark each dose as taken.', 'If a caregiver is linked, they are alerted only if a dose is still missed after your reminder.']],
     ['Add a caregiver', ['Open the Family tab.', 'Add Caregiver saves a phone number or email so they get SMS and email alerts. Please ask them first.', 'Generate Invite Code lets someone create their own account and see your readings. You can remove their access at any time under Linked caregivers.']],
     ['Emergency SOS', ['On the Vitals tab, the Emergency card has the SOS button. It asks you to confirm, then sends your location to your caregivers by SMS and email and prepares a WhatsApp message.', 'Call Emergency Line shows the number for where you are. Use it for real emergencies only.']],

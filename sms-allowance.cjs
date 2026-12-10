@@ -4,7 +4,7 @@
  * Why: every automatic alert costs a real SMS (Termii). One person with several medicines can trigger several SMS a day, and a failed
  * send is retried on every run. This gives each person a monthly allowance that depends on their Doctor Care plan.
  *
- *   Free 10 a month | Normal 40 | Duo 50 each | Family 60 each. On top of that: at most 3 alert SMS per person a day (BP alerts +2) and 300 per run.
+ *   Free none (plan feature) | Normal 40 | Duo 50 each | Family 60 each. On top of that: at most 3 alert SMS per person a day (BP alerts +2) and 300 per run.
  *
  * What is NEVER limited: caregiver EMAIL, the SOS button, WhatsApp, and the emergency call button.
  * Safety reserve: a high blood pressure alert may still send up to CRITICAL_RESERVE extra SMS a month after the allowance is used up,
@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const ALERT_LIMITS = { free: 10, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
+const ALERT_LIMITS = { free: 0, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
 const CRITICAL_RESERVE = 5;
 // Safety nets against a runaway bill: no one person can trigger more than DAILY_LIMIT automatic alert SMS in a day (a high blood pressure
 // alert may use CRITICAL_DAILY_RESERVE more), and one run of the checker never sends more than MAX_SMS_PER_RUN (critical BP alerts are exempt).
@@ -53,7 +53,7 @@ async function canSendAlertSms(db, uid, kind, now) {
   const used = d.month === monthKey(now) ? (d.alerts || 0) : 0;
   const dayUsed = d.day === dayKey(now) ? (d.dayAlerts || 0) : 0;
   const critical = kind === 'bp';
-  const monthOk = used < limit + (critical ? CRITICAL_RESERVE : 0);
+  const monthOk = limit > 0 && used < limit + (critical ? CRITICAL_RESERVE : 0);
   const dayOk = dayUsed < DAILY_LIMIT + (critical ? CRITICAL_DAILY_RESERVE : 0);
   const runOk = critical || sentThisRun < MAX_SMS_PER_RUN;
   const why = !monthOk ? 'monthly allowance used' : (!dayOk ? 'daily limit reached' : (!runOk ? 'run limit reached' : ''));

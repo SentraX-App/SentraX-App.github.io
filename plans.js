@@ -48,25 +48,26 @@
 
   var FREE_AI_PER_DAY = 0;          // Health Assistant is a plan feature: locked until a plan is paid (set back to 5 to give a free allowance again)
   var FREE_SCANS_PER_MONTH = 0;     // Document scanning is a plan feature: locked until a plan is paid (set back to 2 to give a free allowance again)
+  var FREE_BP_READINGS = 10;        // free blood pressure logs per account (lifetime), then locked. Keep in step with the Free allowances card
   var PRIMARY_SOS_RESERVE = 0;      // extra SOS texts a month for the primary caregiver once the plan's SMS allowance is used. 0 = SMS stops at the limit (email, WhatsApp and the call button still work)
   var PAID_AI_PER_DAY = 15;         // fair-use cap on Health Assistant questions a day for paid plans (keeps AI costs and free-tier limits safe)
   var PAID_SCANS_PER_MONTH = 5;     // fair-use cap on document scans a month for paid plans
   var ENT_CACHE = 'sxcare_ent_cache', USE_KEY = 'sxcare_use_v1';
   // Caregiver SMS costs real money, so it has a monthly allowance by plan (Duo and Family: per person). Email, WhatsApp, the emergency call
   // button and the state emergency line are never limited. Keep ALERT_SMS in step with ALERT_LIMITS in sms-allowance.js (server side).
-  var SOS_SMS = { free: 6, normal: 20, duo: 25, family: 30, basic: 20, premium: 25, pro: 30, advanced: 30, familyplus: 30 };
-  var ALERT_SMS = { free: 10, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
+  var SOS_SMS = { free: 0, normal: 20, duo: 25, family: 30, basic: 20, premium: 25, pro: 30, advanced: 30, familyplus: 30 };
+  var ALERT_SMS = { free: 0, normal: 40, duo: 50, family: 60, basic: 40, premium: 50, pro: 60, advanced: 60, familyplus: 60 };
 
   var INCLUDED = [
     'Chat with a Sentra-X doctor inside the app',
     'Up to ' + PAID_AI_PER_DAY + ' Health Assistant questions a day',
     'Up to ' + PAID_SCANS_PER_MONTH + ' document scans a month to fill in your Passport',
     'A doctor-ready health report to print or save as PDF',
-    'More caregiver SMS every month',
+    'Emergency SOS, caregiver SMS, unlimited blood pressure logs and your Medical Passport',
     'Share your readings with the doctor, only if you choose'
   ];
-  var STAYS_FREE = ['Blood pressure and camera heart-rate checks', 'Medicines and reminders', 'History, trends and weekly summary', 'Emergency SOS and caregiver alerts',
-    'First Aid, Maternal & Child and your Passport', 'Health Library, Marketplace, Move & Play and Rewards'];
+  var STAYS_FREE = ['Camera heart-rate checks', 'Medicines and reminders', 'History, trends and weekly summary', 'Caregiver email alerts and the emergency call button',
+    'First Aid and Maternal & Child', 'Health Library, Marketplace, Move & Play and Rewards'];
 
   var st = { user: null, ent: null, active: false, isOwner: false, promoLeft: 0, pending: null, view: 'home', loaded: false, poll: null, chatUnsub: null, badgeUnsub: null, busy: false, notice: '', cycle: 'monthly' };
 
@@ -155,9 +156,9 @@
   function freeHtml() {
     function row(k, v) { return '<div class="care-allow-row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
     return '<div class="card care-free"><h3>Still free for everyone</h3><ul class="care-list care-list-free">' + STAYS_FREE.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<div class="care-allow"><div class="care-allow-title">Free allowances</div>' + row('Health Assistant', FREE_AI_PER_DAY ? FREE_AI_PER_DAY + ' questions a day' : 'Plan feature') + row('Document scan', FREE_SCANS_PER_MONTH ? FREE_SCANS_PER_MONTH + ' a month' : 'Plan feature') +
-      row('Caregiver SMS', SOS_SMS.free + ' for SOS, ' + ALERT_SMS.free + ' for alerts') +
-      '<div class="care-allow-note">Caregiver email, WhatsApp and the emergency call button are always free.</div></div></div>';
+      '<div class="care-allow"><div class="care-allow-title">Free allowances</div>' + row('Blood pressure logs', FREE_BP_READINGS + ' readings, then plan') + row('Emergency SOS', 'Plan feature') + row('Medical Passport', 'Plan feature') + row('Doctor appointments', 'Plan feature') + row('Health Assistant', FREE_AI_PER_DAY ? FREE_AI_PER_DAY + ' questions a day' : 'Plan feature') + row('Document scan', FREE_SCANS_PER_MONTH ? FREE_SCANS_PER_MONTH + ' a month' : 'Plan feature') +
+      row('Caregiver SMS', 'Plan feature') +
+      '<div class="care-allow-note">The emergency call button is always free.</div></div></div>';
   }
 
   function heroHtml() {
@@ -472,7 +473,7 @@
       if (st.badgeUnsub) { st.badgeUnsub(); st.badgeUnsub = null; }
       if (st.chatUnsub) { st.chatUnsub(); st.chatUnsub = null; }
       stopPoll(); setDot(false);
-      if (u) { retryUnsent(); startBadge(); load().then(function () { refreshMeters(); }).catch(function () { /* stay on what we know */ }); }
+      if (u) { loadBp(); retryUnsent(); startBadge(); load().then(function () { refreshMeters(); }).catch(function () { /* stay on what we know */ }); }
     });
   }
   // After a reading is saved, offer a doctor shortcut without touching the existing save code.
@@ -514,6 +515,9 @@
   var SHEETS = {
     ai: { ico: '\uD83D\uDD12', title: 'Health Assistant is part of a plan', msg: 'Subscribe to a Doctor Care plan (Basic and above) to use the Health Assistant. You get ' + PAID_AI_PER_DAY + ' questions a day.' },
     scan: { ico: '\uD83D\uDD12', title: 'Document scanning is part of a plan', msg: 'Subscribe to a Doctor Care plan (Basic and above) to scan documents into your Passport. You get ' + PAID_SCANS_PER_MONTH + ' scans a month.' },
+    bp: { ico: '\uD83D\uDD12', title: 'Your free blood pressure logs are used up', msg: 'Subscribe to a plan (Basic and above) to keep logging. Your earlier readings are still in History.' },
+    sos: { ico: '\uD83D\uDD12', title: 'Emergency SOS is part of a plan', msg: 'In an emergency, call 112 now. Subscribe (Basic and above) to alert caregivers with SOS.', call: true },
+    passport: { ico: '\uD83D\uDD12', title: 'Medical Passport is part of a plan', msg: 'Subscribe to a plan (Basic and above) to use your Medical Passport. Anything already saved is kept.' },
     report: { ico: '\uD83D\uDCC4', title: 'Doctor-ready health report', msg: 'Print or save a clear summary of your last 90 days of readings and medicines to show a doctor. It is unlocked by a Doctor Care plan.' }
   };
   function showSheet(kind) {
@@ -530,8 +534,30 @@
     }
     el.innerHTML = '<div class="care-sheet-card"><div class="care-sheet-ico" aria-hidden="true">' + t.ico + '</div><h3 id="care-sheet-title">' + esc(t.title) + '</h3><p>' + esc(t.msg) + '</p>' +
       '<ul class="care-list">' + INCLUDED.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (t.call ? '<a href="tel:112" style="display:block;text-align:center;padding:14px;margin-bottom:8px;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;text-decoration:none;">Call 112</a>' : '') +
       (t.paid ? '<button type="button" data-sheet="close">OK</button>' : '<button type="button" data-sheet="plans">See plans</button><button type="button" class="secondary" data-sheet="close">Not now</button>') + '</div>';
     el.style.display = 'flex';
+  }
+
+  /* ---- plan locks: Emergency SOS, Passport, blood pressure logs. A plan that is still loading never blocks anyone. ---- */
+  var bpServer = 0;
+  function bpKey() { return 'sxcare_bp_' + (st.user ? st.user.uid : 'anon'); }
+  function bpCount() { var n = 0; try { n = Number(localStorage.getItem(bpKey())) || 0; } catch (_e) { /* storage blocked */ } return Math.max(n, bpServer); }
+  function loadBp() {
+    bpServer = 0; if (!st.user) return;
+    db().collection('bpUsage').doc(st.user.uid).get().then(function (s) { if (s.exists) bpServer = s.data().count || 0; }).catch(function () { /* offline: local count */ });
+  }
+  function allow(kind) { if (!limited()) return true; showSheet(kind); return false; }
+  function bpAllowed(sys, dia) {
+    if (!limited() || bpCount() < FREE_BP_READINGS) return true;
+    if (sys >= 180 || dia >= 120) window.alert('This reading is dangerously high. It was not saved, but please get medical help now or call 112.');
+    showSheet('bp'); return false;
+  }
+  function bpUsed() {
+    if (!st.user || isPaid()) return;
+    var n = bpCount() + 1; try { localStorage.setItem(bpKey(), String(n)); } catch (_e) { /* storage blocked */ }
+    var ref = db().collection('bpUsage').doc(st.user.uid);
+    db().runTransaction(function (tx) { return tx.get(ref).then(function (s) { tx.set(ref, { count: (s.exists ? s.data().count : 0) + 1 }); }); }).catch(function () { /* offline */ });
   }
 
   function ensureMeters() {
@@ -554,9 +580,12 @@
     if (q) {
       if (!st.user || unknown()) q.style.display = 'none';
       else {
+        if (!isPaid()) { q.style.display = 'flex'; q.innerHTML = '<span>\uD83D\uDD12 Emergency SOS and caregiver SMS unlock with a plan</span><button type="button" class="care-meter-link" data-care-go="1">See plans</button>'; }
+        else {
         var key = smsKey(), line = '<span>SOS SMS left this month: <b>' + sosLeft() + '</b> of ' + SOS_SMS[key] + '</span>';
         if (st.alertUsed !== null) line += '<span>Automatic alert SMS left: <b>' + Math.max(0, ALERT_SMS[key] - st.alertUsed) + '</b> of ' + ALERT_SMS[key] + '</span>';
         q.style.display = 'flex'; q.innerHTML = '<div class="care-meter-lines">' + line + '<small>Email, WhatsApp and the call button are always free.</small></div>' + (isPaid() ? '' : '<button type="button" class="care-meter-link" data-care-go="1">Get more</button>');
+        }
       }
     }
     if (a) {
@@ -663,7 +692,7 @@
   wrapAi();
   var scanTries = 0, scanWrap = setInterval(function () { if (wrapScan() || ++scanTries > 40) clearInterval(scanWrap); }, 250);
 
-  window.SXCare = { open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st,
+  window.SXCare = { allow: allow, bpAllowed: bpAllowed, bpUsed: bpUsed, open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st,
     scanAllowed: function () { return !(limited() && scansLeft() <= 0); },
     scanLimitSheet: function () { showSheet('scan'); },
     scanUsed: function () { if (limited()) { var u = usage(); u.scans++; saveUsage(u); } try { refreshMeters(); } catch (_e) { /* cosmetic */ } } };

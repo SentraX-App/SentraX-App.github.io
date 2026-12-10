@@ -227,6 +227,13 @@ service cloud.firestore {
     }
 
     // SMS allowance counter. Written only by the alert server (Admin SDK, which bypasses rules); a person can only read their own, to see what is left.
+    // Free blood pressure log counter: can only go up by one, never be reset or deleted from the app.
+    match /bpUsage/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['count']) && request.resource.data.count == 1;
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['count']) && request.resource.data.count == resource.data.count + 1;
+    }
+
     match /smsUsage/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
@@ -297,7 +304,7 @@ service cloud.firestore {
     match /users/{userId}/passportRecords/{recId} {
       allow read: if request.auth != null && (request.auth.uid == userId || recordsSharedWith(userId));
       allow delete: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null && request.auth.uid == userId
+      allow create, update: if request.auth != null && request.auth.uid == userId && hasPlan(userId)
                             && request.resource.data.id == recId
                             && request.resource.data.title is string
                             && request.resource.data.title.size() > 0
