@@ -40,6 +40,12 @@
   .cacts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .cacts a { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:8px 16px; border-radius:12px; font-weight:700; text-decoration:none; font-size:14.5px; border:1px solid rgba(147,197,253,.35); color:var(--blue2); background:rgba(59,130,246,.1); } .cacts a.pri { background:linear-gradient(135deg,#34d399,#059669); border-color:transparent; color:#fff; } .cacts a.wa { border-color:rgba(52,211,153,.45); color:#6ee7b7; background:rgba(16,185,129,.1); }
   .alert.good { background:rgba(52,211,153,.12); border:1px solid rgba(52,211,153,.5); color:#a7f3d0; }
   .empty { text-align:center; padding:22px 10px; color:var(--mut); font-size:14px; }
+  .hero h3 { font-size:21px; } .eh { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+  .share { display:flex; gap:14px; align-items:center; justify-content:space-between; cursor:pointer; } .share b { display:block; font-size:16px; }
+  .share input { appearance:none; -webkit-appearance:none; flex:0 0 52px; width:52px; height:30px; margin:0; padding:0; border-radius:999px; background:rgba(255,255,255,.18); position:relative; cursor:pointer; }
+  .share input::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:left .15s; }
+  .share input:checked { background:#059669; } .share input:checked::after { left:27px; }
+  .quiet { display:block; margin:14px auto 0; background:transparent; color:#fca5a5; }
   .note { font-size:12.5px; color:var(--mut); margin-top:26px; } [hidden] { display:none !important; }
 </style>
 </head>
@@ -50,9 +56,15 @@
   <p class="sub">The people and places you chose for your care: your favourite pharmacies and labs, and any home-care team you linked. You decide who is here and can remove them at any time. Family caregivers are separate and are not listed here.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
   <div id="app" hidden>
+    <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
+    <section id="t-home">
+      <div id="allow"></div>
+      <div id="eps"></div><div id="epview"></div>
+    </section>
+
     <div class="card">
       <h3>Add a code</h3>
-      <p class="mut" style="margin:0 0 6px">Your nurse, clinic, pharmacy or lab gives you a code. Enter it here to link. Linking shows them nothing from your health records.</p>
+      <p class="mut" style="margin:0 0 6px">Your nurse, clinic, pharmacy or lab gives you a code. Enter it here to link. Linking shows them nothing from your app readings unless you switch sharing on.</p>
       <input id="code" class="code" placeholder="ENTER CODE" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Code from your care team">
       <input id="lname" placeholder="Patient name (optional)" maxlength="80" aria-label="Patient name">
       <button id="link-go" type="button" style="width:100%">Link</button><div class="msg" id="link-msg" role="status"></div>
@@ -72,12 +84,6 @@
       <div id="fac"><p class="mut">Loading&hellip;</p></div>
     </details>
 
-    <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
-    <section id="t-home">
-      <div id="allow"></div>
-      <div id="eps"></div><div id="epview"></div>
-    </section>
-
     <p class="note">For keeping track of your care. It does not diagnose anything. If you feel very unwell, call emergency services (112) or go to the nearest hospital: Sentra-X does not call emergency services for you. Only the teams you link can see what you share here.</p>
   </div>
 </main>
@@ -86,6 +92,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="subpage-nav.js"></script>
 <script src="care-vitals.js"></script>
+<script src="care-share.js"></script>
 <script src="care-favs.js"></script>
 <script>
 (function () {
@@ -173,7 +180,7 @@
   function loadEps() {
     db.collection('careLinks').where('uid', '==', U.uid).get().then(function (s) {
       var links = s.docs.map(function (d) { return d.data(); }); EPS_N = links.length;
-      if (!links.length) { $('eps').innerHTML = '<div class="card"><div class="empty">No home care linked yet.<br>When your nurse or clinic starts home care after you leave hospital, they give you a care code. Enter it above.</div></div>'; $('epview').innerHTML = ''; $('home-dot').hidden = true; return; }
+      if (!links.length) { $('eps').innerHTML = '<div class="card"><div class="empty">No home care linked yet.<br>When your nurse or clinic starts home care after you leave hospital, they give you a care code. Enter it under Add a code below.</div></div>'; $('epview').innerHTML = ''; $('home-dot').hidden = true; return; }
       return Promise.all(links.map(function (l) { return db.collection('careEpisodes').doc(l.eid).get().then(function (d) { return d.exists ? Object.assign({ id: d.id, link: l }, d.data()) : null; }).catch(function () { return null; }); })).then(function (eps) {
         eps = eps.filter(Boolean);
         var worst = eps.some(function (e) { return e.status !== 'closed' && e.alert === 'danger'; }) ? 'danger' : (eps.some(function (e) { return e.status !== 'closed' && e.alert === 'watch'; }) ? 'watch' : '');
@@ -189,44 +196,43 @@
     OPEN = ep.id;
     Promise.all([db.collection('careEpisodes').doc(ep.id).collection('vitals').get(), db.collection('labRequests').where('episodeId', '==', ep.id).get().catch(function () { return null; })]).then(function (r) {
       var vit = V.reassess(r[0].docs.map(function (d) { return d.data(); })), labs = r[1] ? r[1].docs.map(function (d) { return d.data(); }).sort(function (a, b) { return b.at - a.at; }) : [];
-      var last = vit.filter(function (e) { return e.kind !== 'note'; })[0] || {}, heldA = V.heldAlert({}, vit), a = ep.status === 'closed' ? '' : (heldA ? heldA.level : 'ok'), active = ep.status === 'active';
-      var h = (JUST ? '<div class="alert good"><b>' + esc(JUST) + '</b></div>' : '') + '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3 style="flex:1">' + esc(ep.link.patientName || ep.patientName) + '</h3>' + (a ? '<span class="chip ' + a + '">' + (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track')) + '</span>' : '<span class="chip">Ended</span>') + '<button class="bad" id="unlink" style="min-height:36px;padding:6px 12px">Unlink</button></div><div class="mut">' + esc(ep.orgName) + (ep.condition ? ' \u00B7 ' + esc(ep.condition) : '') + '</div>';
-      if (a === 'danger') h += '<div class="alert danger"><b>The reading of ' + V.fmtAt(heldA.at) + ' needs attention</b><small>' + esc(heldA.reasons.map(function (r) { return r.replace(/^(DANGER|Watch): /, ''); }).join('; ')) + '</small><small>Call your nurse or doctor now. If you feel very unwell, call emergency services (112) or go to the nearest hospital. Your care team can see this reading.</small></div>';
-      else if (a === 'watch') h += '<div class="alert watch"><b>Keep a close eye: reading of ' + V.fmtAt(heldA.at) + '</b><small>' + esc(heldA.reasons.map(function (r) { return r.replace(/^(DANGER|Watch): /, ''); }).join('; ')) + '</small><small>Tell your nurse or doctor if it does not settle. Check again later and save another reading.</small></div>';
-      h += (last.at ? '' : '<p class="mut" style="margin:0">No readings yet.</p>') + (active ? '<div style="margin-top:10px"><button id="self" class="ok">Add my own reading</button></div><div id="selfform"></div>' : '') + '</div>';
+      var last = vit.filter(function (e) { return e.kind === 'visit'; })[0], heldA = V.heldAlert({}, vit), a = ep.status === 'closed' ? '' : (heldA ? heldA.level : 'ok'), active = ep.status === 'active';
+      var h = (JUST ? '<div class="alert good" role="status"><b>' + esc(JUST) + '</b></div>' : '') + '<div class="card hero"><div class="eh"><div><h3>' + esc(ep.link.patientName || ep.patientName) + '</h3><div class="mut">' + esc(ep.orgName) + (ep.condition ? ' \u00B7 ' + esc(ep.condition) : '') + '</div></div>' + (a ? '<span class="chip ' + a + '">' + (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track')) + '</span>' : '<span class="chip">Ended</span>') + '</div>';
+      if (a === 'danger' || a === 'watch') h += '<div class="alert ' + a + '"><b>' + (a === 'danger' ? 'The reading of ' + V.fmtAt(heldA.at) + ' needs attention' : 'Keep a close eye: reading of ' + V.fmtAt(heldA.at)) + '</b><small>' + esc(heldA.reasons.map(function (r) { return r.replace(/^(DANGER|Watch): /, ''); }).join('; ')) + '</small><small>' + (a === 'danger' ? 'Call your nurse or doctor now. If you feel very unwell, call emergency services (112) or go to the nearest hospital.' : 'Tell your nurse or doctor if it does not settle.') + '</small></div>';
+      h += '<p class="mut" style="margin:12px 0 0">' + (last ? 'Latest check by your care team: ' + V.fmtAt(last.at) + ', ' + esc(who(last)) : 'Your care team has not recorded a check yet.') + '</p>' + (last ? tiles(last) : '') + '</div>';
+      if (active) h += '<div class="card"><label class="share"><span><b>Share my app readings</b><small class="mut" id="share-st">Checking\u2026</small></span><input type="checkbox" role="switch" id="share" disabled></label><p class="mut" style="margin:10px 0 0">Sends your latest 60 blood pressure, pulse and weight readings to ' + esc(ep.orgName) + ', and keeps them updated. A danger-level blood pressure or pulse reading alerts them, but alerts can be delayed: if you feel unwell, call 112.</p><div class="msg" id="share-msg" role="alert"></div></div>';
       if (labs.length) h += '<div class="card"><h3>Lab tests for this care</h3>' + labs.map(labRow).join('') + '</div>';
-      h += '<details class="card" id="hist"' + (window.__histOpen ? ' open' : '') + '><summary style="cursor:pointer;font-size:17px;font-weight:800;list-style:revert">History (' + Math.min(vit.length, 20) + ')</summary>' + (vit.length ? vit.slice(0, 20).map(function (e) { var p = []; V.METRICS.forEach(function (m) { if (V.num(e[m.k]) != null && m.k !== 'dia') p.push(m.k === 'sys' ? 'BP ' + e.sys + '/' + (V.num(e.dia) != null ? e.dia : '?') : m.label.replace(/ \(.*\)/, '') + ' ' + e[m.k]); }); return '<div class="row"><span><b>' + V.fmtAt(e.at) + '</b><small>' + esc(who(e)) + '</small><small>' + esc(p.join(' \u00B7 ')) + '</small>' + (e.kind !== 'note' && e.level && e.level !== 'ok' && (e.reasons || []).length ? '<small style="color:' + (e.level === 'danger' ? '#fca5a5' : '#fcd34d') + '">' + esc(e.reasons.slice(0, 4).join('; ')) + '</small>' : '') + (e.note ? '<small>' + V.noteHtml(e.note, e.kind === 'note' ? 'ok' : e.level, esc) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">Nothing yet.</p>') + '</details>';
+      h += '<details class="card" id="hist"' + (window.__histOpen ? ' open' : '') + '><summary style="cursor:pointer;font-size:17px;font-weight:800;list-style:revert">Care record (' + Math.min(vit.length, 20) + ')</summary>' + (vit.length ? vit.slice(0, 20).map(function (e) { var p = []; V.METRICS.forEach(function (m) { if (V.num(e[m.k]) != null && m.k !== 'dia') p.push(m.k === 'sys' ? 'BP ' + e.sys + '/' + (V.num(e.dia) != null ? e.dia : '?') : m.label.replace(/ \(.*\)/, '') + ' ' + e[m.k]); }); return '<div class="row"><span><b>' + V.fmtAt(e.at) + '</b><small>' + esc(who(e)) + '</small><small>' + esc(p.join(' \u00B7 ')) + '</small>' + (e.kind !== 'note' && e.level && e.level !== 'ok' && (e.reasons || []).length ? '<small style="color:' + (e.level === 'danger' ? '#fca5a5' : '#fcd34d') + '">' + esc(e.reasons.slice(0, 4).join('; ')) + '</small>' : '') + (e.note ? '<small>' + V.noteHtml(e.note, e.kind === 'note' ? 'ok' : e.level, esc) + '</small>' : '') + '</span>' + (e.kind !== 'note' ? '<span class="chip ' + e.level + '">' + e.level + '</span>' : '') + '</div>'; }).join('') : '<p class="mut" style="margin:0">Nothing yet.</p>') + '</details>';
+      h += '<button type="button" class="quiet" id="unlink">Unlink from this care team</button>';
       JUST = ''; $('epview').innerHTML = h;
       if ($('hist')) $('hist').ontoggle = function () { window.__histOpen = $('hist').open; };
-      $('unlink').onclick = function () { if (!window.confirm('Unlink from this home care? You will stop seeing the readings. Your care team keeps its own records.')) return; db.collection('careLinks').doc(ep.id + '_' + U.uid).delete().then(function () { OPEN = null; $('epview').innerHTML = ''; loadEps(); }).catch(function () { alert('Could not unlink. Try again.'); }); };
-      if ($('self')) $('self').onclick = function () { selfForm(ep, vit); };
+      $('unlink').onclick = function () { if (!window.confirm('Unlink from this home care? You will stop seeing the readings and stop sharing yours. Your care team keeps its own records.')) return; SXShare.off(db, ep.id, U.uid).catch(function () { /* nothing shared */ }).then(function () { return db.collection('careLinks').doc(ep.id + '_' + U.uid).delete(); }).then(function () { OPEN = null; $('epview').innerHTML = ''; loadEps(); }).catch(function () { alert('Could not unlink. Try again.'); }); };
+      if ($('share')) shareSwitch(ep);
     }).catch(function () { $('epview').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load this care record.</p></div>'; });
   }
   function labRow(x) {
     return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:180px"><b>' + esc(x.tests) + '</b><small>' + esc(x.labName) + ' \u00B7 ' + dd(x.at) + (x.scheduledFor ? ' \u00B7 collection ' + esc(x.scheduledFor) : '') + '</small>' +
       (x.results || []).map(function (r) { return '<small>' + esc(r.t) + ': <b>' + esc(r.v) + '</b> ' + esc(r.u || '') + (r.r ? ' (ref ' + esc(r.r) + ')' : '') + (r.f && r.f !== 'N' ? ' <b style="color:#fca5a5">' + esc(r.f) + '</b>' : '') + '</small>'; }).join('') + (x.resultNote ? '<small>' + esc(x.resultNote) + '</small>' : '') + '</span><span class="chip ' + (x.status === 'resulted' ? 'ok' : '') + '">' + esc(x.status) + '</span></div>';
   }
-  function selfForm(ep, vit) {
-    $('selfform').innerHTML = '<div style="margin-top:10px"><p class="mut" style="margin:0 0 4px">The care team at ' + esc(ep.orgName) + ' sees what you save here on their dashboard.</p><div class="f3"><div><label class="fl">BP top</label><input id="s-sys" type="number" inputmode="numeric"></div><div><label class="fl">BP bottom</label><input id="s-dia" type="number" inputmode="numeric"></div><div><label class="fl">Pulse</label><input id="s-pulse" type="number" inputmode="numeric"></div><div><label class="fl">Oxygen %</label><input id="s-spo2" type="number" inputmode="numeric"></div><div><label class="fl">Temp \u00B0C</label><input id="s-temp" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Sugar mmol/L</label><input id="s-glucose" type="number" step="0.1" inputmode="decimal"></div></div><div class="f3"><div><label class="fl">Weight kg</label><input id="s-weight" type="number" step="0.1" inputmode="decimal"></div><div><label class="fl">Pain 0-10</label><input id="s-pain" type="number" inputmode="numeric"></div></div>' +
-      '<label class="fl" style="margin-top:10px">Anything worrying?</label>' + V.FLAGS.map(function (x) { return '<label class="chk"><input type="checkbox" data-flag="' + x.id + '"><span>' + esc(x.label) + '</span></label>'; }).join('') + '<input id="s-note" placeholder="Note (optional)" maxlength="300"><div style="display:flex;gap:8px;margin-top:6px"><button id="s-save" class="ok" style="flex:1">Save</button><button class="ghost" id="s-x">Cancel</button></div><div class="msg" id="s-msg" role="alert"></div></div>';
-    $('s-x').onclick = function () { $('selfform').innerHTML = ''; };
-    $('s-save').onclick = function () {
-      var e = { at: Date.now(), by: U.uid, byName: (ep.link.patientName || 'Patient or family').slice(0, 60), byRole: 'Patient or family', kind: 'self' }, any = false;
-      ['sys', 'dia', 'pulse', 'spo2', 'temp', 'glucose', 'weight', 'pain'].forEach(function (k) { var v = V.num($('s-' + k).value); if (v != null) { e[k] = v; any = true; } });
-      var fl = [].map.call(document.querySelectorAll('#selfform input[data-flag]:checked'), function (c) { return c.getAttribute('data-flag'); }); if (fl.length) { e.flags = fl; any = true; }
-      if ($('s-note').value.trim()) e.note = $('s-note').value.trim().slice(0, 300);
-      if (!any) { say('s-msg', 'Enter at least one reading or tick a sign.', false); return; }
-      if ((e.sys != null) !== (e.dia != null)) { say('s-msg', 'Enter both blood pressure numbers (top and bottom), or neither.', false); return; }
-      if (e.sys != null && e.sys <= e.dia) { say('s-msg', 'The top blood pressure number must be higher than the bottom one. Check them.', false); return; }
-      var bad = V.METRICS.filter(function (m) { return e[m.k] != null && (e[m.k] < m.lo || e[m.k] > m.hi); })[0]; if (bad) { say('s-msg', bad.label + ' looks wrong. Check the number.', false); return; }
-      var a = V.assess(e, vit.filter(function (x) { return x.kind !== 'note'; })); e.level = a.level; e.reasons = a.reasons.slice(0, 14); $('s-save').disabled = true;
-      var oref = db.collection('careEpisodes').doc(ep.id);
-      // A reading from the patient or family can RAISE the alert but never lower it: only a nurse or doctor visit (or Mark reviewed) clears a Danger or Watch sign.
-      var RK = { ok: 0, watch: 1, danger: 2 }, hh = V.heldAlert({}, vit), cur = hh ? hh.level : 'ok', up = RK[a.level] >= RK[cur] || cur === 'ok', fin = up ? a.level : cur, why = up ? a.reasons.join('; ').slice(0, 400) : (ep.alertReason || '');
-      // A better reading never replaces the saved Danger or Watch (only a nurse or doctor visit, or Mark reviewed, clears it), and in that case the
-      // saved reason and time stay with the reading that caused it, so the care team never sees numbers from one reading under the time of another.
-      oref.collection('vitals').add(e).then(function () { return up ? oref.update({ alert: fin, alertReason: why, lastVitalsAt: e.at, lastBy: e.byName }) : null; }).then(function () { JUST = 'Saved. ' + ep.orgName + ' can now see this reading.' + (a.level === 'danger' ? ' It shows danger signs, so call them now, or 112 if you feel very unwell.' : ''); loadEps(); openEp(Object.assign({}, ep, up ? { alert: fin, alertReason: why, lastVitalsAt: e.at } : {})); })
-        .catch(function () { $('s-save').disabled = false; say('s-msg', 'Could not save. Check your connection.', false); });
+  function tiles(e) {
+    var out = V.METRICS.filter(function (m) { return m.k !== 'dia' && V.num(e[m.k]) != null; }).map(function (m) {
+      var bp = m.k === 'sys' ? V.bpClass(e.sys, e.dia) : null, lv = m.k === 'sys' ? (bp ? bp.level : 0) : V.metricLevel(m.k, e[m.k]);
+      return '<div class="tile l' + lv + '"><b>' + esc(m.k === 'sys' ? e.sys + '/' + (V.num(e.dia) != null ? e.dia : '?') : e[m.k]) + '</b><span>' + esc(m.k === 'sys' ? 'Blood pressure' : m.label) + '</span></div>';
+    }).join('');
+    return out ? '<div class="tiles">' + out + '</div>' : '';
+  }
+  function shareSwitch(ep) {
+    var box = $('share'), st = $('share-st');
+    function show(on, n) { box.checked = on; box.disabled = false; st.textContent = on ? 'On' + (n != null ? ' \u00B7 ' + n + ' reading' + (n === 1 ? '' : 's') + ' shared' : '') : 'Off. Only you can see them.'; }
+    function reload() { return SXShare.get(db, ep.id, U.uid).then(function (d) { if (!d) { show(false); return; } return SXShare.on(db, ep.id, U.uid).then(function () { return SXShare.get(db, ep.id, U.uid); }).then(function (x) { show(true, x.readings.length); }); }); }
+    reload().catch(function () { st.textContent = 'Could not check sharing. Try again later.'; });
+    box.onchange = function () {
+      var want = box.checked;
+      // A family member can also be linked: their own readings must never appear as the patient's.
+      if (want && !window.confirm('Only turn this on if you are the patient, ' + (ep.patientName || '') + ', and the readings in this app are yours. Share them with ' + ep.orgName + '?')) { box.checked = false; return; }
+      box.disabled = true; $('share-msg').textContent = '';
+      (want ? SXShare.on(db, ep.id, U.uid).then(reload) : SXShare.off(db, ep.id, U.uid).then(function () { show(false); }))
+        .catch(function () { box.checked = !want; box.disabled = false; say('share-msg', 'Could not change sharing. Check your connection.', false); });
     };
   }
 

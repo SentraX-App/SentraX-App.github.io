@@ -3545,6 +3545,8 @@ function syncToFirestore(fields) {
   firebase.firestore().collection('users').doc(firebase.auth().currentUser.uid)
     .set(fields, { merge: true })
     .catch(function(err) { console.error('Sync failed:', err); });
+  // Keep readings shared with a linked care team up to date (only where the patient switched sharing on).
+  if (fields.vitals && window.SXShare) window.SXShare.push(firebase.firestore(), firebase.auth().currentUser.uid, fields.vitals);
 }
 
 if ('serviceWorker' in navigator) {
@@ -4350,6 +4352,11 @@ function deleteMyAccount() {
         const db = firebase.firestore(), uid = user.uid;
         const cred = firebase.auth.EmailAuthProvider.credential(user.email, pw.value);
         user.reauthenticateWithCredential(cred)
+          .then(function () {
+            return db.collection('careLinks').where('uid', '==', uid).get().then(function (s) {
+              return Promise.all(s.docs.map(function (d) { return db.collection('careEpisodes').doc(d.data().eid).collection('shared').doc(uid).delete().catch(function () {}).then(function () { return d.ref.delete(); }); }));
+            }).catch(function () {});
+          })
           .then(function () { return sxDeleteWhere(db.collection('invites'), 'patientUid', uid); })
           .then(function () { return sxDeleteWhere(db.collection('medPhotos'), 'patientUid', uid); })
           .then(function () { return sxDeleteWhere(db.collection('caregiverLinks'), 'patientUid', uid); })

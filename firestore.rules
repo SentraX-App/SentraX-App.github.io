@@ -719,7 +719,12 @@ service cloud.firestore {
       allow update: if signedIn() && (
                       (pCare(resource.data.orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy', 'reviewedAt', 'reviewedBy', 'status', 'doctorEmail', 'doctorPhone', 'condition', 'dischargeNote', 'phone', 'address']))
                    || (assignedDoctor(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy', 'reviewedAt', 'reviewedBy']))
-                   || (linked() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['alert', 'alertReason', 'lastVitalsAt', 'lastBy'])));
+                   // A patient who shares readings can only raise a patient-reported danger flag, never change the clinical record.
+                   || (linked() && resource.data.status == 'active' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['selfDangerAt', 'selfDangerText'])
+                       && exists(/databases/$(database)/documents/careEpisodes/$(eid)/shared/$(request.auth.uid))
+                       && request.resource.data.selfDangerAt is number && request.resource.data.selfDangerAt > resource.data.get('selfDangerAt', 0)
+                       && request.resource.data.selfDangerAt <= request.time.toMillis() + 3600000
+                       && request.resource.data.selfDangerText is string && request.resource.data.selfDangerText.size() <= 200));
       allow delete: if false;
 
       match /vitals/{vid} {
@@ -736,9 +741,20 @@ service cloud.firestore {
                       && (!('reasons' in request.resource.data) || (request.resource.data.reasons is list && request.resource.data.reasons.size() <= 14))
                       && numOk('sys', 40, 300) && numOk('dia', 20, 200) && numOk('pulse', 20, 250) && numOk('spo2', 50, 100) && numOk('temp', 30, 45)
                       && numOk('rr', 4, 70) && numOk('glucose', 1, 60) && numOk('weight', 2, 400) && numOk('pain', 0, 10)
-                      && (pCare(ep().orgId) || assignedDoctor(ep())
-                          || (request.resource.data.kind == 'self' && exists(/databases/$(database)/documents/careLinks/$(eid + '_' + request.auth.uid))));
+                      && request.resource.data.kind != 'self' && (pCare(ep().orgId) || assignedDoctor(ep()));
         allow update, delete: if false;
+      }
+
+      // The patient's own app readings, shared by choice. Only they can write or remove them.
+      match /shared/{uid} {
+        function ep() { return get(/databases/$(database)/documents/careEpisodes/$(eid)).data; }
+        function isLinked() { return exists(/databases/$(database)/documents/careLinks/$(eid + '_' + uid)); }
+        allow read: if signedIn() && (request.auth.uid == uid || ((pCare(ep().orgId) || assignedDoctor(ep())) && isLinked()));
+        allow create, update: if signedIn() && request.auth.uid == uid && isLinked() && ep().status == 'active'
+                      && request.resource.data.keys().hasOnly(['uid', 'readings', 'updatedAt']) && request.resource.data.uid == uid
+                      && request.resource.data.readings is list && request.resource.data.readings.size() <= 60
+                      && request.resource.data.updatedAt is number;
+        allow delete: if signedIn() && request.auth.uid == uid;
       }
     }
     match /careCodes/{code} {

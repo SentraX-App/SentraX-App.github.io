@@ -22,6 +22,12 @@ function decide(ep, now) {
   return { send: false, why: 'already alerted' };
 }
 
+// A danger reading the patient shared from their app, shaped like an episode so the same rules apply. A later visit or review clears it.
+function selfView(ep) {
+  return Object.assign({}, ep, { alert: 'danger', lastVitalsAt: ep.selfDangerAt, reviewedAt: Math.max(ep.reviewedAt || 0, ep.lastVitalsAt || 0),
+    alertSentFor: ep.selfAlertSentFor, escalatedFor: ep.selfEscalatedFor, alertReason: 'patient app reading, ' + String(ep.selfDangerText || '').replace(/DANGER: /g, '') });
+}
+
 function shortName(full) {
   const p = String(full || 'Patient').trim().split(/\s+/).filter(Boolean);
   if (p.length < 2) return p[0] || 'Patient';
@@ -75,19 +81,22 @@ async function main() {
   }
 
   const now = Date.now(), snap = await db.collection('careEpisodes').where('alert', '==', 'danger').get();
+  const selfSnap = await db.collection('careEpisodes').where('selfDangerAt', '>', now - 24 * HOUR).get();
+  const jobs = snap.docs.map(function (doc) { return { doc: doc, ep: doc.data(), self: false }; })
+    .concat(selfSnap.docs.map(function (doc) { return { doc: doc, ep: selfView(doc.data()), self: true }; }));
   let sent = 0;
-  for (const doc of snap.docs) {
-    const ep = doc.data(), d = decide(ep, now);
+  for (const { doc, ep, self } of jobs) {
+    const d = decide(ep, now);
     if (!d.send) continue;
     let org = null; try { const o = await db.collection('partnerOrgs').doc(ep.orgId).get(); org = o.exists ? o.data() : null; } catch (e) { /* no org contact */ }
     const to = recipients(ep, org, d.kind), msg = buildMessage(ep, d.kind);
     let ok = false;
     for (const r of to) { const r1 = r.email ? await sendEmail(r.email, ep, msg) : await sendSms(r.phone, msg); ok = ok || r1; }
     console.log('episode', doc.id, d.kind, 'recipients', to.length, ok ? 'sent' : 'NOT sent (will retry)');
-    if (ok) { const u = { lastAlertAt: now }; if (d.kind === 'new') u.alertSentFor = ep.lastVitalsAt; else u.escalatedFor = ep.lastVitalsAt; await doc.ref.update(u); sent++; }
+    if (ok) { const u = { lastAlertAt: now }; u[d.kind === 'new' ? (self ? 'selfAlertSentFor' : 'alertSentFor') : (self ? 'selfEscalatedFor' : 'escalatedFor')] = ep.lastVitalsAt; await doc.ref.update(u); sent++; }
   }
-  console.log('Care alerts done. Alerted', sent, 'of', snap.size, 'danger episodes.');
+  console.log('Care alerts done. Alerted', sent, 'of', jobs.length, 'danger signs.');
 }
 
-module.exports = { decide, shortName, buildMessage, recipients };
+module.exports = { selfView, decide, shortName, buildMessage, recipients };
 if (require.main === module) main().then(function () { process.exit(0); }).catch(function (e) { console.error(e); process.exit(1); });

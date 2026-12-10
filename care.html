@@ -304,14 +304,16 @@
   }
 
   /* ---------- the list ---------- */
+  function selfPending(ep) { return ep.status === 'active' && (ep.selfDangerAt || 0) > Math.max(ep.reviewedAt || 0, ep.lastVitalsAt || 0); }
   function lvl(ep) {
     if (ep.status === 'closed') return 'closed';
+    if (selfPending(ep)) return 'danger';
     var a = ep.alert || 'ok'; if (a === 'danger' || a === 'watch') return a;
     var last = ep.lastVitalsAt || 0, base = last || ep.at || 0;
     return Date.now() - base > (last ? 48 : 24) * HOUR ? 'overdue' : 'ok';
   }
   var RANK = { danger: 0, watch: 1, overdue: 2, ok: 3, closed: 4 };
-  // Which patients have linked the Sentra-X app (so staff know whose own readings will arrive here).
+  // Which patients have linked the Sentra-X app (so staff know who can share readings here).
   function loadLinks() {
     if (!S.ctx || !S.ctx.canOrg) return;
     db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}; s.forEach(function (d) { var x = d.data(); m[x.eid] = (m[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
@@ -327,7 +329,7 @@
     S.eps = s.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; });
     raiseNewDanger(); drawAlertBar(); drawStats(); drawList();
     if (!S._lt || Date.now() - S._lt > 30000) { S._lt = Date.now(); loadLinks(); }
-    if (S.sel) { var cur = S.eps.filter(function (e) { return e.id === S.sel.id; })[0]; if (cur && !formOpen() && (!quiet || cur.lastVitalsAt !== S.sel.lastVitalsAt || cur.reviewedAt !== S.sel.reviewedAt || cur.lastAlertAt !== S.sel.lastAlertAt)) openEp(cur.id, true); }
+    if (S.sel) { var cur = S.eps.filter(function (e) { return e.id === S.sel.id; })[0]; if (cur && !formOpen() && (!quiet || cur.lastVitalsAt !== S.sel.lastVitalsAt || cur.reviewedAt !== S.sel.reviewedAt || cur.lastAlertAt !== S.sel.lastAlertAt || cur.selfDangerAt !== S.sel.selfDangerAt)) openEp(cur.id, true); }
   }
   function refresh(quiet) {
     epQuery().get().then(function (s) { ingest(s, quiet); }).catch(function () { if (!quiet) $('list').innerHTML = '<div class="card"><p class="mut" style="margin:0">Could not load patients. Check your connection.</p></div>'; });
@@ -342,19 +344,19 @@
 
   /* ---------- instant danger alerts for this care team (only the patients this person is allowed to see) ---------- */
   var HOURMS = 3600000;
-  function unreviewedDanger() { return S.eps.filter(function (e) { return e.status === 'active' && e.alert === 'danger' && !(e.reviewedAt && e.reviewedAt >= (e.lastVitalsAt || 0)); }); }
+  function unreviewedDanger() { return S.eps.filter(function (e) { return selfPending(e) || (e.status === 'active' && e.alert === 'danger' && !(e.reviewedAt && e.reviewedAt >= (e.lastVitalsAt || 0))); }); }
   function shortName(n) { var p = String(n || '').trim().split(/\s+/).filter(Boolean); if (p.length > 1 && /^(mr|mrs|ms|miss|dr|chief|alhaji|alhaja|engr|prof)\.?$/i.test(p[0])) p.shift(); return p.length > 1 ? p[0] + ' ' + p[p.length - 1].charAt(0) + '.' : (p[0] || 'Patient'); }
   var seenDanger = {}, actx = null;
   function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(actx.destination); o.start(); setTimeout(function () { o.frequency.value = 660; }, 180); setTimeout(function () { o.stop(); }, 420); } catch (e) { /* sound needs a first tap on some phones */ } }
   document.addEventListener('click', function () { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { /* ignore */ } }, { once: true });
   function raiseNewDanger() {
     var fresh = [];
-    unreviewedDanger().forEach(function (e) { var k = e.id + ':' + (e.lastVitalsAt || 0); if (!seenDanger[k]) { seenDanger[k] = 1; if (S.primed) fresh.push(e); } });
+    unreviewedDanger().forEach(function (e) { var k = e.id + ':' + (e.lastVitalsAt || 0) + ':' + (e.selfDangerAt || 0); if (!seenDanger[k]) { seenDanger[k] = 1; if (S.primed) fresh.push(e); } });
     S.primed = true;
     if (!fresh.length) return;
     beep();
     try { if (window.navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ }
-    try { if ('Notification' in window && Notification.permission === 'granted') fresh.forEach(function (e) { new Notification('Danger signs: ' + shortName(e.patientName), { body: String(e.alertReason || 'Please review now').slice(0, 140), tag: 'sx-danger-' + e.id, requireInteraction: true }); }); } catch (e) { /* ignore */ }
+    try { if ('Notification' in window && Notification.permission === 'granted') fresh.forEach(function (e) { new Notification('Danger signs: ' + shortName(e.patientName), { body: String((selfPending(e) ? 'Patient app: ' + e.selfDangerText : e.alertReason) || 'Please review now').slice(0, 140), tag: 'sx-danger-' + e.id, requireInteraction: true }); }); } catch (e) { /* ignore */ }
   }
   function drawAlertBar() {
     var d = unreviewedDanger(), bar = $('alertbar');
@@ -404,16 +406,18 @@
     var oref = db.collection('careEpisodes').doc(id), org = S.ctx.canOrg;
     Promise.all([oref.collection('vitals').get(),
       org ? db.collection('labRequests').where('episodeOrgId', '==', S.ctx.orgId).where('episodeId', '==', id).get().catch(function () { return null; }) : Promise.resolve(null),
-      org ? db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).where('eid', '==', id).get().catch(function () { return null; }) : Promise.resolve(null)]).then(function (r) {
+      org ? db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).where('eid', '==', id).get().catch(function () { return null; }) : Promise.resolve(null),
+      oref.collection('shared').get().catch(function () { return null; })]).then(function (r) {
       if (!S.sel || S.sel.id !== id) return;
       S.vit = V.reassess(r[0].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }));
       S.labs = r[1] ? r[1].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return b.at - a.at; }) : [];
       S.links = r[2] ? r[2].docs.map(function (d) { return d.data(); }) : [];
+      S.shared = r[3] ? r[3].docs.map(function (d) { return d.data(); }) : [];
       drawDetail(keepScroll); watchVitals(id);
     }).catch(function () { $('detail').innerHTML = '<div class="card"><button class="ghost" id="bk">&larr; Patients</button><p class="mut">Could not load this patient. Check your connection.</p></div>'; if ($('bk')) $('bk').onclick = goList; });
   }
   function spark(key, color) {
-    var pts = S.vit.filter(function (e) { return V.num(e[key]) != null; }).slice(0, 14).reverse(); if (pts.length < 2) return '<small>Not enough readings yet</small>';
+    var pts = S.vit.filter(function (e) { return e.kind !== 'self' && V.num(e[key]) != null; }).slice(0, 14).reverse(); if (pts.length < 2) return '<small>Not enough readings yet</small>';
     var vs = pts.map(function (e) { return +e[key]; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs), pad = (mx - mn) || 1, W = 160, H = 44;
     var d = vs.map(function (v, i) { return (i * (W / (vs.length - 1))).toFixed(1) + ',' + (H - 4 - ((v - mn) / pad) * (H - 8)).toFixed(1); }).join(' ');
     return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linejoin="round" points="' + d + '"/></svg>';
@@ -426,11 +430,11 @@
 
   // Same ring, bands and wording as the patient app's health score, scored from the latest reading across every sign.
   function scoreCard(ep) {
-    var hs = V.healthScore(S.vit);
+    var hs = V.healthScore(S.vit.filter(function (e) { return e.kind !== 'self'; }));
     if (!hs) return '<div class="card scorecard"><div class="score-card"><div class="score-ring" style="background:conic-gradient(rgba(255,255,255,.12) 0deg,rgba(255,255,255,.12) 360deg)"><b>\u2014</b></div><div class="score-text"><div class="label">Health score</div><div class="sub">Appears after the first reading.</div></div></div></div>';
     var deg = Math.round(hs.score / 100 * 360), c = hs.color, stale = ep.status === 'active' && Date.now() - hs.at > 48 * HOUR;
     var tr = hs.delta == null ? '' : (hs.delta > 0 ? '<span class="trend up">\u25B2 up ' + hs.delta + ' on the reading before</span>' : (hs.delta < 0 ? '<span class="trend down">\u25BC down ' + (-hs.delta) + ' on the reading before</span>' : '<span class="trend">\u25AC Steady on the reading before</span>'));
-    var why = '<p><b>How it is worked out.</b> The score looks at the most recent reading (from a visit or from the patient app) and counts every sign in the Watch or Danger range, including ticked symptoms.</p>' +
+    var why = '<p><b>How it is worked out.</b> The score looks at the most recent reading recorded by the care team and counts every sign in the Watch or Danger range, including ticked symptoms.</p>' +
       '<ul><li>No signs: 95</li><li>Watch signs only: 80, less 6 for each extra sign (not below 55)</li><li>Any Danger sign: 35, less 5 for each extra Danger sign and 2 for each Watch sign (not below 10)</li></ul>' +
       '<p><b>This reading:</b> ' + (hs.reasons.length ? esc(hs.reasons.slice(0, 8).join('; ')) : 'no signs outside the usual range') + ' \u2192 ' + hs.score + ' out of 100.</p>' +
       '<p class="lim"><b>What it cannot tell you.</b> A simple guide to spot change quickly. It does not diagnose, uses common adult limits, and never replaces your clinical judgement.</p>';
@@ -484,7 +488,7 @@
       var worst = 0; g.items.forEach(function (e) { if (e.kind !== 'note') worst = Math.max(worst, LVN.indexOf(e.level)); });
       var rows = g.items.map(function (e, ei) {
         var lv = e.kind === 'note' ? 'n' : e.level, line = e.kind === 'note' ? (e.note ? 'Doctor note' : 'Note') : (fmtEntry(e) || 'Signs only');
-        var src = e.kind === 'self' ? 'Patient app' : (e.kind === 'note' ? 'Note' : 'Visit');
+        var src = e.kind === 'self' ? 'Patient-entered' : (e.kind === 'note' ? 'Note' : 'Visit');
         return '<details class="ent ' + lv + '" data-k="e-' + esc(e.id || e.at) + '"' + (secOpen('e-' + (e.id || e.at), false) ? ' open' : '') + '><summary><span class="dot2"></span><span class="et">' + timeOnly(e.at) + '</span><span class="el"><b>' + esc(V.who(e)) + '</b> <small>' + src + '</small><small class="ln">' + esc(line) + '</small></span>' + (e.kind !== 'note' ? chipLv(e.level) : '') + '<i class="chev" aria-hidden="true"></i></summary><div class="eb">' + entryBody(e) + '</div></details>';
       }).join('');
       return '<details class="day" data-k="d-' + g.k + '"' + (secOpen('d-' + g.k, gi === 0) ? ' open' : '') + '><summary><span class="dl">' + dayLabel(g.at) + '</span><span class="dc">' + g.items.length + (g.items.length === 1 ? ' entry' : ' entries') + '</span>' + (worst ? chipLv(LVN[worst]) : '') + '<i class="chev" aria-hidden="true"></i></summary><div class="db">' + rows + '</div></details>';
@@ -499,33 +503,45 @@
     '<div><b>Blood sugar (ADA / WHO)</b><span><i class="w">Watch</i> under 3.9 or 11.1 and above mmol/L. <i class="d">Danger</i> under 3.0 or 16.7 and above. Timing of the last meal is not recorded.</span></div>' +
     '<div><b>Ticked signs</b><span>Chest pain, stroke signs, severe breathlessness, fainting, new confusion and bleeding that will not stop are always <i class="d">Danger</i>.</span></div></div>';
 
+  // Readings the patient logged in their own app and chose to share. Shown apart: they are not visits and change no alert, score or due time.
+  function sharedSec() {
+    var list = []; (S.shared || []).forEach(function (d) { list = list.concat(d.readings || []); });
+    list.sort(function (a, b) { return b.at - a.at; });
+    var body = list.length ? '<p class="mut" style="margin:-2px 0 6px">Self-measured by the patient, not verified. A danger-level reading from the last 24 hours raises an alert.</p>' + list.slice(0, 20).map(function (e) {
+      var bp = V.bpClass(e.sys, e.dia), lv = bp ? LVN[bp.level] : 'ok';
+      return '<div class="row"><span><b>' + esc(fmtEntry(e)) + '</b><small>' + V.fmtAt(e.at) + ' (' + V.ago(e.at) + ')</small></span>' + (bp ? chipLv(lv, bp.label) : '') + '</div>';
+    }).join('') : '<p class="mut" style="margin:0">Nothing shared. The patient can switch this on in My care team.</p>';
+    return sec('shared', 'Patient app readings', list.length ? '<span class="cnt">' + list.length + '</span>' : '', body, !!list.length, 'span2');
+  }
+
   function drawDetail(keep) {
-    var ep = S.sel, canAdd = ep.status === 'active', org = S.ctx.canOrg, real = S.vit.filter(function (e) { return e.kind !== 'note'; }), last = real[0] || {};
+    var ep = S.sel, canAdd = ep.status === 'active', org = S.ctx.canOrg, real = S.vit.filter(function (e) { return e.kind !== 'note' && e.kind !== 'self'; }), last = real[0] || {};
     var held = V.heldAlert(ep, S.vit), reviewed = !!(held && ep.reviewedAt && ep.reviewedAt >= held.at);
     var heldAll = V.heldAlert({}, S.vit), eff = ep.status === 'closed' ? 'closed' : (heldAll ? heldAll.level : null);
     var l = eff || lvl(ep); if (!eff && (l === 'danger' || l === 'watch')) l = 'ok';
-    if (!eff && ep.status !== 'closed' && l === 'ok') { var b0 = ep.lastVitalsAt || ep.at || 0; if (Date.now() - b0 > (ep.lastVitalsAt ? 48 : 24) * HOUR) l = 'overdue'; }
+    if (!eff && ep.status !== 'closed' && l === 'ok') { var b0 = last.at || ep.at || 0; if (Date.now() - b0 > (last.at ? 48 : 24) * HOUR) l = 'overdue'; }
     healStored(ep, heldAll);
+    if (selfPending(ep)) l = 'danger';
     var h = '<div class="card hd span2"><button class="ghost" id="bk">&larr; Patients</button><div class="hdrow"><span class="av lg ' + l + '">' + ini(ep.patientName) + '</span><div class="hdmain"><h2>' + esc(ep.patientName) + '</h2><div class="mut">' + esc([ep.age ? ep.age + ' yrs' : '', ep.sex, ep.condition].filter(Boolean).join(' \u00B7 ')) + '<br>' + (ep.dischargeDate ? 'Discharged ' + esc(ep.dischargeDate) + ' from ' : 'Home care from ') + esc(ep.orgName) + (ep.phone ? '<br><a class="tel" href="tel:' + esc(String(ep.phone).replace(/[^0-9+]/g, '')) + '">' + esc(ep.phone) + '</a>' : '') + (ep.address ? ' \u00B7 ' + esc(ep.address) : '') + '</div></div><span class="chip ' + l + '">' + (l === 'closed' ? 'Closed' : l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>';
     // The banner is built from the reading it names, so its numbers, reasons and time can never belong to different readings.
     if (held && (held.level === 'danger' || held.level === 'watch') && ep.status !== 'closed') {
-      h += '<div class="alert ' + held.level + '"><b>' + (held.level === 'danger' ? 'Danger signs' : 'Watch signs') + ' at the check on ' + V.fmtAt(held.at) + ' (' + V.ago(held.at) + ')</b>' +
+      h += '<div class="alert ' + held.level + '"><b>' + (held.level === 'danger' ? 'Danger signs' : 'Watch signs') + (held.kind === 'self' ? ' in a patient-entered reading on ' : ' at the check on ') + V.fmtAt(held.at) + ' (' + V.ago(held.at) + ')</b>' +
         '<ul class="why-list">' + held.reasons.map(function (r) { return '<li class="' + (r.indexOf('DANGER') === 0 ? 'd' : 'w') + '">' + esc(r.replace(/^(DANGER|Watch): /, '')) + '</li>'; }).join('') + '</ul>' +
         (held !== real[0] && real[0] ? '<small>Newest reading, ' + V.fmtAt(real[0].at) + ' (' + V.ago(real[0].at) + '): <b>' + real[0].level.toUpperCase() + '</b>. A patient or family reading cannot lower an alert; a nurse or doctor visit or Mark reviewed does.</small>' : '') +
         (reviewed ? '<br><small>Reviewed by ' + esc(ep.reviewedBy || 'a clinician') + ' ' + V.ago(ep.reviewedAt) + '</small>' : '') +
         (held.level === 'danger' ? '<br><small>' + (ep.lastAlertAt ? 'The assigned doctor' + (ep.doctorEmail || ep.doctorPhone ? '' : ' or organisation contact') + ' was alerted ' + V.ago(ep.lastAlertAt) + '. ' : (ep.doctorEmail || ep.doctorPhone ? 'The assigned doctor is alerted automatically within a few minutes. ' : 'No doctor is assigned, so the organisation contact is alerted. ')) + 'If the patient is unwell now, call emergency services. This dashboard does not call them for you.</small>' : '') + '</div>';
-    } else if (l === 'overdue') h += '<div class="alert watch"><b>A check is due</b>No reading for ' + V.ago(ep.lastVitalsAt || ep.at).replace(' ago', '') + '.</div>';
+    } else if (l === 'overdue') h += '<div class="alert watch"><b>A check is due</b>No reading for ' + V.ago(last.at || ep.at).replace(' ago', '') + '.</div>';
     else if (real[0] && ep.status !== 'closed') h += '<div class="alert good"><b>No Watch or Danger signs in the readings since the last review</b><small>Latest reading ' + V.fmtAt(real[0].at) + ' (' + V.ago(real[0].at) + ').</small></div>';
-    var needRev = held && !reviewed && canAdd;
+    if (selfPending(ep)) h += '<div class="alert danger"><b>Patient app: danger reading on ' + V.fmtAt(ep.selfDangerAt) + ' (' + V.ago(ep.selfDangerAt) + ')</b><small>' + esc(String(ep.selfDangerText || '').replace(/DANGER: /g, '')) + '. Self-measured, not verified. Contact the patient, then record a visit or Mark reviewed.</small></div>';
+    var needRev = ((held && !reviewed) || selfPending(ep)) && canAdd;
     h += '<div class="bar acts">' + (canAdd ? '<button id="b-add">+ ' + (org ? 'Add visit readings' : 'Add doctor note') + '</button>' : '') + (needRev ? '<button class="ok" id="b-rev">Mark reviewed</button>' : '') +
       '<details class="menu"><summary class="ghost">More <i class="chev" aria-hidden="true"></i></summary><div class="mnu">' + (org && canAdd ? '<button class="ghost" id="b-lab">Request home lab test</button>' : '') + '<button class="ghost" id="b-pdf">Download PDF summary</button><button class="ghost" id="b-fhir">Export for EMR (FHIR)</button><button class="ghost" id="b-print">Print summary</button>' + (org && canAdd ? '<button class="bad" id="b-close">End home care</button>' : '') + '</div></details></div></div>';
     h += '<div id="form" class="span2"></div>';
     // Latest reading with the band each number falls in
     var latestMeta = last.at ? V.fmtAt(last.at) + ' (' + V.ago(last.at) + ') by ' + esc(V.who(last)) + (last.kind === 'self' ? ' \u00B7 sent from the patient app' : '') : 'None yet';
-    var latestBody = last.at ? '<div class="mut" style="margin:-2px 0 6px">' + latestMeta + '</div>' + entryBody(last, true) : '<p class="mut" style="margin:0">' + (S.links.length ? 'No readings yet.' : 'No readings yet. The patient app is not linked: give them the care code under Patient and family link.') + '</p>';
+    var latestBody = last.at ? '<div class="mut" style="margin:-2px 0 6px">' + latestMeta + '</div>' + entryBody(last, true) : '<p class="mut" style="margin:0">' + (S.links.length ? 'No readings yet.' : 'No readings yet. The patient app is not linked: give them the care code under Patient, family and doctor.') + '</p>';
     h += sec('latest', 'Latest reading', last.at ? chipLv(last.level) : '', latestBody, true, 'latestsec');
-    var lastSelf = real.filter(function (e) { return e.kind === 'self'; })[0];
-    if (lastSelf && lastSelf !== last) h += sec('self', 'Latest from the patient app', chipLv(lastSelf.level), '<div class="mut" style="margin:-2px 0 6px">' + V.fmtAt(lastSelf.at) + ' (' + V.ago(lastSelf.at) + ')</div>' + entryBody(lastSelf), false);
+    h += sharedSec();
     h += scoreCard(ep);
     h += sec('trends', 'Trends', '', '<div class="charts"><div class="card"><small>Systolic BP</small>' + spark('sys', '#60a5fa') + '</div><div class="card"><small>Pulse</small>' + spark('pulse', '#f472b6') + '</div><div class="card"><small>Oxygen (SpO2)</small>' + spark('spo2', '#34d399') + '</div><div class="card"><small>Blood sugar</small>' + spark('glucose', '#fbbf24') + '</div><div class="card"><small>Weight</small>' + spark('weight', '#a78bfa') + '</div><div class="card"><small>Temperature</small>' + spark('temp', '#fb923c') + '</div></div>', false, 'span2');
     h += sec('history', 'Visit history', '<span class="cnt">' + S.vit.length + '</span>', historyHtml(), true, 'span2');
@@ -535,7 +551,7 @@
       if (S.labs.length) h += sec('labs', 'Home lab tests', '<span class="cnt">' + S.labs.length + '</span>', S.labs.map(labRow).join(''), true);
       var lk = S.links.length;
       h += sec('link', 'Patient, family and doctor', chipLv(lk ? 'ok' : 'watch', lk ? lk + ' linked' : 'Not linked'),
-        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span></div><p class="mut" style="margin:6px 0 0">Linked people see this patient\'s readings and can add their own. They can unlink at any time.</p>' +
+        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span></div><p class="mut" style="margin:6px 0 0">Linked people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
         '<label class="fl">Assigned doctor: email (a registered Sentra-X doctor) and phone for danger-sign alerts</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dr-em" type="email" placeholder="doctor@hospital.ng" value="' + esc(ep.doctorEmail || '') + '" style="flex:2;min-width:180px"><input id="dr-ph" type="tel" maxlength="30" placeholder="Doctor phone" value="' + esc(ep.doctorPhone || '') + '" style="flex:1;min-width:130px"><button class="ghost" id="dr-save" style="margin:4px 0">Save</button></div><p class="mut" style="margin:4px 0 0;font-size:12.5px">Only this doctor (and the organisation\'s registered contact if no doctor is set) is alerted about this patient. Nobody else in Sentra-X is.</p>', false);
     }
     h += sec('crit', 'How levels are worked out', '', CRITERIA, false, 'span2');
@@ -682,7 +698,7 @@
         e.inviteCode = code;
         return db.collection('careEpisodes').add(e).then(function (ref) { return db.collection('careCodes').doc(code).set({ eid: ref.id, epOrgId: S.ctx.orgId, orgName: S.ctx.org.name, at: Date.now() }).then(function () { e.id = ref.id; return e; }); });
       }).then(function (ep) {
-        $('detail').innerHTML = '<div class="card"><h2>Home care started</h2><p class="mut">Give this care code to ' + esc(ep.patientName) + ' or a family member. In the Sentra-X app they open <b>More, then My care team</b> and enter it. Linking lets them see the readings and add their own.</p><div class="code" style="margin:10px 0">' + esc(ep.inviteCode) + '</div><div class="bar"><button id="n-open">Open patient</button><button class="ghost" id="n-back">Back to list</button></div></div>';
+        $('detail').innerHTML = '<div class="card"><h2>Home care started</h2><p class="mut">Give this care code to ' + esc(ep.patientName) + ' or a family member. In the Sentra-X app they open <b>More, then My care team</b> and enter it. Linking lets them see the care record. The patient can also choose to share their app readings.</p><div class="code" style="margin:10px 0">' + esc(ep.inviteCode) + '</div><div class="bar"><button id="n-open">Open patient</button><button class="ghost" id="n-back">Back to list</button></div></div>';
         $('n-open').onclick = function () { S.eps.push(ep); drawStats(); openEp(ep.id); }; $('n-back').onclick = function () { goList(); refresh(); };
         refresh(true);
       }).catch(function () { $('n-go').disabled = false; $('n-err').textContent = 'Could not save. Your organisation must be verified, and you need the Owner, Admin or Staff role.'; });
