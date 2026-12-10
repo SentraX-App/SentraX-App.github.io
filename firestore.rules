@@ -304,7 +304,7 @@ service cloud.firestore {
     match /users/{userId}/passportRecords/{recId} {
       allow read: if request.auth != null && (request.auth.uid == userId || recordsSharedWith(userId));
       allow delete: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null && request.auth.uid == userId && hasPlan(userId)
+      allow create, update: if request.auth != null && request.auth.uid == userId
                             && request.resource.data.id == recId
                             && request.resource.data.title is string
                             && request.resource.data.title.size() > 0
