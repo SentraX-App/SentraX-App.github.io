@@ -526,7 +526,13 @@
         const keepAt = Number(sessionStorage.getItem('sx_keep') || 0); sessionStorage.removeItem('sx_keep');
         ask = (nav.type === 'reload' || (nav.type === 'navigate' && !inApp)) && !(Date.now() - keepAt < 8000);
       } catch (_e) { ask = false; }
-      if (ask) { firebase.auth().signOut().catch(function () { /* ignore */ }); return; }
+      if (ask) {
+        firebase.auth().signOut().catch(function () { /* ignore */ });
+        // Make sure the sign-in page is what the person sees (and stays), not the last screen they were on.
+        const guard = setInterval(function () { if (firebase.auth().currentUser) { clearInterval(guard); return; } window.showAuthScreen(); }, 300);
+        setTimeout(function () { clearInterval(guard); }, 4000);
+        return;
+      }
     }
     if (user) {
       console.log('Sentra-X: auth state -> logged in as', user.email);
