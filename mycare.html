@@ -49,13 +49,18 @@
   .share input:checked { background:#059669; } .share input:checked::after { left:27px; }
   .quiet { display:block; margin:14px auto 0; background:transparent; color:#fca5a5; }
   .note { font-size:12.5px; color:var(--mut); margin-top:26px; } [hidden] { display:none !important; }
+  /* tidy, even spacing */
+  main { padding-top:10px; } h1 { margin:6px 0; } main h2 { font-size:18px; margin:18px 0 8px; }
+  .card { margin:0 0 12px; padding:16px; } .empty { padding:2px 0; line-height:1.6; }
+  .card h3 { margin:0 0 6px; } .card input { margin:0 0 8px; } input.code { letter-spacing:3px; }
+  details.card > summary { margin:0; }
 </style>
 </head>
 <body>
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
 <main>
   <h1>My care team</h1>
-  <p class="sub">The people and places you chose for your care: your favourite pharmacies and labs, and any home-care team you linked. You decide who is here and can remove them at any time. Family caregivers are separate and are not listed here.</p>
+  <p class="sub">Your home care, pharmacies and labs in one place. You can remove any of them at any time.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
   <div id="app" hidden>
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
@@ -67,7 +72,7 @@
 
     <div class="card">
       <h3>Add a code</h3>
-      <p class="mut" style="margin:0 0 6px">Your nurse, clinic, pharmacy or lab gives you a code. Enter it here to link. Linking shows them nothing from your app readings unless you switch sharing on.</p>
+      <p class="mut" style="margin:0 0 6px">Enter the code from your clinic, pharmacy or lab. Your app readings stay private unless you turn sharing on.</p>
       <input id="code" class="code" placeholder="ENTER CODE" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Code from your care team">
       <input id="lname" placeholder="Patient name (optional)" maxlength="80" aria-label="Patient name">
       <button id="link-go" type="button" style="width:100%">Link</button><div class="msg" id="link-msg" role="status"></div>
@@ -75,7 +80,7 @@
     </div>
     <div class="card">
       <h3>My pharmacies and labs</h3>
-      <p class="mut" style="margin:0 0 6px">The ones you added as favourites. Add or remove them in Pharmacy and Lab tests.</p>
+      <p class="mut" style="margin:0 0 6px">Your starred favourites.</p>
       <div id="team"><p class="mut">Loading&hellip;</p></div>
       <div class="pair" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:stretch"><a href="pharmacy.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Find a pharmacy</button></a><a href="labs.html" style="flex:1;min-width:140px;text-decoration:none"><button type="button" class="ghost" style="width:100%">Book a lab test</button></a></div>
     </div>
@@ -187,7 +192,7 @@
       var wait = all.filter(function (l) { return l.status !== 'approved'; });
       $('waiting').innerHTML = wait.map(function (l) { return '<div class="card"><b>Waiting for ' + esc(l.orgName) + ' to approve you</b><p class="mut">Ask your care team to tap Approve. You cannot see any record until then.</p><button type="button" class="quiet" data-cancel="' + esc(l.eid) + '">Cancel request</button></div>'; }).join('');
       [].forEach.call(document.querySelectorAll('[data-cancel]'), function (b) { b.onclick = function () { db.collection('careLinks').doc(b.getAttribute('data-cancel') + '_' + U.uid).delete().then(loadEps); }; });
-      if (!links.length) { $('eps').innerHTML = '<div class="card"><div class="empty">No home care linked yet.<br>When your nurse or clinic starts home care after you leave hospital, they give you a care code. Enter it under Add a code below.</div></div>'; $('epview').innerHTML = ''; $('home-dot').hidden = true; return; }
+      if (!links.length) { $('eps').innerHTML = '<div class="card"><div class="empty"><b>No home care linked yet</b><br>Got a care code from your clinic? Add it below.</div></div>'; $('epview').innerHTML = ''; $('home-dot').hidden = true; return; }
       return Promise.all(links.map(function (l) { return db.collection('careEpisodes').doc(l.eid).get().then(function (d) { return d.exists ? Object.assign({ id: d.id, link: l }, d.data()) : null; }).catch(function () { return null; }); })).then(function (eps) {
         eps = eps.filter(Boolean);
         var worst = eps.some(function (e) { return e.status !== 'closed' && e.alert === 'danger'; }) ? 'danger' : (eps.some(function (e) { return e.status !== 'closed' && e.alert === 'watch'; }) ? 'watch' : '');
