@@ -376,7 +376,16 @@
     [].forEach.call(document.querySelectorAll('.stat'), function (b) { var go = function () { var f = b.getAttribute('data-f'); S.filter = (S.filter === f && f !== 'all') ? 'all' : f; drawStats(); drawList(); }; b.onclick = go; b.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; });
   }
   $('search').addEventListener('input', function () { S.q = this.value.trim().toLowerCase(); drawList(); });
+  function drawWaiting() {
+    var ids = Object.keys(S.waitN || {}).filter(function (id) { return S.eps.some(function (e) { return e.id === id && e.status !== 'closed'; }); });
+    var el = $('waitbar');
+    if (!el) { el = document.createElement('button'); el.id = 'waitbar'; el.type = 'button'; el.style.cssText = 'width:100%;margin:0 0 10px;padding:14px;border-radius:14px;border:1px solid #f59e0b;background:rgba(245,158,11,.14);color:#fde68a;font-weight:700;text-align:left'; $('list').parentNode.insertBefore(el, $('list')); }
+    el.hidden = !ids.length;
+    el.textContent = ids.length + (ids.length === 1 ? ' patient has' : ' patients have') + ' an access request to review \u2192';
+    el.onclick = function () { openEp(ids[0]); };
+  }
   function drawList() {
+    drawWaiting();
     var rows = S.eps.filter(function (e) { var l = lvl(e); if (S.filter === 'all') { if (l === 'closed') return false; } else if (l !== S.filter) return false; return !S.q || (e.patientName + ' ' + e.condition).toLowerCase().indexOf(S.q) > -1; })
       .sort(function (a, b) { return RANK[lvl(a)] - RANK[lvl(b)] || (b.lastVitalsAt || 0) - (a.lastVitalsAt || 0); });
     $('list').innerHTML = rows.length ? rows.map(function (e) { var l = lvl(e); return '<div class="pt lv-' + l + (S.sel && S.sel.id === e.id ? ' sel' : '') + '" data-id="' + e.id + '" role="button" tabindex="0"><span class="av ' + l + '">' + ini(e.patientName) + '</span><span style="flex:1;min-width:0"><b>' + esc(e.patientName) + '</b><small>' + esc(e.condition || 'Home care') + ' \u00B7 ' + V.ago(e.lastVitalsAt) + '</small>' + linkLine(e) + '</span><span class="chip ' + l + '">' + (l === 'overdue' ? 'Check due' : l.charAt(0).toUpperCase() + l.slice(1)) + '</span></div>'; }).join('')
@@ -553,12 +562,18 @@
       var lk = S.links.filter(function (l) { return l.status === 'approved'; }).length, wn = S.links.length - lk;
       var people = S.links.map(function (l) { var ok = l.status === 'approved'; return '<div class="row"><span><b>' + esc(l.patientName || 'No name given') + '</b><small>' + esc(l.email || 'No email on record') + (ok ? ' \u00B7 approved' : ' \u00B7 asking for access') + '</small></span><span>' + (ok ? '' : '<button type="button" data-ok="' + esc(l.uid) + '">Approve</button> ') + '<button type="button" data-no="' + esc(l.uid) + '">Remove</button></span></div>'; }).join('');
       h += sec('link', 'Patient, family and doctor', chipLv(lk && !wn ? 'ok' : 'watch', wn ? wn + ' waiting for approval' : (lk ? lk + ' linked' : 'Not linked')),
-        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team. Works for 7 days.</small></span><button type="button" id="b-code">New code</button></div>' + people + '<p class="mut" style="margin:6px 0 0">Approve only people you know. Approved people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
+        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team. Works for 7 days.</small></span><button type="button" id="b-code">New code</button></div>' + people + '<details id="hist"><summary>Access history</summary><div id="hist-b" class="mut">Loading\u2026</div></details><p class="mut" style="margin:6px 0 0">Approve only people you know. Approved people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
         '<label class="fl">Assigned doctor: email (a registered Sentra-X doctor) and phone for danger-sign alerts</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dr-em" type="email" placeholder="doctor@hospital.ng" value="' + esc(ep.doctorEmail || '') + '" style="flex:2;min-width:180px"><input id="dr-ph" type="tel" maxlength="30" placeholder="Doctor phone" value="' + esc(ep.doctorPhone || '') + '" style="flex:1;min-width:130px"><button class="ghost" id="dr-save" style="margin:4px 0">Save</button></div><p class="mut" style="margin:4px 0 0;font-size:12.5px">Only this doctor (and the organisation\'s registered contact if no doctor is set) is alerted about this patient. Nobody else in Sentra-X is.</p>', false);
     }
     h += sec('crit', 'How levels are worked out', '', CRITERIA, false, 'span2');
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
+    if ($('hist')) $('hist').ontoggle = function () {
+      if (!this.open) return;
+      db.collection('careEpisodes').doc(ep.id).collection('accessLog').orderBy('at', 'desc').limit(30).get().then(function (s) {
+        $('hist-b').innerHTML = s.empty ? 'No access changes yet.' : s.docs.map(function (d) { var x = d.data(); return '<p style="margin:8px 0 0">' + esc(new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ' \u00B7 <b>' + esc(x.action) + '</b> ' + esc(x.who || '') + '<br><small>by ' + esc(x.byEmail || 'staff') + '</small></p>'; }).join('');
+      }).catch(function () { $('hist-b').textContent = 'Could not load the history.'; });
+    };
     if ($('b-code')) $('b-code').onclick = function () {
       if (!window.confirm('Make a new care code? The old one stops working. Approved people keep access.')) return;
       var c = newCode(), old = ep.inviteCode;

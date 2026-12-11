@@ -118,7 +118,7 @@
   (function () { var h = (location.hash || '').replace('#', ''); if (h === 'pharmacy') location.replace('pharmacy.html'); else if (h === 'labs') location.replace('labs.html'); })();
 
   auth.onAuthStateChanged(function (u) {
-    U = u; $('boot').hidden = true; $('gate').hidden = !!u; $('app').hidden = !u;
+    U = u; $('boot').hidden = true; watchApproval(u); $('gate').hidden = !!u; $('app').hidden = !u;
     if (u) { loadTeam(); loadAllowance(); loadFacilities(); loadLinks().then(loadEps); }
   });
 
@@ -187,6 +187,17 @@
   }
 
   /* ---------- home care ---------- */
+  var offLinks = null;
+  function watchApproval(u) {   // the screen updates by itself the moment the clinic approves or removes you
+    if (offLinks) { offLinks(); offLinks = null; }
+    if (!u) return;
+    var last = null;
+    offLinks = db.collection('careLinks').where('uid', '==', u.uid).onSnapshot(function (s) {
+      var sig = s.docs.map(function (d) { return d.id + d.data().status; }).sort().join('|');
+      if (last !== null && sig !== last) loadEps();
+      last = sig;
+    }, function () { /* offline: the reload button still works */ });
+  }
   function loadEps() {
     db.collection('careLinks').where('uid', '==', U.uid).get().then(function (s) {
       var all = s.docs.map(function (d) { return d.data(); }), links = all.filter(function (l) { return l.status === 'approved'; }); EPS_N = links.length;
