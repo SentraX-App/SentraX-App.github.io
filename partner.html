@@ -554,6 +554,26 @@
       };
     });
   }
+  // Turns a photo (made smaller) or a small PDF into text that can be saved with the request.
+  function readReport(file) {
+    return new Promise(function (ok, no) {
+      var fr = new FileReader();
+      fr.onerror = function () { no('Could not read that file.'); };
+      fr.onload = function () {
+        if (file.type === 'application/pdf') { if (fr.result.length > 650000) no('That PDF is too big (about 450 KB at most). Photograph the report instead.'); else ok(fr.result); return; }
+        var img = new Image();
+        img.onerror = function () { no('Use a photo or a PDF.'); };
+        img.onload = function () {
+          var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          var q = 0.75, u = c.toDataURL('image/jpeg', q); while (u.length > 650000 && q > 0.3) { q -= 0.1; u = c.toDataURL('image/jpeg', q); }
+          if (u.length > 650000) no('That photo is too large. Take it again closer.'); else ok(u);
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
   function adminOps() {
     $('view').insertAdjacentHTML('beforeend', '<div class="card"><h3>Payout requests</h3><div id="ap">Loading\u2026</div></div><div class="card"><h3>Deliveries arranged by Sentra-X</h3><p class="mut">Patients paid the delivery fee in the app. Hire a rider, then enter their name and phone and move each delivery along. The patient sees every step.</p><datalist id="mriders"></datalist><div id="am">Loading\u2026</div></div>');
     function loadPay() {
@@ -765,7 +785,7 @@
           var f = document.querySelector('[data-rf="' + id + '"]'), rows = 1;
           // Plain boxes, one row per test. Type naturally: the test name and the result are all that is required.
           function rowHtml(n) { return '<div class="card" style="margin:0 0 8px" data-row="' + n + '"><input data-k="t" placeholder="Test, for example Malaria parasite" maxlength="60"><input data-k="v" placeholder="Result, for example Positive or 5.4" maxlength="30"><details><summary>Unit, normal range, flag (optional)</summary><input data-k="u" placeholder="Unit, for example mmol/L" maxlength="20"><input data-k="r" placeholder="Normal range, for example 3.9-5.5" maxlength="30"><select data-k="f"><option value="N">Normal</option><option value="H">High</option><option value="L">Low</option></select></details></div>'; }
-          f.innerHTML = '<div class="card"><p class="mut" style="margin:0 0 6px">Type each test and its result. Add more tests with the button below.</p><div id="rw-' + id + '">' + rowHtml(0) + '</div><button class="ghost" id="ra-' + id + '" type="button">+ Add another test</button><input id="rn-' + id + '" placeholder="Note for the patient (optional)" maxlength="200"><button class="ok" id="rb-' + id + '">Save results</button></div>';
+          f.innerHTML = '<div class="card"><p class="mut" style="margin:0 0 6px">Type each test and its result. Add more tests with the button below.</p><div id="rw-' + id + '">' + rowHtml(0) + '</div><button class="ghost" id="ra-' + id + '" type="button">+ Add another test</button><input id="rn-' + id + '" placeholder="Note for the patient (optional)" maxlength="200"><label class="mut" style="display:block;margin:8px 0 4px">Attach the lab report (photo or PDF, optional)</label><input id="rf-' + id + '" type="file" accept="image/*,application/pdf"><button class="ok" id="rb-' + id + '">Save results</button></div>';
           $('ra-' + id).onclick = function () { if (rows >= 40) { toast('Up to 40 tests per request.'); return; } $('rw-' + id).insertAdjacentHTML('beforeend', rowHtml(rows++)); };
           $('rb-' + id).onclick = function () {
             var res = [], bad = false;
@@ -776,8 +796,11 @@
               if (!t && !v) return; if (!t || !v) { bad = true; return; }
               res.push({ t: t.slice(0, 60), v: v.slice(0, 30), u: g('u').slice(0, 20), r: g('r').slice(0, 30), f: g('f') || 'N' });
             });
-            if (bad) { toast('Each test needs a name and a result.'); return; } if (!res.length) { toast('Type at least one test and its result.'); return; }
-            var d = { status: 'resulted', results: res.slice(0, 40) }; if ($('rn-' + id).value.trim()) d.resultNote = $('rn-' + id).value.trim().slice(0, 200); upd(id, d);
+            var file = $('rf-' + id).files[0];
+            if (bad) { toast('Each test needs a name and a result.'); return; } if (!res.length && !file) { toast('Type at least one test and its result, or attach the report.'); return; }
+            var d = { status: 'resulted', results: res.slice(0, 40) }; if ($('rn-' + id).value.trim()) d.resultNote = $('rn-' + id).value.trim().slice(0, 200);
+            if (!file) { upd(id, d); return; }
+            readReport(file).then(function (url) { d.resultFile = url; d.resultFileName = file.name.slice(0, 60); upd(id, d); }).catch(function (m) { toast(m); });
           };
         }
       }; });

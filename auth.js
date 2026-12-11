@@ -235,6 +235,24 @@
     document.getElementById('pin-screen-overlay').style.display = 'flex';
   };
 
+  // PIN setup needs the account password once (to lock it into the PIN). If the session was simply restored, ask for it here.
+  var _openPinSetup = window.openPinSetup;
+  window.openPinSetup = function () {
+    var u = window.firebase && firebase.auth().currentUser;
+    if (window.__lastAuthPassword || !u || !u.email) { _openPinSetup(); return; }
+    var o = document.createElement('div'); o.id = 'pin-pw-overlay';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,10,20,.85)';
+    o.innerHTML = '<div style="max-width:340px;width:100%;padding:22px;border-radius:20px;background:#0f1b33;border:1px solid #243457;color:#fff"><h2 style="margin:0 0 6px;font-size:20px">Confirm your password</h2><p style="margin:0 0 12px;font-size:13.5px;color:#94a3b8">Needed once, to set up your PIN on this phone.</p><input id="pin-pw" type="password" placeholder="Password" autocomplete="current-password" style="width:100%;margin:0 0 8px"><div id="pin-pw-err" style="color:#fca5a5;font-size:13px;min-height:18px"></div><button id="pin-pw-go" style="width:100%;margin:6px 0">Continue</button><button id="pin-pw-no" class="switch" style="width:100%;margin:0">Cancel</button></div>';
+    document.body.appendChild(o);
+    document.getElementById('pin-pw-no').onclick = function () { o.remove(); };
+    document.getElementById('pin-pw-go').onclick = function () {
+      var pw = document.getElementById('pin-pw').value; if (!pw) return;
+      u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)).then(function () {
+        window.__lastAuthEmail = u.email; window.__lastAuthPassword = pw; o.remove(); _openPinSetup();
+      }).catch(function () { document.getElementById('pin-pw-err').textContent = 'That password is not right.'; });
+    };
+  };
+
   window.openPinUnlock = function() {
     if (!requireOnlineOrExplain(document.getElementById('auth-error'))) return;
     pinScreenMode = 'unlock';
@@ -368,7 +386,7 @@
   }
 
   window.dismissQuickUnlockEnroll = function() {
-    localStorage.setItem('quickUnlockEnrollDismissed', 'true');
+    sessionStorage.setItem('quickUnlockEnrollDismissed', 'true');   // only for this visit: it asks again next time until a PIN is set
     const el = document.getElementById('quick-unlock-enroll-overlay');
     if (el) el.style.display = 'none';
     updateHomeQuickUnlockCard();
@@ -381,8 +399,7 @@
 
   function maybeOfferQuickUnlockEnroll() {
     const alreadyHasOne = localStorage.getItem('pinEnrolledOnThisDevice') === 'true';
-    if (alreadyHasOne || localStorage.getItem('quickUnlockEnrollDismissed') === 'true') return;
-    if (!window.__lastAuthEmail || !window.__lastAuthPassword) return; // e.g. a session restored without a fresh password entry
+    if (alreadyHasOne || sessionStorage.getItem('quickUnlockEnrollDismissed') === 'true') return;
     const overlay = document.getElementById('quick-unlock-enroll-overlay');
     if (overlay) overlay.style.display = 'flex';
   }
@@ -498,6 +515,13 @@
   let firstAuthEvent = true;
   firebase.auth().onAuthStateChanged(function(user) {
     const wasFirstEvent = firstAuthEvent; firstAuthEvent = false;
+    if (user && !wasFirstEvent) { try { sessionStorage.setItem('sx_fresh_login', '1'); } catch (_e) { /* ignore */ } }
+    // Until a PIN is set on this phone, opening the app starts at the email sign-in page (a restored session is not trusted).
+    // Once a PIN exists, the PIN lock takes over and email sign-in stays as the second choice.
+    if (user && wasFirstEvent && localStorage.getItem('pinEnrolledOnThisDevice') !== 'true') {
+      let fresh = false; try { fresh = sessionStorage.getItem('sx_fresh_login') === '1'; } catch (_e) { /* ignore */ }
+      if (!fresh) { firebase.auth().signOut().catch(function () { /* ignore */ }); return; }
+    }
     if (user) {
       console.log('Sentra-X: auth state -> logged in as', user.email);
       window.hideAuthScreen();

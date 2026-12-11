@@ -165,6 +165,7 @@
     info.rest = up.indexOf('REST') > -1 || up.indexOf('WARM') > -1;
     info.kind = !info.rest && ANIM.test(a) ? a : 'breathe';
     info.seat = (!info.rest && m && m.getAttribute('data-seat') !== null) ? m.getAttribute('data-seat') === '1' : modeSeat();   // follows the Standing / Seated setting
+    if (preview && !sess) info.kind = 'breathe';   // in the on-screen preview the coach stands calmly and watches
     var pb = $('w-pause'); info.paused = !!(pb && /resume/i.test(pb.textContent || ''));
     var sd = $('s-done'); info.done = !!(sd && !sd.hidden);
     if (!work.hidden || info.done) { /* live quest */ } else { info.move = 'Sentra Quest'; info.tip = 'Start your quest on the screen to begin.'; info.time = ''; info.phase = ''; info.rest = true; info.kind = 'breathe'; info.seat = modeSeat(); }
@@ -184,8 +185,9 @@
   function updateTargets(dt) {
     if (preview && !sess) {                         // on-screen game: real coloured balls you tap
       tgt.visible = !!pref.targets; if (!tgt.visible) return;
-      var spot = [[-0.15, -0.02], [0.15, 0.12], [0.14, -0.2], [-0.14, 0.14], [0, -0.24]][level % 5];
-      cam.updateMatrixWorld(); tgt.position.set(spot[0], spot[1], -1); cam.localToWorld(tgt.position);
+      // balls sit out beside the coach, never on the coach's body
+      var spot = [[-0.8, 0.2], [0.8, 0.35], [-0.8, -0.3], [0.8, -0.2]][level % 4], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
+      cam.updateMatrixWorld(); tgt.scale.setScalar(1.4); tgt.position.set(spot[0] * hw, spot[1] * hh, -1); cam.localToWorld(tgt.position);
       tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) ring.material.color.setHex(BALLS[level % 5][1]);
       return;
     }

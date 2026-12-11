@@ -21,6 +21,11 @@
       else if (++tries > 40) clearInterval(t);
     }, 250);
   }
+  [].forEach.call(document.querySelectorAll('.more-tag'), function (t) {   // "New" goes away for good once that item has been opened
+    var b = t.closest('button'); if (!b) return; var key = 'sx_seen_' + (b.id || t.parentNode.textContent.trim().slice(0, 20));
+    try { if (localStorage.getItem(key)) { t.remove(); return; } } catch (e) { return; }
+    b.addEventListener('click', function () { try { localStorage.setItem(key, '1'); } catch (e) {} t.remove(); }, true);
+  });
   var h = !document.getElementById('applock-overlay') && document.querySelector('body > header, body > .lib-bar');   // never the main app
   if (!h || window.top !== window.self) return;   // the main app and the in-app Quest have their own header
   h.classList.add('sx-page-head');

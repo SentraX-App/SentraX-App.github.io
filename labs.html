@@ -84,7 +84,7 @@
   var LABS = [], ROWS = [];
   function labRow(x) {
     return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:180px"><b>' + esc(x.tests) + '</b><small>' + esc(x.labName) + ' \u00B7 ' + dd(x.at) + (x.payStatus === 'paid' ? ' \u00B7 Paid \u20A6' + Number(x.paidTotal || 0).toLocaleString('en-NG') : '') + (x.scheduledFor ? ' \u00B7 collection ' + esc(x.scheduledFor) : '') + '</small>' +
-      (x.results || []).map(function (r) { return '<small>' + esc(r.t) + ': <b>' + esc(r.v) + '</b> ' + esc(r.u || '') + (r.r ? ' (ref ' + esc(r.r) + ')' : '') + (r.f && r.f !== 'N' ? ' <b style="color:#fca5a5">' + esc(r.f) + '</b>' : '') + '</small>'; }).join('') + (x.resultNote ? '<small>' + esc(x.resultNote) + '</small>' : '') + '</span><span class="chip ' + (x.status === 'resulted' ? 'ok' : '') + '">' + esc(x.status) + '</span></div>';
+      (x.results || []).map(function (r) { return '<small>' + esc(r.t) + ': <b>' + esc(r.v) + '</b> ' + esc(r.u || '') + (r.r ? ' (ref ' + esc(r.r) + ')' : '') + (r.f && r.f !== 'N' ? ' <b style="color:#fca5a5">' + esc(r.f) + '</b>' : '') + '</small>'; }).join('') + (x.resultNote ? '<small>' + esc(x.resultNote) + '</small>' : '') + (x.resultFile ? '<small><a download="' + esc(x.resultFileName || 'lab-result') + '" href="' + x.resultFile + '" style="color:#93c5fd;font-weight:700">Open lab report' + (x.resultFile.indexOf('pdf') > 0 ? ' (PDF)' : '') + '</a></small>' : '') + '</span><span class="chip ' + (x.status === 'resulted' ? 'ok' : '') + '">' + esc(x.status) + '</span></div>';
   }
   auth.onAuthStateChanged(function (u) {
     U = u; $('gate').hidden = !!u; $('app').hidden = !u;
