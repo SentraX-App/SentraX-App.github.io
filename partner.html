@@ -526,6 +526,34 @@
   }
 
   /* ---- Sentra-X admin: payout requests, and deliveries Sentra-X arranges by hand (until logistics companies are on the platform) ---- */
+  // A quiet bin on each row. First tap asks "Delete?", second tap deletes. No pop-ups.
+  var BIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+  var BIN_CSS = 'width:auto;min-width:36px;height:36px;min-height:0;margin:0 0 0 4px;padding:0 9px;border-radius:999px;border:1px solid rgba(248,113,113,.3);background:transparent;color:#f87171;box-shadow:none;vertical-align:middle';
+  function binBtn(kind, id, name) { return '<button type="button" data-bin="' + kind + '" data-id="' + esc(id) + '" aria-label="Delete ' + esc(name || '') + '" style="' + BIN_CSS + '">' + BIN + '</button>'; }
+  function removeRecord(kind, id) {
+    if (kind === 'lead') return db.collection('b2bLeads').doc(id).delete();
+    // public listings first so patients stop seeing the partner, then the account itself
+    return Promise.all(['pharmacyListings', 'labListings', 'facilityListings', 'logisticsListings'].map(function (c) {
+      var ref = db.collection(c).doc(id);
+      return ref.get().then(function (d) { return d.exists ? ref.delete() : null; });
+    })).then(function () { return db.collection('partnerOrgs').doc(id).delete(); });
+  }
+  function wireBins(box) {
+    [].forEach.call(box.querySelectorAll('button[data-bin]'), function (b) {
+      var timer;
+      b.onclick = function () {
+        if (!b.getAttribute('data-armed')) {
+          b.setAttribute('data-armed', '1'); b.textContent = 'Delete?'; b.style.background = '#dc2626'; b.style.color = '#fff';
+          timer = setTimeout(function () { b.removeAttribute('data-armed'); b.innerHTML = BIN; b.style.background = 'transparent'; b.style.color = '#f87171'; }, 4000);
+          return;
+        }
+        clearTimeout(timer); b.disabled = true; b.textContent = '\u2026';
+        removeRecord(b.getAttribute('data-bin'), b.getAttribute('data-id')).then(function () {
+          var row = b.closest('.row'); if (row) row.remove();
+        }).catch(function (e) { b.disabled = false; b.removeAttribute('data-armed'); b.innerHTML = BIN; b.style.background = 'transparent'; b.style.color = '#f87171'; alert(msgOf(e)); });
+      };
+    });
+  }
   function adminOps() {
     $('view').insertAdjacentHTML('beforeend', '<div class="card"><h3>Payout requests</h3><div id="ap">Loading\u2026</div></div><div class="card"><h3>Deliveries arranged by Sentra-X</h3><p class="mut">Patients paid the delivery fee in the app. Hire a rider, then enter their name and phone and move each delivery along. The patient sees every step.</p><datalist id="mriders"></datalist><div id="am">Loading\u2026</div></div>');
     function loadPay() {
@@ -764,9 +792,9 @@
   /* ---- Sentra-X admin: organisations only, never patient data ---- */
   function review() {
     $('view').innerHTML = '<div class="card"><h3>Organisations</h3><div id="ol">Loading\u2026</div></div><div id="od"></div><div class="card"><h3>Enquiries from b2b.html</h3><div id="ld">Loading\u2026</div></div>';
-    db.collection('partnerOrgs').orderBy('at', 'desc').limit(100).get().then(function (s) { $('ol').innerHTML = s.empty ? '<p class="mut">No organisations yet.</p>' : s.docs.map(function (d) { var o = d.data(); return '<div class="row"><span>' + esc(o.name) + '<small>' + esc(C.types[o.type] || o.type) + ' \u00B7 ' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + '</small></span><span>' + chip(o.status) + ' <button class="ghost" data-o="' + esc(d.id) + '">Open</button></span></div>'; }).join('');
-      $('ol').querySelectorAll('button[data-o]').forEach(function (b) { b.onclick = function () { orgDetail(b.getAttribute('data-o')); }; }); }).catch(function (e) { $('ol').textContent = msgOf(e); });
-    db.collection('b2bLeads').orderBy('at', 'desc').limit(50).get().then(function (s) { $('ld').innerHTML = s.empty ? '<p class="mut">None yet.</p>' : s.docs.map(function (d) { var l = d.data(); return '<div class="row"><span>' + esc(l.org) + ' <span class="chip">' + esc(l.type || 'n/a') + '</span><small>' + esc(l.contact) + ' \u00B7 ' + esc(l.email) + ' \u00B7 ' + esc(l.phone) + '<br>' + esc(l.message) + '</small></span><span class="mut">' + dd(l.at) + '</span></div>'; }).join(''); }).catch(function (e) { $('ld').textContent = msgOf(e); });
+    db.collection('partnerOrgs').orderBy('at', 'desc').limit(100).get().then(function (s) { $('ol').innerHTML = s.empty ? '<p class="mut">No organisations yet.</p>' : s.docs.map(function (d) { var o = d.data(); return '<div class="row"><span>' + esc(o.name) + '<small>' + esc(C.types[o.type] || o.type) + ' \u00B7 ' + esc(o.regNo) + ' \u00B7 ' + esc(o.regulator || '') + '</small></span><span>' + chip(o.status) + ' <button class="ghost" data-o="' + esc(d.id) + '">Open</button> ' + binBtn('org', d.id, o.name) + '</span></div>'; }).join('');
+      $('ol').querySelectorAll('button[data-o]').forEach(function (b) { b.onclick = function () { orgDetail(b.getAttribute('data-o')); }; }); wireBins($('ol')); }).catch(function (e) { $('ol').textContent = msgOf(e); });
+    db.collection('b2bLeads').orderBy('at', 'desc').limit(50).get().then(function (s) { $('ld').innerHTML = s.empty ? '<p class="mut">None yet.</p>' : s.docs.map(function (d) { var l = d.data(); return '<div class="row"><span>' + esc(l.org) + ' <span class="chip">' + esc(l.type || 'n/a') + '</span><small>' + esc(l.contact) + ' \u00B7 ' + esc(l.email) + ' \u00B7 ' + esc(l.phone) + '<br>' + esc(l.message) + '</small></span><span class="mut">' + dd(l.at) + ' ' + binBtn('lead', d.id, l.org) + '</span></div>'; }).join(''); wireBins($('ld')); }).catch(function (e) { $('ld').textContent = msgOf(e); });
   }
   function abtn(id, p, pilot) { return ' <button class="' + 'ok' + '" data-a="' + id + '" data-pl="' + esc(p.plan) + '" data-bc="' + esc(p.billing) + '" data-mb="' + (Number(p.members) || 0) + '"' + '' + '>' + ((C.plans[p.plan] || {}).pioneer ? 'Activate free (Pioneer)' : 'Activate + invoice') + '</button>'; }
   /* ---- verification documents (CAC, licences, TIN) ---- */
