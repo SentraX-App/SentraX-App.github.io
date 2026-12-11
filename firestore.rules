@@ -871,8 +871,9 @@ service cloud.firestore {
                     || (resource.data.episodeOrgId != '' && pCare(resource.data.episodeOrgId))
                     || (resource.data.episodeId != '' && careOk(resource.data.episodeId + '_' + request.auth.uid)));
       allow update: if signedIn() && (
-                      (pCare(resource.data.labOrgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'scheduledFor', 'results', 'resultNote', 'updatedAt'])
+                      (pCare(resource.data.labOrgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'scheduledFor', 'results', 'resultNote', 'resultFile', 'resultFileName', 'updatedAt'])
                         && request.resource.data.status in ['scheduled', 'collected', 'resulted', 'cancelled']
+                        && (!('resultFile' in request.resource.data) || (request.resource.data.resultFile is string && request.resource.data.resultFile.size() <= 700000 && request.resource.data.resultFile.matches('^data:(image/jpeg|application/pdf);base64,.*')))
                         && (!('results' in request.resource.data) || (request.resource.data.results is list && request.resource.data.results.size() <= 40)))
                    || ((resource.data.requestedBy == request.auth.uid || resource.data.patientUid == request.auth.uid)
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'cancelled' && resource.data.status == 'requested'));
