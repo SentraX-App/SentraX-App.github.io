@@ -19,7 +19,7 @@
     normal: { id: 'normal', name: 'Normal', who: 'For one person',        seats: 1, price: 2000, yearly: 21250 },
     duo:    { id: 'duo',    name: 'Duo',    who: 'For a pair',             seats: 2, price: 3000, yearly: 34999, promoPrice: 1500, promoLimit: 5 },
     family: { id: 'family', name: 'Family', who: 'For your whole family',  seats: 6, price: 6000, yearly: 70000 },
-    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 6000, weeks: 52 },   // weekly: one payment = 7 days; yearly: one payment = 365 days (doctor.html checks the same 6,000)
+    tele:   { id: 'tele',   name: 'Telemedicine', who: 'Doctor appointments only', seats: 1, price: 550, yearly: 28600, weeks: 52 },   // weekly: one payment = 7 days; yearly: one payment = 365 days (doctor.html checks the same 6,000)
     /* ---- Current Doctor Care tiers (the ones on sale). Monthly only. The four above are kept so anyone who already has one keeps it working. ----
        visitMins = length of a home-care visit, visitsPerWeek = home-care visits a week, caregivers = professional home carers assigned. */
     basic:      { id: 'basic',      name: 'Basic',    who: 'Stable & low risk',                seats: 1, price: 10000, yearly: 115000, visitMins: 10, visitsPerWeek: 2, caregivers: 1, visitOptional: true },

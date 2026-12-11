@@ -552,19 +552,29 @@
       var lk = S.links.filter(function (l) { return l.status === 'approved'; }).length, wn = S.links.length - lk;
       var people = S.links.map(function (l) { var ok = l.status === 'approved'; return '<div class="row"><span><b>' + esc(l.patientName || 'No name given') + '</b><small>' + esc(l.email || 'No email on record') + (ok ? ' \u00B7 approved' : ' \u00B7 asking for access') + '</small></span><span>' + (ok ? '' : '<button type="button" data-ok="' + esc(l.uid) + '">Approve</button> ') + '<button type="button" data-no="' + esc(l.uid) + '">Remove</button></span></div>'; }).join('');
       h += sec('link', 'Patient, family and doctor', chipLv(lk && !wn ? 'ok' : 'watch', wn ? wn + ' waiting for approval' : (lk ? lk + ' linked' : 'Not linked')),
-        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team.</small></span></div>' + people + '<p class="mut" style="margin:6px 0 0">Approve only people you know. Approved people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
+        '<div class="row"><span><span class="code">' + esc(ep.inviteCode || '') + '</span><small>Care code. Give it to the patient or a family member: Sentra-X app, More, My care team. Works for 7 days.</small></span><button type="button" id="b-code">New code</button></div>' + people + '<p class="mut" style="margin:6px 0 0">Approve only people you know. Approved people see this patient\'s care record. The patient can also share their app readings. They can unlink at any time.</p>' +
         '<label class="fl">Assigned doctor: email (a registered Sentra-X doctor) and phone for danger-sign alerts</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="dr-em" type="email" placeholder="doctor@hospital.ng" value="' + esc(ep.doctorEmail || '') + '" style="flex:2;min-width:180px"><input id="dr-ph" type="tel" maxlength="30" placeholder="Doctor phone" value="' + esc(ep.doctorPhone || '') + '" style="flex:1;min-width:130px"><button class="ghost" id="dr-save" style="margin:4px 0">Save</button></div><p class="mut" style="margin:4px 0 0;font-size:12.5px">Only this doctor (and the organisation\'s registered contact if no doctor is set) is alerted about this patient. Nobody else in Sentra-X is.</p>', false);
     }
     h += sec('crit', 'How levels are worked out', '', CRITERIA, false, 'span2');
     $('detail').innerHTML = h; if (!keep) window.scrollTo(0, 0);
     $('bk').onclick = goList;
+    if ($('b-code')) $('b-code').onclick = function () {
+      if (!window.confirm('Make a new care code? The old one stops working. Approved people keep access.')) return;
+      var c = newCode(), old = ep.inviteCode;
+      db.collection('careCodes').doc(c).set({ eid: ep.id, epOrgId: S.ctx.orgId, orgName: ep.orgName, at: Date.now() })
+        .then(function () { return db.collection('careEpisodes').doc(ep.id).update({ inviteCode: c }); })
+        .then(function () { ep.inviteCode = c; return db.collection('careCodes').doc(old).delete().catch(function () { /* already gone */ }); })
+        .then(function () { return logAccess(ep.id, 'new code', ''); }).then(function () { openEp(ep.id, true); })
+        .catch(function () { alert('Could not make a new code. Try again.'); });
+    };
     [].forEach.call(document.querySelectorAll('[data-ok],[data-no]'), function (b) { b.onclick = function () {
       var yes = b.hasAttribute('data-ok'), uid = b.getAttribute(yes ? 'data-ok' : 'data-no'), ref = db.collection('careLinks').doc(ep.id + '_' + uid);
       if (!window.confirm(yes ? 'Is this the patient or their family? They will see this care record.' : 'Remove this person\u2019s access?')) return;
-      (yes ? ref.update({ status: 'approved', approvedAt: Date.now() }) : ref.delete()).then(function () { loadLinks(); refresh(); }).catch(function () { alert('Could not save. Try again.'); });
+      var who = (S.links.filter(function (l) { return l.uid === uid; })[0] || {});
+      (yes ? ref.update({ status: 'approved', approvedAt: Date.now() }) : ref.delete()).then(function () { return logAccess(ep.id, yes ? 'approved' : 'removed', who.email || who.patientName || uid); }).then(function () { loadLinks(); openEp(ep.id, true); }).catch(function () { alert('Could not save. Try again.'); });
     }; });
     if ($('b-add')) $('b-add').onclick = visitForm;
-    if ($('b-rev')) $('b-rev').onclick = function () { var nm = visitorName() || (S.u.email || ''); db.collection('careEpisodes').doc(ep.id).update({ reviewedAt: Date.now(), reviewedBy: nm }).then(function () { refresh(); }).catch(function () { alert('Could not save. Try again.'); }); };
+    if ($('b-rev')) $('b-rev').onclick = function () { var nm = visitorName() || 'Care team'; db.collection('careEpisodes').doc(ep.id).update({ reviewedAt: Date.now(), reviewedBy: nm }).then(function () { refresh(); }).catch(function () { alert('Could not save. Try again.'); }); };
     if ($('b-lab')) $('b-lab').onclick = labForm;
     $('b-fhir').onclick = exportFhir; $('b-pdf').onclick = exportPdf; $('b-print').onclick = printSummary;
     if ($('sc-why')) $('sc-why').onclick = function () { S.scOpen = !S.scOpen; $('sc-panel').hidden = !S.scOpen; this.setAttribute('aria-expanded', String(!!S.scOpen)); };
@@ -585,6 +595,9 @@
     var res = (x.results || []).map(function (r) { return '<small>' + esc(r.t) + ': <b>' + esc(r.v) + '</b> ' + esc(r.u || '') + (r.r ? ' (ref ' + esc(r.r) + ')' : '') + (r.f && r.f !== 'N' ? ' <b style="color:#fca5a5">' + esc(r.f) + '</b>' : '') + '</small>'; }).join('');
     return '<div class="row" style="align-items:flex-start"><span style="flex:1;min-width:200px"><b>' + esc(x.tests) + '</b><small>' + esc(x.labName) + ' \u00B7 requested ' + fmtD(x.at) + (x.scheduledFor ? ' \u00B7 collection ' + esc(x.scheduledFor) : '') + '</small>' + res + (x.resultNote ? '<small>' + esc(x.resultNote) + '</small>' : '') + '</span><span class="chip ' + (x.status === 'resulted' ? 'ok' : (x.status === 'cancelled' ? 'danger' : '')) + '">' + esc(x.status) + '</span></div>';
   }
+  function logAccess(eid, action, who) {
+    return db.collection('careEpisodes').doc(eid).collection('accessLog').add({ at: Date.now(), by: S.u.uid, byEmail: S.u.email || '', action: action, who: String(who).slice(0, 120) }).catch(function () { /* the action itself has already saved */ });
+  }
   function visitorName() { try { return localStorage.getItem('sx_care_name') || ''; } catch (e) { return ''; } }
 
   /* ---------- add a visit ---------- */
@@ -596,7 +609,7 @@
     f += '<label class="fl">Note or plan</label><textarea id="v-note" rows="3" maxlength="600" placeholder="What you saw, what you did, what is next"></textarea><div class="bar"><button id="v-save" class="ok">Save</button><button class="ghost" id="v-cancel">Cancel</button></div><div class="err" id="v-err" role="alert"></div></div>';
     $('form').innerHTML = f; $('v-cancel').onclick = function () { $('form').innerHTML = ''; };
     $('v-save').onclick = function () {
-      var e = { at: Date.now(), by: S.u.uid, byName: $('v-name').value.trim().slice(0, 60) || (S.u.email || 'Care team').slice(0, 60), byRole: $('v-role').value, kind: doc ? 'note' : 'visit' }, any = false;
+      var e = { at: Date.now(), by: S.u.uid, byName: $('v-name').value.trim().slice(0, 60) || 'Care team', byRole: $('v-role').value, kind: doc ? 'note' : 'visit' }, any = false;
       try { localStorage.setItem('sx_care_name', $('v-name').value.trim()); } catch (x) { /* ignore */ }
       ['sys', 'dia', 'pulse', 'spo2', 'temp', 'rr', 'weight', 'pain'].forEach(function (k) { var v = V.num($('v-' + k).value); if (v != null) { e[k] = v; any = true; } });
       var g = V.glucoseToMmol($('v-glu').value, $('v-gu').value); if (g != null) { e.glucose = g; any = true; }

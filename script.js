@@ -92,6 +92,16 @@ function toggleMoreMenu() {
   }
 }
 
+// Opens another page from the More menu. The menu closes by going "back" in history, which can cancel a page
+// that starts loading at the same moment, so wait for that step to finish first.
+function sxOpenPage(url) {
+  var done = false, had = !!(history.state && history.state.moreSheet);
+  function go() { if (done) return; done = true; window.removeEventListener('popstate', later); window.location.href = url; }
+  function later() { setTimeout(go, 0); }
+  if (had) { window.addEventListener('popstate', later); setTimeout(go, 600); }
+  closeMoreMenu();
+  if (!had) go();
+}
 function closeMoreMenu() {
   const sheet = document.getElementById('more-sheet');
   if (sheet.style.display === 'block' && history.state && history.state.moreSheet) {

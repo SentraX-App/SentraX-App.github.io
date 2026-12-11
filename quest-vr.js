@@ -181,6 +181,12 @@
     try { if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(mag, ms); else if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: mag, weakMagnitude: mag }); } catch (e) { /* no haptics */ }
   }
   function updateTargets(dt) {
+    if (preview && !sess) {                         // on-screen preview: show the ball in front of the camera, tap to "touch" it
+      tgt.visible = !!pref.targets; if (!tgt.visible) return;
+      var spot = [[-0.14, 0.1], [0.14, 0.16], [0.1, -0.1], [-0.12, -0.14]][level % 4];
+      cam.updateMatrixWorld(); tgt.position.set(spot[0], spot[1], -1); cam.localToWorld(tgt.position);
+      return;
+    }
     var show = pref.targets && !info.rest && !info.done && !info.paused && !!sess;
     if (!show) { if (tgt) tgt.visible = false; return; }
     if (!head) { head = { x: cam.position.x, y: cam.position.y - 0.05, z: cam.position.z }; }
@@ -248,6 +254,7 @@
       box.appendChild(bar); box.appendChild(holder); document.body.appendChild(box);
       R.domElement.style.cssText = 'display:block;width:100%;height:100%;'; holder.appendChild(R.domElement);
       preview = { box: holder, root: box }; fitPreview();
+      if (pref.targets) { bar.querySelector('span').textContent = 'Preview: the man is your coach. Tap the glowing ball area to try a touch.'; level = 0; holder.addEventListener('click', function () { level++; }); }
       bar.querySelector('button').addEventListener('click', closePreview);
       last = 0; R.setAnimationLoop(frame);
     });
