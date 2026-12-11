@@ -515,12 +515,18 @@
   let firstAuthEvent = true;
   firebase.auth().onAuthStateChanged(function(user) {
     const wasFirstEvent = firstAuthEvent; firstAuthEvent = false;
-    if (user && !wasFirstEvent) { try { sessionStorage.setItem('sx_fresh_login', '1'); } catch (_e) { /* ignore */ } }
-    // Until a PIN is set on this phone, opening the app starts at the email sign-in page (a restored session is not trusted).
-    // Once a PIN exists, the PIN lock takes over and email sign-in stays as the second choice.
+    // Until a PIN is set on this phone, every fresh open or reload of the app starts at the email sign-in page.
+    // Moving around inside the app, the phone's Back button and the app's own refresh button do not count.
+    // Once a PIN exists, the PIN lock (app-lock.js) takes over and email sign-in stays as the second choice.
     if (user && wasFirstEvent && localStorage.getItem('pinEnrolledOnThisDevice') !== 'true') {
-      let fresh = false; try { fresh = sessionStorage.getItem('sx_fresh_login') === '1'; } catch (_e) { /* ignore */ }
-      if (!fresh) { firebase.auth().signOut().catch(function () { /* ignore */ }); return; }
+      let ask = false;
+      try {
+        const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+        const inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;
+        const keepAt = Number(sessionStorage.getItem('sx_keep') || 0); sessionStorage.removeItem('sx_keep');
+        ask = (nav.type === 'reload' || (nav.type === 'navigate' && !inApp)) && !(Date.now() - keepAt < 8000);
+      } catch (_e) { ask = false; }
+      if (ask) { firebase.auth().signOut().catch(function () { /* ignore */ }); return; }
     }
     if (user) {
       console.log('Sentra-X: auth state -> logged in as', user.email);

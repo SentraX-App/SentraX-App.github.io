@@ -21,11 +21,20 @@
       else if (++tries > 40) clearInterval(t);
     }, 250);
   }
-  [].forEach.call(document.querySelectorAll('.more-tag'), function (t) {   // "New" goes away for good once that item has been opened
-    var b = t.closest('button'); if (!b) return; var key = 'sx_seen_' + (b.id || t.parentNode.textContent.trim().slice(0, 20));
-    try { if (localStorage.getItem(key)) { t.remove(); return; } } catch (e) { return; }
-    b.addEventListener('click', function () { try { localStorage.setItem(key, '1'); } catch (e) {} t.remove(); }, true);
-  });
+  // "New" tags: gone for good once that item has been opened (works however the menu is drawn).
+  function tagKey(btn) { return 'sx_seen_' + btn.textContent.replace(/\bnew\b/ig, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
+  function stripSeen() {
+    [].forEach.call(document.querySelectorAll('.more-tag'), function (t) {
+      var b = t.closest('button, a'); if (!b) return;
+      try { if (localStorage.getItem(tagKey(b))) t.remove(); } catch (e) { /* ignore */ }
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('button, a');
+    if (b && b.querySelector('.more-tag')) { try { localStorage.setItem(tagKey(b), '1'); } catch (x) { /* ignore */ } setTimeout(stripSeen, 0); }
+    if (e.target.closest && e.target.closest('#sx-refresh-btn, .sx-refresh-top')) { try { sessionStorage.setItem('sx_keep', String(Date.now())); } catch (x) { /* ignore */ } }
+  }, true);
+  stripSeen(); try { new MutationObserver(stripSeen).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
   var h = !document.getElementById('applock-overlay') && document.querySelector('body > header, body > .lib-bar');   // never the main app
   if (!h || window.top !== window.self) return;   // the main app and the in-app Quest have their own header
   h.classList.add('sx-page-head');
