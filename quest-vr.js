@@ -72,6 +72,7 @@
 
   /* ---------- the VR world ---------- */
   var R = null, scene = null, cam = null, group = null, coach = null, panel = null, ctrls = [], tgt = null, ring = null;
+  var BALLS = [['red', 0xef4444], ['green', 0x22c55e], ['yellow', 0xfacc15], ['blue', 0x38bdf8], ['purple', 0xa855f7]];
   var T = 0, last = 0, info = { phase: '', move: 'Sentra Quest', tip: 'Start your quest to begin.', time: '', kind: 'breathe', seat: false, paused: false, done: false, rest: true };
   var hits = 0, level = 0, hitFlash = 0, nextSign = 1, usedTargets = false, head = null, lastPoll = 0, hitAt = 0, vrStartedAt = 0;
   var V3 = null;
@@ -181,10 +182,11 @@
     try { if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(mag, ms); else if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: mag, weakMagnitude: mag }); } catch (e) { /* no haptics */ }
   }
   function updateTargets(dt) {
-    if (preview && !sess) {                         // on-screen preview: show the ball in front of the camera, tap to "touch" it
+    if (preview && !sess) {                         // on-screen game: real coloured balls you tap
       tgt.visible = !!pref.targets; if (!tgt.visible) return;
-      var spot = [[-0.14, 0.1], [0.14, 0.16], [0.1, -0.1], [-0.12, -0.14]][level % 4];
+      var spot = [[-0.15, -0.02], [0.15, 0.12], [0.14, -0.2], [-0.14, 0.14], [0, -0.24]][level % 5];
       cam.updateMatrixWorld(); tgt.position.set(spot[0], spot[1], -1); cam.localToWorld(tgt.position);
+      tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) ring.material.color.setHex(BALLS[level % 5][1]);
       return;
     }
     var show = pref.targets && !info.rest && !info.done && !info.paused && !!sess;
@@ -254,7 +256,18 @@
       box.appendChild(bar); box.appendChild(holder); document.body.appendChild(box);
       R.domElement.style.cssText = 'display:block;width:100%;height:100%;'; holder.appendChild(R.domElement);
       preview = { box: holder, root: box }; fitPreview();
-      if (pref.targets) { bar.querySelector('span').textContent = 'Preview: the man is your coach. Tap the glowing ball area to try a touch.'; level = 0; holder.addEventListener('click', function () { level++; }); }
+      if (pref.targets) {
+        var say = bar.querySelector('span'), hits = 0, praise = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'];
+        level = 0; say.textContent = 'Coach Sentra: touch the ' + BALLS[0][0] + ' ball.';
+        holder.addEventListener('pointerdown', function (ev) {
+          if (!tgt || !R) return;
+          var r = R.domElement.getBoundingClientRect(), v = tgt.position.clone().project(cam);
+          var dx = ev.clientX - (r.left + (v.x + 1) / 2 * r.width), dy = ev.clientY - (r.top + (1 - v.y) / 2 * r.height);
+          if (Math.sqrt(dx * dx + dy * dy) > 60) { say.textContent = 'Coach Sentra: almost. Touch the ' + BALLS[level % 5][0] + ' ball.'; return; }
+          hits++; level++; if (navigator.vibrate) navigator.vibrate(40);
+          say.textContent = praise[hits % 4] + ' ' + hits + ' touched. Now the ' + BALLS[level % 5][0] + ' one.';
+        });
+      }
       bar.querySelector('button').addEventListener('click', closePreview);
       last = 0; R.setAnimationLoop(frame);
     });
