@@ -251,6 +251,7 @@ nav button.active .icon { background: rgba(59, 140, 245, 0.2); filter: none; }
 
 /* sign-in, PIN and onboarding keep their own layout, just flatter */
 #auth-overlay, #onboarding-overlay, #pin-screen-overlay, #quick-unlock-enroll-overlay { background: radial-gradient(circle at 30% 10%, #14406b 0%, #0a1727 70%); }
+#applock-overlay { background: radial-gradient(circle at 30% 10%, #14406b 0%, #0a1727 70%) !important; }
 #auth-overlay button, #onboarding-overlay button { box-shadow: none; }
 
 @media (max-width: 360px) {

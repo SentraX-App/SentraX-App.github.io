@@ -89,7 +89,7 @@
       var off = purpose === 'disable';
       $('al-title').textContent = off ? 'Turn off app lock' : 'Sentra-X is locked';
       $('al-sub').textContent = off ? 'Enter your PIN to confirm' : 'Enter your PIN to open';
-      $('al-forgot').textContent = off ? 'Cancel' : 'Forgot PIN? Sign in';
+      $('al-forgot').textContent = off ? 'Cancel' : 'Use email & password instead';
       say(''); buf = ''; busy = false; drawDots(); startWaitIfAny();
     }
 
@@ -138,7 +138,6 @@
 
     $('al-forgot').addEventListener('click', function () {
       if (purpose === 'disable') { hideOverlay(); purpose = 'open'; buf = ''; return; }
-      if (!confirm('Sign in with your email and password instead? Then you can set a new PIN from More > Set / Change PIN.')) return;
       try {
         if (window.firebase && firebase.auth) {
           firebase.auth().signOut().then(function () { release(); }).catch(function () { say('Could not sign out right now. Check your connection and try again.'); });
