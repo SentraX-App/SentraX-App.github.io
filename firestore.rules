@@ -333,7 +333,8 @@ service cloud.firestore {
     // ====================================================================
     function verifiedEmail() { return signedIn() && request.auth.token.email_verified == true; }
     function pRole(org) {
-      return signedIn() && exists(/databases/$(database)/documents/partnerOrgs/$(org)/members/$(request.auth.uid))
+      return signedIn() && exists(/databases/$(database)/documents/partnerOrgs/$(org))   // a removed partner loses all access
+        && exists(/databases/$(database)/documents/partnerOrgs/$(org)/members/$(request.auth.uid))
         ? get(/databases/$(database)/documents/partnerOrgs/$(org)/members/$(request.auth.uid)).data.role : '';
     }
     function pMember(org) { return pRole(org) != ''; }
@@ -353,7 +354,7 @@ service cloud.firestore {
       // Managers may edit contact details only. Name, licence number, type, status and plan cannot be self-edited after registration.
       allow update: if isAdmin()
                     || (pMgr(orgId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['address', 'state', 'phone', 'contactName', 'contactEmail']));
-      allow delete: if false;
+      allow delete: if isAdmin();
 
       match /members/{uid} {
         allow read: if pMember(orgId) || isAdmin();
@@ -468,7 +469,7 @@ service cloud.firestore {
                     && request.resource.data.message is string && request.resource.data.message.size() <= 800
                     && request.resource.data.type in ['', 'hospital', 'clinic', 'lab', 'hmo', 'pharmacy', 'workplace', 'gov', 'logistics'];
       allow read, update: if isAdmin();
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ====================================================================
