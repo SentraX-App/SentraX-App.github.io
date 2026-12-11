@@ -62,6 +62,7 @@
   <h1>My care team</h1>
   <p class="sub">Your home care, pharmacies and labs in one place. You can remove any of them at any time.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
+  <p class="mut" id="boot">Loading&hellip;</p>
   <div id="app" hidden>
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
@@ -117,7 +118,7 @@
   (function () { var h = (location.hash || '').replace('#', ''); if (h === 'pharmacy') location.replace('pharmacy.html'); else if (h === 'labs') location.replace('labs.html'); })();
 
   auth.onAuthStateChanged(function (u) {
-    U = u; $('gate').hidden = !!u; $('app').hidden = !u;
+    U = u; $('boot').hidden = true; $('gate').hidden = !!u; $('app').hidden = !u;
     if (u) { loadTeam(); loadAllowance(); loadFacilities(); loadLinks().then(loadEps); }
   });
 

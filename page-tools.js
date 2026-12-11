@@ -11,7 +11,7 @@
   setTimeout(function () {   // never leave someone staring at "Loading"
     [].forEach.call(document.querySelectorAll('main .mut'), function (p) { if (/^Loading/.test(p.textContent)) p.textContent = 'Still loading. Check your internet, then tap reload.'; });
   }, 10000);
-  var h = document.querySelector('header, .lib-bar');
+  var h = !document.getElementById('applock-overlay') && document.querySelector('body > header, body > .lib-bar');   // never the main app
   if (!h || window.top !== window.self) return;   // the main app and the in-app Quest have their own header
   h.classList.add('sx-head');
   if (document.querySelector('.q-tabs')) s.textContent += '.q-tabs{top:68px!important}';
