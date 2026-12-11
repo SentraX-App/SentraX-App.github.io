@@ -237,6 +237,8 @@ jobs:
           cat > $D/MainActivity.java <<'EOF'
           package app.sentrax.android;
 
+          import android.content.Intent;
+          import android.net.Uri;
           import android.webkit.WebResourceError;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebView;
@@ -253,6 +255,24 @@ jobs:
               try {
                 WebView wv = getBridge().getWebView();
                 wv.setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                  // Open WhatsApp directly in its own task, so Android never shows its "Open with"
+                  // chooser inside Sentra-X (some phones then rename the app "TranResolver").
+                  @Override
+                  public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri u = request.getUrl();
+                    if ("whatsapp".equals(u.getScheme()) || "wa.me".equals(u.getHost())) {
+                      for (String pkg : new String[] { "com.whatsapp", "com.whatsapp.w4b" }) {
+                        try {
+                          Intent i = new Intent(Intent.ACTION_VIEW, u);
+                          i.setPackage(pkg);
+                          i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          view.getContext().startActivity(i);
+                          return true;
+                        } catch (Exception e) { /* not installed: try the next one */ }
+                      }
+                    }
+                    return super.shouldOverrideUrlLoading(view, request);
+                  }
                   @Override
                   public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                     if (request != null && request.isForMainFrame()) {
