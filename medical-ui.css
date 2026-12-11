@@ -437,3 +437,7 @@ nav button:focus-visible .icon { outline: 2px solid #fff; outline-offset: 2px; }
 .screen > .sx-back-bar .sx-back-btn svg { width: 20px; height: 20px; flex: 0 0 20px; }
 .screen > .sx-back-bar .sx-back-btn:active { background: var(--m-surface); transform: scale(0.97); }
 .screen > .sx-back-bar .sx-back-btn:focus-visible { outline: 2px solid #7db8ff; outline-offset: 2px; }
+
+/* Edit / Remove are text links: no stray button edges */
+.cg-actions button, .cg-actions button:active { border: 0 !important; box-shadow: none !important; background: none !important; }
+.cg-actions button::before, .cg-actions button::after { content: none !important; }

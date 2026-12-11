@@ -1,8 +1,7 @@
 /* One header look on every page (same as the Vitals screen), and no blue tap boxes on touch screens. */
 (function () {
   var s = document.createElement('style');
-  s.textContent = 'html body{background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%) fixed #0b1220!important}' +   /* same colour as the lock screen */
-    '@media (hover:none){nav button:focus-visible .icon{outline:none!important}*:focus,*:focus-visible{outline:none!important}*{-webkit-tap-highlight-color:transparent}}' +
+  s.textContent = '@media (hover:none){nav button:focus-visible .icon{outline:none!important}*:focus,*:focus-visible{outline:none!important}*{-webkit-tap-highlight-color:transparent}}' +
     '.sx-page-head{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;background:#fff!important;border-bottom:3px solid!important;border-image:linear-gradient(90deg,#1d4ed8,#22b8e0,#e8b84a) 1!important}' +
     '.sx-page-head img{order:0;height:42px!important;width:auto!important;margin:0 auto 0 0!important;padding:0!important;background:none!important;box-shadow:none!important}' +
     '.sx-page-head .sx-reload,.sx-page-head a{background:#eef6ff!important;border:1px solid #bcd4f6!important;color:#1d4ed8!important;box-shadow:none!important;height:40px!important;min-height:0!important;margin:0!important;display:flex!important;align-items:center;justify-content:center;font-weight:700;text-decoration:none}' +
