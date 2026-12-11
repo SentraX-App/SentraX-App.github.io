@@ -316,11 +316,12 @@
   // Which patients have linked the Sentra-X app (so staff know who can share readings here).
   function loadLinks() {
     if (!S.ctx || !S.ctx.canOrg) return;
-    db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}; s.forEach(function (d) { var x = d.data(); if (x.status === 'approved') m[x.eid] = (m[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
+    db.collection('careLinks').where('epOrgId', '==', S.ctx.orgId).get().then(function (s) { var m = {}, w = {}; S.waitN = w; s.forEach(function (d) { var x = d.data(); if (x.status === 'approved') m[x.eid] = (m[x.eid] || 0) + 1; else w[x.eid] = (w[x.eid] || 0) + 1; }); S.linkN = m; drawList(); }).catch(function () { /* the link marker is optional */ });
   }
   function linkLine(e) {
     var n = S.linkN ? (S.linkN[e.id] || 0) : null, bits = [];
     if (n !== null && e.status !== 'closed') bits.push(n ? '\u25CF Patient app linked' : '\u25CB Not linked yet');
+    if (S.waitN && S.waitN[e.id]) bits.unshift('<b style="color:#fbbf24">Access request waiting for your approval</b>');
     if (e.lastBy) bits.push('last by ' + esc(e.lastBy));
     return bits.length ? '<small class="lk' + (n ? ' on' : '') + '">' + bits.join(' \u00B7 ') + '</small>' : '';
   }

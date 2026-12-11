@@ -286,8 +286,11 @@
     return { t: STATUS_TXT[x.status] || x.status, c: stColor(x.status) };
   }
   function drawOrders() {
-    if (!ORD.length) { $('reqs').innerHTML = '<div class="card"><div class="empty">No orders yet.</div></div>'; return; }
-    $('reqs').innerHTML = ORD.map(function (r) {
+    // "Not available" orders clear from the screen once the day is over (the record itself is kept).
+    var today = new Date().toDateString();
+    var shown = ORD.filter(function (r) { return r.x.status !== 'unavailable' || new Date(r.x.updatedAt || r.x.at || 0).toDateString() === today; });
+    if (!shown.length) { $('reqs').innerHTML = '<div class="card"><div class="empty">No orders yet.</div></div>'; return; }
+    $('reqs').innerHTML = shown.map(function (r) {
       var x = r.x, d = DEL[r.id] || null, home = x.fulfilment === 'delivery', priced = Number(x.drugTotal) > 0, paid = x.payStatus === 'paid';
       var rich = home || priced || paid, open = !paid && (x.status === 'new' || x.status === 'seen' || (x.status === 'ready' && rich));
       if (!rich) {   // an ordinary pick-up order, shown exactly as before

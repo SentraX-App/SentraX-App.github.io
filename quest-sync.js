@@ -39,11 +39,12 @@
     box = document.createElement('div'); box.id = 'quest-overlay';
     box.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0f172a;display:flex;flex-direction:column;';
     bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:3px solid;border-image:linear-gradient(90deg,#1d4ed8,#22b8e0,#e8b84a) 1;';
-    bar.innerHTML = '<img src="logo-header.png" alt="Sentra-X" style="height:42px;margin-right:auto"><span style="font-size:11px;color:#64748b;text-align:right;"></span><button type="button" id="quest-reload" aria-label="Reload" style="width:40px;padding:0;border-radius:50%;font-size:20px;height:40px;margin:0;border:1px solid #bcd4f6;background:#eef6ff;color:#1d4ed8;box-shadow:none;font-weight:700;">\u21BB</button><button type="button" id="quest-close" style="width:auto;padding:0 14px;border-radius:999px;font-size:14px;height:40px;margin:0;border:1px solid #bcd4f6;background:#eef6ff;color:#1d4ed8;box-shadow:none;font-weight:700;">\u2190 Back</button>';
+    bar.innerHTML = '<img src="logo-header.png" alt="Sentra-X" style="height:42px;margin-right:auto"><span style="font-size:11px;color:#64748b;text-align:right;"></span><button type="button" id="quest-reload" aria-label="Reload" style="width:40px;padding:0;border-radius:50%;font-size:20px;height:40px;margin:0;border:1px solid #bcd4f6;background:#eef6ff;color:#1d4ed8;box-shadow:none;font-weight:700;">\u21BB</button><button type="button" id="quest-close" style="width:auto;padding:0 14px;border-radius:999px;font-size:14px;height:40px;margin:0;border:1px solid #bcd4f6;background:#eef6ff;color:#1d4ed8;box-shadow:none;font-weight:700;">? Help</button>';
     var f = document.createElement('iframe'); f.src = 'exergame.html?embed=1'; f.title = 'Sentra Quest';
     f.setAttribute('allow', 'camera; accelerometer; gyroscope; autoplay; xr-spatial-tracking; fullscreen'); f.style.cssText = 'flex:1;width:100%;border:0;background:#0f172a;';
     box.appendChild(bar); box.appendChild(f); document.body.appendChild(box);
-    bar.querySelector('#quest-close').addEventListener('click', close);
+    bar.querySelector('img').addEventListener('click', close);
+    bar.querySelector('#quest-close').addEventListener('click', function () { close(); if (window.sxOpenHelp) window.sxOpenHelp(false); });
     bar.querySelector('#quest-reload').addEventListener('click', function () { f.src = f.src; });
     window.addEventListener('message', onMsg);
   };
