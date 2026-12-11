@@ -9,6 +9,7 @@
     '.sx-page-head .sx-reload{width:40px!important;padding:0!important;border-radius:50%!important}' +
     '.sx-page-head .sx-help{width:auto!important;padding:0 14px!important;border-radius:999px!important}';
   document.head.appendChild(s);
+  s.textContent += '.sx-back-bar,.art-reader-back{display:none!important}';   // the phone's Back button does this
   setTimeout(function () {   // never leave someone staring at "Loading"
     [].forEach.call(document.querySelectorAll('main .mut'), function (p) { if (/^Loading/.test(p.textContent)) p.textContent = 'Still loading. Check your internet, then tap reload.'; });
   }, 10000);
