@@ -91,6 +91,9 @@ export default {
     const m = SUB.exec(url.hostname);
     const role = m ? m[1].toLowerCase() : null;   // 'partners', 'care' or null
 
+    // AdSense looks for this file at the main address. Served here so it is always found, as plain text, on every address.
+    if (p === '/ads.txt') return new Response('google.com, pub-5333717271762861, DIRECT, f08c47fec0942fa0\n', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+
     if (p === '/api/paystack/verify') return verifyPaystack(request, env, url);   // same on every address
 
     if (role === 'partners') {
