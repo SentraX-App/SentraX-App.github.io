@@ -523,8 +523,8 @@
       try {
         const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
         const inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;
-        const keepAt = Number(sessionStorage.getItem('sx_keep') || 0); sessionStorage.removeItem('sx_keep');
-        ask = (nav.type === 'reload' || (nav.type === 'navigate' && !inApp)) && !(Date.now() - keepAt < 8000);
+        const force = sessionStorage.getItem('sx_force_login') === '1'; sessionStorage.removeItem('sx_force_login');   // set when another page was reloaded
+        ask = force || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
       } catch (_e) { ask = false; }
       if (ask) {
         firebase.auth().signOut().catch(function () { /* ignore */ });

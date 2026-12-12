@@ -225,7 +225,12 @@
       tgt.visible = !!pref.targets && hitsShown < 12; if (progMesh) progMesh.visible = false; stepBursts(dt);
       if (!tgt.visible) return;
       var tier = Math.min(2, Math.floor(level / 6)), sx = pref.side === 'left' ? -1 : pref.side === 'right' ? 1 : (level % 2 ? 1 : -1);
-      var g = [[0.72, 0.12], [0.74, 0.4], [0.6, 0.66]][tier], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
+      var SPOTS = [
+        [[0.72, 0.1], [0.66, 0.34], [0.78, -0.04], [0.62, 0.2], [0.74, 0.42], [0.68, -0.1]],      // level 1: near and low
+        [[0.74, 0.44], [0.64, 0.6], [0.78, 0.28], [0.7, 0.72], [0.62, 0.42], [0.76, 0.58]],         // level 2: higher
+        [[0.6, 0.74], [0.7, 0.8], [0.8, 0.5], [0.56, 0.62], [0.76, 0.76], [0.66, 0.54]]            // level 3: highest and furthest
+      ];
+      var g = SPOTS[tier][(level * 5 + tier) % 6], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
       var pul = 1 + 0.07 * Math.sin(T * 5) + (holding ? 0.12 : 0);
       cam.updateMatrixWorld(); tgt.scale.setScalar(1.05 * pul); tgt.position.set(sx * g[0] * hw, g[1] * hh, -1); cam.localToWorld(tgt.position);
       tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) { ring.material.color.setHex(BALLS[level % 5][1]); ring.rotation.z += dt; }

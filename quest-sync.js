@@ -45,7 +45,7 @@
     box.appendChild(bar); box.appendChild(f); document.body.appendChild(box);
     bar.querySelector('#quest-close').addEventListener('click', close);   // also what the phone's Back button uses
     bar.querySelector('#quest-help').addEventListener('click', function () { if (window.sxOpenHelp) { close(); setTimeout(function () { window.sxOpenHelp(false); }, 300); } });
-    bar.querySelector('#quest-reload').addEventListener('click', function () { f.src = f.src; });
+    bar.querySelector('#quest-reload').addEventListener('click', function () { location.reload(); });
     window.addEventListener('message', onMsg);
   };
 })();

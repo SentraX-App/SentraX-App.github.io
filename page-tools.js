@@ -32,9 +32,15 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('button, a');
     if (b && b.querySelector('.more-tag')) { try { localStorage.setItem(tagKey(b), '1'); } catch (x) { /* ignore */ } setTimeout(stripSeen, 0); }
-    if (e.target.closest && e.target.closest('#sx-refresh-btn, .sx-refresh-top')) { try { sessionStorage.setItem('sx_keep', String(Date.now())); } catch (x) { /* ignore */ } }
   }, true);
   stripSeen(); try { new MutationObserver(stripSeen).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+  // Reloading any page other than the main app goes back through the main app, so sign-in or the PIN lock always decides.
+  try {
+    var navT = (performance.getEntriesByType('navigation')[0] || {}).type;
+    if (navT === 'reload' && !document.getElementById('applock-overlay') && window.top === window.self && !/^\/(care|partner|b2b|download|about|contact|privacy|terms|delete-account|editorial-policy|articles)/.test(location.pathname)) {
+      sessionStorage.setItem('sx_force_login', '1'); location.replace('/'); return;
+    }
+  } catch (e) { /* ignore */ }
   var h = !document.getElementById('applock-overlay') && document.querySelector('body > header, body > .lib-bar');   // never the main app
   if (!h || window.top !== window.self) return;   // the main app and the in-app Quest have their own header
   h.classList.add('sx-page-head');
