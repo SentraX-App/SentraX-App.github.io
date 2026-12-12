@@ -63,7 +63,7 @@
   }
 
   /* ---------- headset detection ---------- */
-  var xrOk = false, sess = null, preview = null, card = null, holding = false;
+  var xrOk = false, sess = null, preview = null, card = null, holding = false, holdStart = 0, celebrateUntil = 0, bursts = [], progMesh = null, hitsShown = 0;
   function detect() {
     try { if (!navigator.xr || !navigator.xr.isSessionSupported) return Promise.resolve(false); return navigator.xr.isSessionSupported('immersive-vr').then(Boolean).catch(function () { return false; }); }
     catch (e) { return Promise.resolve(false); }
@@ -179,7 +179,7 @@
     info.rest = up.indexOf('REST') > -1 || up.indexOf('WARM') > -1;
     info.kind = !info.rest && ANIM.test(a) ? a : 'breathe';
     info.seat = (!info.rest && m && m.getAttribute('data-seat') !== null) ? m.getAttribute('data-seat') === '1' : modeSeat();   // follows the Standing / Seated setting
-    if (preview && !sess) info.kind = 'breathe';   // in the on-screen preview the coach stands calmly and watches
+    if (preview && !sess) info.kind = Date.now() < celebrateUntil ? 'clap' : 'rest';   // in the preview the coach watches calmly, and claps when you succeed
     var pb = $('w-pause'); info.paused = !!(pb && /resume/i.test(pb.textContent || ''));
     var sd = $('s-done'); info.done = !!(sd && !sd.hidden);
     if (!work.hidden || info.done) { /* live quest */ } else { info.move = 'Sentra Quest'; info.tip = 'Start your quest on the screen to begin.'; info.time = ''; info.phase = ''; info.rest = true; info.kind = 'breathe'; info.seat = modeSeat(); }
@@ -196,14 +196,45 @@
     var gp = c && c.userData && c.userData.gp;
     try { if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(mag, ms); else if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: mag, weakMagnitude: mag }); } catch (e) { /* no haptics */ }
   }
+  function burst(pos, color) {   // a small spray of sparkles where you touched the ball
+    for (var i = 0; i < 16; i++) {
+      var m = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: color, transparent: true }));
+      m.position.copy(pos); var a = Math.random() * Math.PI * 2, sp = 0.25 + Math.random() * 0.35;
+      m.userData = { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: (Math.random() - 0.5) * 0.2, life: 0.8 };
+      scene.add(m); bursts.push(m);
+    }
+  }
+  function stepBursts(dt) {
+    for (var i = bursts.length - 1; i >= 0; i--) {
+      var m = bursts[i], u = m.userData; u.life -= dt;
+      if (u.life <= 0) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); bursts.splice(i, 1); continue; }
+      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.material.opacity = Math.min(1, u.life / 0.5);
+    }
+  }
+  var actx = null;
+  function chime(step) {   // a soft rising note on each success
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), gn = actx.createGain(), f = [523, 587, 659, 784, 880][step % 5];
+      o.type = 'sine'; o.frequency.value = f; gn.gain.setValueAtTime(0.0001, actx.currentTime); gn.gain.exponentialRampToValueAtTime(0.16, actx.currentTime + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.5);
+      o.connect(gn); gn.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.55);
+    } catch (e) { /* sound is optional */ }
+  }
   function updateTargets(dt) {
-    if (preview && !sess) {                         // on-screen game: real coloured balls you tap
-      tgt.visible = !!pref.targets; if (!tgt.visible) return;
-      // graded reach: starts near and low on the affected side, then gets higher and further every 6 reaches
+    if (preview && !sess) {                         // on-screen reach game
+      tgt.visible = !!pref.targets && hitsShown < 12; if (progMesh) progMesh.visible = false; stepBursts(dt);
+      if (!tgt.visible) return;
       var tier = Math.min(2, Math.floor(level / 6)), sx = pref.side === 'left' ? -1 : pref.side === 'right' ? 1 : (level % 2 ? 1 : -1);
-      var gx = [0.74, 0.8, 0.84][tier], gy = [-0.1, 0.25, 0.6][tier], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
-      cam.updateMatrixWorld(); tgt.scale.setScalar(holding ? 1.7 : 1.4); tgt.position.set(sx * gx * hw, gy * hh, -1); cam.localToWorld(tgt.position);
-      tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) ring.material.color.setHex(BALLS[level % 5][1]);
+      var g = [[0.72, 0.12], [0.74, 0.4], [0.6, 0.66]][tier], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
+      var pul = 1 + 0.07 * Math.sin(T * 5) + (holding ? 0.12 : 0);
+      cam.updateMatrixWorld(); tgt.scale.setScalar(1.05 * pul); tgt.position.set(sx * g[0] * hw, g[1] * hh, -1); cam.localToWorld(tgt.position);
+      tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) { ring.material.color.setHex(BALLS[level % 5][1]); ring.rotation.z += dt; }
+      if (holding) {   // a ring fills up around the ball while you hold it
+        var pr = Math.min(1, (Date.now() - holdStart) / 800);
+        if (!progMesh) { progMesh = new THREE.Mesh(new THREE.RingGeometry(0.125, 0.15, 48, 1, Math.PI / 2, -0.01), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })); scene.add(progMesh); }
+        progMesh.geometry.dispose(); progMesh.geometry = new THREE.RingGeometry(0.125, 0.15, 48, 1, Math.PI / 2, -Math.PI * 2 * Math.max(0.02, pr));
+        progMesh.position.copy(tgt.position); progMesh.lookAt(cam.position); progMesh.visible = true;
+      }
       return;
     }
     var show = pref.targets && !info.rest && !info.done && !info.paused && !!sess;
@@ -274,28 +305,42 @@
       R.domElement.style.cssText = 'display:block;width:100%;height:100%;'; holder.appendChild(R.domElement);
       preview = { box: holder, root: box }; fitPreview();
       if (pref.targets) {
-        var say = bar.querySelector('span'), hits = 0, SESSION = 12, holdAt = 0, tm;
+        var say = bar.querySelector('span'), SESSION = 12, t0 = Date.now(), hits = 0;
         var side = pref.side === 'both' ? 'either arm' : 'your ' + pref.side + ' arm';
-        level = 0; holding = false;
-        function ask() { say.textContent = 'Coach Sentra watches. Reach with ' + side + ' to the ' + BALLS[level % 5][0] + ' ball and hold it for a moment. ' + hits + ' of ' + SESSION + '.'; }
+        level = 0; holding = false; hitsShown = 0; celebrateUntil = 0;
+        var strip = document.createElement('div'); strip.style.cssText = 'position:absolute;left:0;top:0;height:5px;width:0;background:linear-gradient(90deg,#22b8e0,#22c55e);transition:width .4s ease;z-index:5';
+        var chip = document.createElement('div'); chip.style.cssText = 'position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 16px;border-radius:999px;background:rgba(10,18,34,.82);border:1px solid rgba(147,197,253,.35);color:#e2e8f0;font-weight:600;font-size:14px;z-index:5;white-space:nowrap';
+        holder.appendChild(strip); holder.appendChild(chip);
+        function lv() { return Math.min(3, Math.floor(level / 6) + 1); }
+        function hud() { strip.style.width = (hits / SESSION * 100) + '%'; chip.textContent = 'Level ' + lv() + ' \u00B7 Reach ' + Math.min(hits + 1, SESSION) + ' of ' + SESSION; }
+        function ask() { say.textContent = 'Reach with ' + side + ' to the ' + BALLS[level % 5][0] + ' ball and hold it. Coach Sentra is watching.'; hud(); }
         ask();
         function near(ev) {
           var r = R.domElement.getBoundingClientRect(), v = tgt.position.clone().project(cam);
           var dx = ev.clientX - (r.left + (v.x + 1) / 2 * r.width), dy = ev.clientY - (r.top + (1 - v.y) / 2 * r.height);
-          return Math.sqrt(dx * dx + dy * dy) <= 70;
+          return Math.sqrt(dx * dx + dy * dy) <= 80;
+        }
+        function finish() {
+          var s = Math.round((Date.now() - t0) / 1000), card = document.createElement('div');
+          card.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,10,20,.72);z-index:6';
+          card.innerHTML = '<div style="max-width:320px;width:100%;padding:24px;border-radius:22px;background:#0f1b33;border:1px solid #243457;color:#fff;text-align:center"><div style="font-size:42px">\u2B50</div><h2 style="margin:6px 0 4px;font-size:22px">Session complete</h2><p style="margin:0 0 14px;color:#94a3b8;font-size:14px;line-height:1.5">' + SESSION + ' reaches \u00B7 ' + Math.floor(s / 60) + 'm ' + (s % 60) + 's<br>Show this to your physiotherapist.</p><button type="button" id="vr-again" style="width:100%;margin:0 0 8px">Play again</button><button type="button" id="vr-done" class="switch" style="width:100%;margin:0">Close</button></div>';
+          holder.appendChild(card);
+          card.querySelector('#vr-again').onclick = function () { card.remove(); hits = 0; level = 0; hitsShown = 0; t0 = Date.now(); ask(); };
+          card.querySelector('#vr-done').onclick = function () { bar.querySelector('button').click(); };
         }
         holder.addEventListener('pointerdown', function (ev) {
           if (!tgt || !R || hits >= SESSION) return;
           if (!near(ev)) { say.textContent = 'Almost. Reach for the ' + BALLS[level % 5][0] + ' ball.'; return; }
-          holding = true; holdAt = Date.now(); say.textContent = 'Hold it\u2026 steady.';
+          holding = true; holdStart = Date.now(); say.textContent = 'Hold it\u2026 steady.';
         });
         function release() {
           if (!holding) return; holding = false;
-          if (Date.now() - holdAt < 800) { say.textContent = 'Hold a little longer, nice and slow.'; return; }
-          hits++; level++; if (navigator.vibrate) navigator.vibrate(60);
+          if (Date.now() - holdStart < 800) { say.textContent = 'Hold a little longer, nice and slow.'; return; }
+          burst(tgt.position.clone(), BALLS[level % 5][1]); chime(hits); celebrateUntil = Date.now() + 1300;
+          hits++; level++; hitsShown = hits; if (navigator.vibrate) navigator.vibrate(60);
           try { var log = JSON.parse(localStorage.getItem('sx_vr_log') || '[]'); log.push({ at: Date.now(), reach: hits, side: pref.side }); localStorage.setItem('sx_vr_log', JSON.stringify(log.slice(-200))); } catch (e) { /* ignore */ }
-          if (hits >= SESSION) { say.textContent = 'Well done: ' + SESSION + ' reaches. Rest now, and show your physiotherapist this count.'; return; }
-          say.textContent = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'][hits % 4] + ' ' + hits + ' of ' + SESSION + '. Next: the ' + BALLS[level % 5][0] + ' ball' + (hits % 6 === 0 ? ', a little higher and further.' : '.');
+          if (hits >= SESSION) { hud(); setTimeout(finish, 900); say.textContent = 'Well done. Rest now.'; return; }
+          say.textContent = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'][hits % 4] + (hits % 6 === 0 ? ' Next level: a little higher and further.' : ' Next: the ' + BALLS[level % 5][0] + ' ball.'); hud();
         }
         holder.addEventListener('pointerup', release); holder.addEventListener('pointercancel', function () { holding = false; });
       }

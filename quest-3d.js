@@ -297,6 +297,11 @@
         r.lL.hp.rotation.z = 0.04 + 0.12 * eA * Math.sin(p * 2); r.lR.hp.rotation.z = -0.04 - 0.12 * eB * Math.sin(p * 2);
         r.aL.sh.rotation.x = -0.5; r.aR.sh.rotation.x = -0.5; r.aL.el.rotation.x = -0.6; r.aR.el.rotation.x = -0.6;
         break;
+      case 'rest':   // calm: arms relaxed by the sides, gentle breathing
+        d = (1 - Math.cos(p / 3)) / 2;
+        for (i = 0; i < 2; i++) { L[i].sh.rotation.z = L[i].side * 0.05; }
+        r.chest.scale.set(1 + 0.03 * d, 1 + 0.015 * d, 1 + 0.03 * d);
+        break;
       default: /* breathe: rest and warm-up */
         d = (1 - Math.cos(p / 3)) / 2;
         for (i = 0; i < 2; i++) { L[i].sh.rotation.z = L[i].side * (0.12 + 0.5 * d); }

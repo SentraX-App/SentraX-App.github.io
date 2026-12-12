@@ -441,3 +441,5 @@ nav button:focus-visible .icon { outline: 2px solid #fff; outline-offset: 2px; }
 /* Edit / Remove are text links: no stray button edges */
 .cg-actions button, .cg-actions button:active { border: 0 !important; box-shadow: none !important; background: none !important; }
 .cg-actions button::before, .cg-actions button::after { content: none !important; }
+
+#greeting { padding-top: 14px; }
