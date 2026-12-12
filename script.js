@@ -876,7 +876,8 @@ function checkBP() {
 
   if (risk.severity >= 3) {
     const safeLevel = risk.level.replace(/'/g, "");
-    cgBtn.innerHTML = '<button class="danger" onclick="alertCaregiverNow(' + sys + ',' + dia + ',\'' + safeLevel + '\')">🚨 Alert My Caregiver Now</button>';
+    const sosOff = !!(window.SXCare && SXCare.sosLocked && SXCare.sosLocked());
+    cgBtn.innerHTML = '<button class="danger" onclick="alertCaregiverNow(' + sys + ',' + dia + ',\'' + safeLevel + '\')">' + (sosOff ? '🔒 Subscribe to alert caregiver' : '🚨 Alert My Caregiver Now') + '</button>';
   }
 
   renderBpBreakdown(sys, dia, hr, risk, pulseStatus);
@@ -940,6 +941,7 @@ function openWhatsApp(phone, message) {
 }
 
 function alertCaregiverNow(sys, dia, level) {
+  if (window.SXCare && SXCare.sosGate && !SXCare.sosGate()) return;   // free allowance used up: subscribe first
   const name = localStorage.getItem('userName') || 'A Sentra-X user';
   // WhatsApp-only button — a wa.me link can only target one chat, so this
   // goes to the primary caregiver. For an alert that reaches every saved
@@ -2491,6 +2493,7 @@ function showWhatsAppSOSButton(phone, message) {
 }
 
 async function triggerSOS() {
+  if (window.SXCare && SXCare.sosGate && !SXCare.sosGate()) return;   // free SOS allowance used up
   const isOffline = await isReallyOffline();
   const confirmMsg = (isOffline ? '⚠️ You appear to be offline — SMS, email, and WhatsApp may not send until you have signal. If possible, move toward network coverage or call for help directly.\n\n' : '') +
     'This sends an SOS alert with your location to your saved caregivers by SMS and email, and prepares a WhatsApp message for your primary caregiver (one tap to send). It does NOT contact emergency services: if you need them, call 112' + (getEmergencyTarget(null).bayelsa ? ' or the state emergency line' : '') +

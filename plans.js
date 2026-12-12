@@ -107,7 +107,9 @@
     var promo = d.collection('promos').doc('duo').get().catch(function () { return null; });
     var pend = d.collection('paymentClaims').where('uid', '==', u.uid).where('status', '==', 'pending').get().catch(function () { return null; });
     var smsDoc = d.collection('smsUsage').doc(u.uid).get().catch(function () { return null; });
-    return Promise.all([own, member, promo, pend, smsDoc]).then(function (r) {
+    var ctr = d.collection('usageCounters').doc(u.uid).get().catch(function () { return null; });
+    return Promise.all([own, member, promo, pend, smsDoc, ctr]).then(function (r) {
+      st.srv = r[5] && r[5].exists ? r[5].data() : null;   // what this account has already used (survives reinstalling the app)
       var ownSnap = r[0], memSnap = r[1], promoSnap = r[2], pendSnap = r[3];
       if (ownSnap === ERR || memSnap === ERR) { useCache(); return; }   // offline or blocked: keep the last known plan instead of dropping a paying user to free
       st.lastLoad = Date.now();
@@ -498,9 +500,21 @@
     var uid = st.user ? st.user.uid : 'anon'; if (u.uid !== uid) u = { uid: uid };
     if (u.day !== dayKey()) { u.day = dayKey(); u.ai = 0; }
     if (u.month !== monthKey()) { u.month = monthKey(); u.scans = 0; u.sos = 0; u.sosx = 0; }
-    u.ai = u.ai || 0; u.scans = u.scans || 0; u.sos = u.sos || 0; u.sosx = u.sosx || 0; return u;
+    u.ai = u.ai || 0; u.scans = u.scans || 0; u.sos = u.sos || 0; u.sosx = u.sosx || 0;
+    var sv = st.srv;   // never less than the account's own record
+    if (sv) {
+      if (sv.month === u.month) { u.scans = Math.max(u.scans, sv.scans || 0); u.sos = Math.max(u.sos, sv.sos || 0); u.sosx = Math.max(u.sosx, sv.sosx || 0); }
+      if (sv.day === u.day) u.ai = Math.max(u.ai, sv.ai || 0);
+    }
+    return u;
   }
-  function saveUsage(u) { try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (_e) { /* storage blocked */ } }
+  function saveUsage(u) {
+    try { localStorage.setItem(USE_KEY, JSON.stringify(u)); } catch (_e) { /* storage blocked */ }
+    if (!st.user) return;
+    var rec = { month: u.month, day: u.day, ai: u.ai, scans: u.scans, sos: u.sos, sosx: u.sosx };
+    st.srv = rec;
+    try { db().collection('usageCounters').doc(st.user.uid).set(rec).catch(function () { /* offline: the phone copy still counts */ }); } catch (_e) { /* ignore */ }
+  }
   // Telemedicine is doctor appointments only: it does not lift the free limits on Health Assistant questions, scans or SMS.
   function isPaid() { return activeOf(st.ent) && st.ent.plan !== 'tele'; }
   function unknown() { return !!st.user && !st.loaded; }
@@ -515,6 +529,7 @@
   var SHEETS = {
     ai: { ico: '\uD83D\uDD12', title: 'Your free questions for today are used', msg: 'They reset tomorrow. A Doctor Care plan (Basic and above) gives you ' + PAID_AI_PER_DAY + ' questions a day.' },
     scan: { ico: '\uD83D\uDD12', title: 'Your free scans for this month are used', msg: 'They reset next month. A Doctor Care plan (Basic and above) gives you ' + PAID_SCANS_PER_MONTH + ' scans a month.' },
+    sos: { ico: '\uD83D\uDD12', title: 'Your free SOS alerts are used up', msg: 'Subscribe to a plan (Basic and above) to alert your caregivers again. In an emergency, call 112 now.', call: true },
     bp: { ico: '\uD83D\uDD12', title: 'Your free blood pressure logs are used up', msg: 'Subscribe to a plan (Basic and above) to keep logging. Your earlier readings are still in History.' },
     report: { ico: '\uD83D\uDCC4', title: 'Doctor-ready health report', msg: 'Print or save a clear summary of your last 90 days of readings and medicines to show a doctor. It is unlocked by a Doctor Care plan.' }
   };
@@ -532,6 +547,7 @@
     }
     el.innerHTML = '<div class="care-sheet-card"><div class="care-sheet-ico" aria-hidden="true">' + t.ico + '</div><h3 id="care-sheet-title">' + esc(t.title) + '</h3><p>' + esc(t.msg) + '</p>' +
       '<ul class="care-list">' + INCLUDED.slice(0, 4).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (t.call ? '<a href="tel:112" style="display:block;text-align:center;padding:14px;margin:0 0 8px;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;text-decoration:none">Call 112</a>' : '') +
       (t.paid ? '<button type="button" data-sheet="close">OK</button>' : '<button type="button" data-sheet="plans">See plans</button><button type="button" class="secondary" data-sheet="close">Not now</button>') + '</div>';
     el.style.display = 'flex';
   }
@@ -605,6 +621,9 @@
     if (isPrimary && u.sosx < PRIMARY_SOS_RESERVE) { u.sosx++; saveUsage(u); try { refreshMeters(); } catch (_e) { /* cosmetic */ } return true; }
     return false;
   }
+  // Free SOS allowance used up: nothing is sent at all (no text, WhatsApp or email) until a plan is bought. The 112 call button stays free.
+  function sosLocked() { return limited() && sosLeft() <= 0 && usage().sosx >= PRIMARY_SOS_RESERVE; }
+  function sosGate() { if (sosLocked()) { showSheet('sos'); return false; } return true; }
   function sosSmsNote() {
     if (!st.user || unknown()) return '';
     if (sosLeft() > 0) return sosLeft() <= 3 ? '\n\nYou have ' + sosLeft() + ' SOS text' + (sosLeft() === 1 ? '' : 's') + ' left this month. Upgrade in Doctor Care for more.' : '';
@@ -685,7 +704,7 @@
   wrapAi();
   var scanTries = 0, scanWrap = setInterval(function () { if (wrapScan() || ++scanTries > 40) clearInterval(scanWrap); }, 250);
 
-  window.SXCare = { bpAllowed: bpAllowed, bpUsed: bpUsed, open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st,
+  window.SXCare = { sosLocked: sosLocked, sosGate: sosGate, bpAllowed: bpAllowed, bpUsed: bpUsed, open: open, askAbout: askAbout, afterReading: afterReading, openReport: openReport, refreshMeters: refreshMeters, sosSmsAllowed: sosSmsAllowed, sosSmsNote: sosSmsNote, PLANS: PLANS, _state: st,
     scanAllowed: function () { return !(limited() && scansLeft() <= 0); },
     scanLimitSheet: function () { showSheet('scan'); },
     scanUsed: function () { if (limited()) { var u = usage(); u.scans++; saveUsage(u); } try { refreshMeters(); } catch (_e) { /* cosmetic */ } } };

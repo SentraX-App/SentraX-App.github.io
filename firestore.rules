@@ -234,6 +234,17 @@ service cloud.firestore {
       allow update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['count']) && request.resource.data.count == resource.data.count + 1;
     }
 
+    // Free-allowance counters, so reinstalling the app does not hand the allowance back. They can only go up within a month or day.
+    match /usageCounters/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['month', 'day', 'ai', 'scans', 'sos', 'sosx']);
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['month', 'day', 'ai', 'scans', 'sos', 'sosx'])
+        && (request.resource.data.month != resource.data.month
+            || (request.resource.data.scans >= resource.data.scans && request.resource.data.sos >= resource.data.sos && request.resource.data.sosx >= resource.data.sosx))
+        && (request.resource.data.day != resource.data.day || request.resource.data.ai >= resource.data.ai);
+      allow delete: if false;
+    }
+
     match /smsUsage/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
