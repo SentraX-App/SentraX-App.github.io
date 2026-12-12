@@ -537,10 +537,14 @@
     return out;
   }
   var WARMUPS = [
-    ['Warm-up', 'Gentle marching and shoulder rolls. Breathe easily.'],
-    ['Warm-up: loosen up', 'Easy arm swings and slow ankle rolls. Keep your breathing calm.'],
-    ['Warm-up: wake up your body', 'Slow shoulder circles and a few deep breaths in through the nose.'],
-    ['Warm-up: easy sway', 'Sway gently from side to side and let your arms swing loose.']
+    ['Warm-up: gentle marching', 'Lift your knees gently, one at a time, and breathe easily.', 'march'],
+    ['Warm-up: shoulder rolls', 'Roll your shoulders up, back and down. Keep your neck relaxed.', 'shrug'],
+    ['Warm-up: easy arm circles', 'Small, slow arm circles. Keep your breathing calm.', 'circles'],
+    ['Warm-up: easy sway', 'Sway gently from side to side and let your arms swing loose.', 'side'],
+    ['Warm-up: side bends', 'Reach one arm over your head and lean a little to the side, then switch.', 'sidebend'],
+    ['Warm-up: ankle and heel taps', 'Tap one heel forward, then the other. Slow and relaxed.', 'heel'],
+    ['Warm-up: wake up your body', 'Slow shoulder circles and a few deep breaths in through the nose.', 'shrug'],
+    ['Warm-up: gentle reaches', 'Reach one arm up, then the other, and breathe out as you lower them.', 'reach']
   ];
   function pickWarm() {                                              // a different warm-up from the last quest
     var last = -1; try { last = parseInt(localStorage.getItem('sentra_quest_warm') || '-1', 10); } catch (e) {}
@@ -550,7 +554,7 @@
   }
   function buildPlan() {
     var n = state.len === 10 ? 10 : 5, picked = pickMoves(n); plan = [];
-    var wu = pickWarm(); plan.push({ type: 'warm', dur: WARM, name: wu[0], tip: wu[1] });
+    var wu = pickWarm(); plan.push({ type: 'warm', dur: WARM, name: wu[0], tip: wu[1], anim: wu[2] });
     for (var i = 0; i < n; i++) {
       var m = picked[i];
       plan.push({ type: 'work', dur: WORK, name: m.name, tip: m.tip, anim: m.anim || '', mv: m });

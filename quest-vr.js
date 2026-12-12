@@ -34,7 +34,21 @@
     { id: 'r-knee', name: 'Seated knee extension', tip: 'Straighten one leg, hold a second, lower slowly. Switch legs.', anim: 'legext', focus: 'legs', tags: ['rehab-demo', 'lower-limb'] },
     { id: 'r-ankle', name: 'Ankle pumps', tip: 'Point your toes, then pull them toward you. Slow and smooth.', anim: 'ankle', focus: 'legs', tags: ['rehab-demo', 'lower-limb'] },
     { id: 'r-march', name: 'Seated marching', tip: 'Sit tall and lift your knees one at a time. Hold the chair if you need.', anim: 'march', focus: 'legs', tags: ['rehab-demo', 'lower-limb'] },
-    { id: 'r-reach2', name: 'Reach and touch', tip: 'Reach toward the glowing target with the arm that needs the practice. Take your time.', anim: 'reach', focus: 'arms', tags: ['rehab-demo', 'upper-limb', 'targets'] }
+    { id: 'r-reach2', name: 'Reach and touch', tip: 'Reach toward the glowing target with the arm that needs the practice. Take your time.', anim: 'reach', focus: 'arms', tags: ['rehab-demo', 'upper-limb', 'targets'] },
+    { id: 'r-sreach', name: 'Table slide forward', tip: 'Rest your hand on a table and slide it forward slowly, then back. Stop at any pain.', anim: 'reach', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-hands', name: 'Clasped hands rock side to side', tip: 'Clasp your hands in front of you and rock them gently left and right.', anim: 'sidebend', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-press', name: 'Assisted chest press', tip: 'Hands clasped at your chest, push forward gently then bring them back.', anim: 'press', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-curl', name: 'Slow arm curls', tip: 'Rest your elbow and curl your hand toward your shoulder slowly, then lower.', anim: 'curl', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-sidereach', name: 'Reach to the side', tip: 'Reach one arm out to the side as far as is comfortable, then return. Alternate.', anim: 'reach', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-heel', name: 'Seated heel taps', tip: 'Tap one heel forward on the floor, then the other, slowly.', anim: 'heel', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-toes', name: 'Toe raises', tip: 'Keep your heels down and lift your toes, then lower slowly.', anim: 'ankle', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-twist', name: 'Gentle seated twist', tip: 'Sit tall and turn your upper body a little to one side, then the other.', anim: 'twist', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-clap', name: 'Slow clasped-hand lift', tip: 'Clasp your hands and lift them to chest height, then lower, with a calm breath.', anim: 'clap', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-punch', name: 'Slow forward punches', tip: 'Extend one arm forward slowly, then bring it back. Alternate arms.', anim: 'punch', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-legext2', name: 'Alternating leg straighten', tip: 'Straighten one knee, hold a second, lower. Switch legs.', anim: 'legext', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-knee2', name: 'Seated slow knee lifts', tip: 'Lift one knee a little, lower with control, then the other. Hold the chair if needed.', anim: 'knee', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-circ2', name: 'Wrist-height arm circles', tip: 'Make small slow circles at wrist height with both arms.', anim: 'circles', focus: 'arms', tags: ['rehab-demo'] },
+    { id: 'r-shrug2', name: 'Shoulder blade squeeze', tip: 'Squeeze your shoulder blades together, hold a second, relax.', anim: 'shrug', focus: 'arms', tags: ['rehab-demo'] },
   ];
   var origSeat = null;
   function applyRehab() {
@@ -49,7 +63,7 @@
   }
 
   /* ---------- headset detection ---------- */
-  var xrOk = false, sess = null, preview = null, card = null;
+  var xrOk = false, sess = null, preview = null, card = null, holding = false;
   function detect() {
     try { if (!navigator.xr || !navigator.xr.isSessionSupported) return Promise.resolve(false); return navigator.xr.isSessionSupported('immersive-vr').then(Boolean).catch(function () { return false; }); }
     catch (e) { return Promise.resolve(false); }
@@ -185,9 +199,10 @@
   function updateTargets(dt) {
     if (preview && !sess) {                         // on-screen game: real coloured balls you tap
       tgt.visible = !!pref.targets; if (!tgt.visible) return;
-      // balls sit out beside the coach, never on the coach's body
-      var spot = [[-0.8, 0.2], [0.8, 0.35], [-0.8, -0.3], [0.8, -0.2]][level % 4], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
-      cam.updateMatrixWorld(); tgt.scale.setScalar(1.4); tgt.position.set(spot[0] * hw, spot[1] * hh, -1); cam.localToWorld(tgt.position);
+      // graded reach: starts near and low on the affected side, then gets higher and further every 6 reaches
+      var tier = Math.min(2, Math.floor(level / 6)), sx = pref.side === 'left' ? -1 : pref.side === 'right' ? 1 : (level % 2 ? 1 : -1);
+      var gx = [0.74, 0.8, 0.84][tier], gy = [-0.1, 0.25, 0.6][tier], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
+      cam.updateMatrixWorld(); tgt.scale.setScalar(holding ? 1.7 : 1.4); tgt.position.set(sx * gx * hw, gy * hh, -1); cam.localToWorld(tgt.position);
       tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) ring.material.color.setHex(BALLS[level % 5][1]);
       return;
     }
@@ -259,16 +274,30 @@
       R.domElement.style.cssText = 'display:block;width:100%;height:100%;'; holder.appendChild(R.domElement);
       preview = { box: holder, root: box }; fitPreview();
       if (pref.targets) {
-        var say = bar.querySelector('span'), hits = 0, praise = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'];
-        level = 0; say.textContent = 'Coach Sentra: touch the ' + BALLS[0][0] + ' ball.';
-        holder.addEventListener('pointerdown', function (ev) {
-          if (!tgt || !R) return;
+        var say = bar.querySelector('span'), hits = 0, SESSION = 12, holdAt = 0, tm;
+        var side = pref.side === 'both' ? 'either arm' : 'your ' + pref.side + ' arm';
+        level = 0; holding = false;
+        function ask() { say.textContent = 'Coach Sentra watches. Reach with ' + side + ' to the ' + BALLS[level % 5][0] + ' ball and hold it for a moment. ' + hits + ' of ' + SESSION + '.'; }
+        ask();
+        function near(ev) {
           var r = R.domElement.getBoundingClientRect(), v = tgt.position.clone().project(cam);
           var dx = ev.clientX - (r.left + (v.x + 1) / 2 * r.width), dy = ev.clientY - (r.top + (1 - v.y) / 2 * r.height);
-          if (Math.sqrt(dx * dx + dy * dy) > 60) { say.textContent = 'Coach Sentra: almost. Touch the ' + BALLS[level % 5][0] + ' ball.'; return; }
-          hits++; level++; if (navigator.vibrate) navigator.vibrate(40);
-          say.textContent = praise[hits % 4] + ' ' + hits + ' touched. Now the ' + BALLS[level % 5][0] + ' one.';
+          return Math.sqrt(dx * dx + dy * dy) <= 70;
+        }
+        holder.addEventListener('pointerdown', function (ev) {
+          if (!tgt || !R || hits >= SESSION) return;
+          if (!near(ev)) { say.textContent = 'Almost. Reach for the ' + BALLS[level % 5][0] + ' ball.'; return; }
+          holding = true; holdAt = Date.now(); say.textContent = 'Hold it\u2026 steady.';
         });
+        function release() {
+          if (!holding) return; holding = false;
+          if (Date.now() - holdAt < 800) { say.textContent = 'Hold a little longer, nice and slow.'; return; }
+          hits++; level++; if (navigator.vibrate) navigator.vibrate(60);
+          try { var log = JSON.parse(localStorage.getItem('sx_vr_log') || '[]'); log.push({ at: Date.now(), reach: hits, side: pref.side }); localStorage.setItem('sx_vr_log', JSON.stringify(log.slice(-200))); } catch (e) { /* ignore */ }
+          if (hits >= SESSION) { say.textContent = 'Well done: ' + SESSION + ' reaches. Rest now, and show your physiotherapist this count.'; return; }
+          say.textContent = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'][hits % 4] + ' ' + hits + ' of ' + SESSION + '. Next: the ' + BALLS[level % 5][0] + ' ball' + (hits % 6 === 0 ? ', a little higher and further.' : '.');
+        }
+        holder.addEventListener('pointerup', release); holder.addEventListener('pointercancel', function () { holding = false; });
       }
       bar.querySelector('button').addEventListener('click', closePreview);
       last = 0; R.setAnimationLoop(frame);

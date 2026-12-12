@@ -545,6 +545,7 @@ function hrOpenCamera() {
         hrApplyCam();
       }
       video.onloadedmetadata = function () {
+        if (mySession !== hrSession || !hrS) return;   // the scan was cancelled before the camera was ready
         try { const pp = video.play(); if (pp && pp.catch) pp.catch(function () {}); } catch (_e) { /* autoplay attribute still applies */ }
         hrShow('hr-wait', 'Place your fingertip on the lens', 'Cover the back camera lens with your fingertip and press lightly. Use a well-lit place.');
         hrS.start = performance.now();
