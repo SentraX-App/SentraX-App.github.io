@@ -196,6 +196,8 @@
     var gp = c && c.userData && c.userData.gp;
     try { if (gp && gp.hapticActuators && gp.hapticActuators[0]) gp.hapticActuators[0].pulse(mag, ms); else if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: mag, weakMagnitude: mag }); } catch (e) { /* no haptics */ }
   }
+  // Balls appear on both sides. A chosen weaker side gets two of every three; 'both' alternates.
+  function sideAt(n) { return pref.side === 'right' ? ([1, 1, -1][n % 3]) : pref.side === 'left' ? ([-1, -1, 1][n % 3]) : (n % 2 ? 1 : -1); }
   function burst(pos, color) {   // a small spray of sparkles where you touched the ball
     for (var i = 0; i < 16; i++) {
       var m = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: color, transparent: true }));
@@ -224,15 +226,15 @@
     if (preview && !sess) {                         // on-screen reach game
       tgt.visible = !!pref.targets && hitsShown < 12; if (progMesh) progMesh.visible = false; stepBursts(dt);
       if (!tgt.visible) return;
-      var tier = Math.min(2, Math.floor(level / 6)), sx = pref.side === 'left' ? -1 : pref.side === 'right' ? 1 : (level % 2 ? 1 : -1);
+      var tier = Math.min(2, Math.floor(level / 6)), sx = sideAt(level);
       var SPOTS = [
-        [[0.72, 0.1], [0.66, 0.34], [0.78, -0.04], [0.62, 0.2], [0.74, 0.42], [0.68, -0.1]],      // level 1: near and low
-        [[0.74, 0.44], [0.64, 0.6], [0.78, 0.28], [0.7, 0.72], [0.62, 0.42], [0.76, 0.58]],         // level 2: higher
-        [[0.6, 0.74], [0.7, 0.8], [0.8, 0.5], [0.56, 0.62], [0.76, 0.76], [0.66, 0.54]]            // level 3: highest and furthest
+        [[0.76, 0.15], [0.78, 0.55], [0.76, -0.3], [0.78, 0.35], [0.76, -0.5], [0.78, 0.72]],    // level 1: easy heights
+        [[0.78, 0.62], [0.76, 0.82], [0.78, 0.3], [0.76, -0.15], [0.78, 0.72], [0.76, 0.48]],     // level 2: higher
+        [[0.78, 0.84], [0.76, 0.7], [0.78, 0.5], [0.76, 0.9], [0.78, 0.25], [0.76, 0.78]]         // level 3: highest and furthest
       ];
       var g = SPOTS[tier][(level * 5 + tier) % 6], hh = Math.tan(Math.PI / 6) * 1.0, hw = hh * (cam.aspect || 0.6);
       var pul = 1 + 0.07 * Math.sin(T * 5) + (holding ? 0.12 : 0);
-      cam.updateMatrixWorld(); tgt.scale.setScalar(1.05 * pul); tgt.position.set(sx * g[0] * hw, g[1] * hh, -1); cam.localToWorld(tgt.position);
+      cam.updateMatrixWorld(); tgt.scale.setScalar(0.88 * pul); tgt.position.set(sx * g[0] * hw, g[1] * hh, -1); cam.localToWorld(tgt.position);
       tgt.material.color.setHex(BALLS[level % 5][1]); if (ring) { ring.material.color.setHex(BALLS[level % 5][1]); ring.rotation.z += dt; }
       if (holding) {   // a ring fills up around the ball while you hold it
         var pr = Math.min(1, (Date.now() - holdStart) / 800);
@@ -311,14 +313,13 @@
       preview = { box: holder, root: box }; fitPreview();
       if (pref.targets) {
         var say = bar.querySelector('span'), SESSION = 12, t0 = Date.now(), hits = 0;
-        var side = pref.side === 'both' ? 'either arm' : 'your ' + pref.side + ' arm';
-        level = 0; holding = false; hitsShown = 0; celebrateUntil = 0;
+                level = 0; holding = false; hitsShown = 0; celebrateUntil = 0;
         var strip = document.createElement('div'); strip.style.cssText = 'position:absolute;left:0;top:0;height:5px;width:0;background:linear-gradient(90deg,#22b8e0,#22c55e);transition:width .4s ease;z-index:5';
         var chip = document.createElement('div'); chip.style.cssText = 'position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:9px 16px;border-radius:999px;background:rgba(10,18,34,.82);border:1px solid rgba(147,197,253,.35);color:#e2e8f0;font-weight:600;font-size:14px;z-index:5;white-space:nowrap';
         holder.appendChild(strip); holder.appendChild(chip);
         function lv() { return Math.min(3, Math.floor(level / 6) + 1); }
         function hud() { strip.style.width = (hits / SESSION * 100) + '%'; chip.textContent = 'Level ' + lv() + ' \u00B7 Reach ' + Math.min(hits + 1, SESSION) + ' of ' + SESSION; }
-        function ask() { say.textContent = 'Reach with ' + side + ' to the ' + BALLS[level % 5][0] + ' ball and hold it. Coach Sentra is watching.'; hud(); }
+        function ask() { say.textContent = 'Reach with your ' + (sideAt(level) > 0 ? 'right' : 'left') + ' arm to the ' + BALLS[level % 5][0] + ' ball and hold it. Coach Sentra is watching.'; hud(); }
         ask();
         function near(ev) {
           var r = R.domElement.getBoundingClientRect(), v = tgt.position.clone().project(cam);
@@ -345,7 +346,7 @@
           hits++; level++; hitsShown = hits; if (navigator.vibrate) navigator.vibrate(60);
           try { var log = JSON.parse(localStorage.getItem('sx_vr_log') || '[]'); log.push({ at: Date.now(), reach: hits, side: pref.side }); localStorage.setItem('sx_vr_log', JSON.stringify(log.slice(-200))); } catch (e) { /* ignore */ }
           if (hits >= SESSION) { hud(); setTimeout(finish, 900); say.textContent = 'Well done. Rest now.'; return; }
-          say.textContent = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'][hits % 4] + (hits % 6 === 0 ? ' Next level: a little higher and further.' : ' Next: the ' + BALLS[level % 5][0] + ' ball.'); hud();
+          say.textContent = ['Great reach!', 'Well done!', 'Nice and steady!', 'Excellent!'][hits % 4] + (hits % 6 === 0 ? ' Next level: a little higher and further.' : ' Next: the ' + BALLS[level % 5][0] + ' ball, on your ' + (sideAt(level) > 0 ? 'right' : 'left') + '.'); hud();
         }
         holder.addEventListener('pointerup', release); holder.addEventListener('pointercancel', function () { holding = false; });
       }
