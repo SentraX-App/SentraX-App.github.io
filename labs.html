@@ -33,7 +33,7 @@
   .tile.l1 { border-color:rgba(245,158,11,.6); background:rgba(245,158,11,.1); } .tile.l2 { border-color:rgba(239,68,68,.7); background:rgba(239,68,68,.14); } .tile.l2 b { color:#fecaca; } .tile.l1 b { color:#fde68a; }
   .alert { border-radius:14px; padding:12px 14px; margin:8px 0; font-size:14.5px; } .alert.danger { background:rgba(239,68,68,.16); border:1px solid rgba(239,68,68,.6); color:#fecaca; } .alert.watch { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.5); color:#fde68a; } .alert b { display:block; }
   .f3 { display:grid; grid-template-columns:repeat(3,1fr); gap:0 8px; } .fl { font-size:12px; color:var(--mut); margin-top:6px; display:block; }
-  .chk { display:flex; gap:8px; align-items:flex-start; padding:6px 0; font-size:14.5px; } .chk input { width:20px; height:20px; margin:2px 0 0; flex:0 0 20px; }
+  .chk { display:flex; gap:8px; align-items:flex-start; padding:6px 0; font-size:14.5px; } .chk input { width:20px; height:20px; margin:2px 0 0; flex:0 0 20px; } .chk input[type=radio] { padding:0; border-radius:50%; accent-color:#3b82f6; }
   .meds { margin:8px 0 0; padding:0; list-style:none; font-size:14px; } .meds li { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
   details summary { cursor:pointer; color:var(--blue2); font-weight:700; font-size:14px; margin-top:8px; }
   .partners { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; } .partners:empty { display:none; } .msg:empty { min-height:0; margin:0; } .pchip { display:inline-flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); font-size:13px; } .pchip button { min-height:28px; padding:2px 10px; font-size:12px; border-radius:999px; }
@@ -142,13 +142,18 @@
       (menu.length ? '<p class="mut" style="margin:2px 0 6px">Choose your tests:</p>' + menu.map(function (t, i) { return '<label class="chk"><input type="checkbox" data-t="' + i + '"><span>' + esc(t.n) + (t.p ? ' <b>' + money(t.p) + '</b>' : '') + '</span></label>'; }).join('') : '') +
       '<textarea id="l-tests" rows="2" maxlength="300" placeholder="' + (menu.length ? 'Another test? Type it here (the lab will confirm the price)' : 'Which tests? (as your doctor asked)') + '"></textarea>' +
       '<input id="l-name" placeholder="Patient name" maxlength="80"><input id="l-addr" placeholder="Home address for the visit" maxlength="200"><input id="l-phone" type="tel" placeholder="Phone number" maxlength="30"><label class="fl">Preferred day</label><input id="l-date" type="date">' +
-      '<label class="chk" style="margin-top:8px"><input type="checkbox" id="l-rider"> <span>Send a rider to carry my sample to the lab</span></label><div id="l-pick" hidden></div>' +
+      '<p class="fl" style="margin:12px 0 4px">How should your sample get to the lab?</p>' +
+      (x.homeCollection ? '<label class="chk"><input type="radio" name="l-mode" value="home" checked> <span>Lab technician comes to my home' + (fee ? ' <b>' + money(fee) + '</b>' : '') + '</span></label>' : '') +
+      '<label class="chk"><input type="radio" name="l-mode" value="rider"' + (x.homeCollection ? '' : '') + '> <span>I have my sample: send a rider to carry it to the lab</span></label>' +
+      '<label class="chk"><input type="radio" name="l-mode" value="self"' + (x.homeCollection ? '' : ' checked') + '> <span>I will go to the lab myself <b>(no extra fee)</b></span></label>' +
+      '<input type="checkbox" id="l-rider" hidden><div id="l-pick" hidden></div>' +
       '<div class="sxd-sum" id="l-sum"></div>' +
       '<div style="display:flex;gap:8px;margin-top:6px"><button id="l-go" class="ok" style="flex:1">Send request</button><button class="ghost" id="l-x">Cancel</button></div><div class="msg" id="l-msg" role="alert"></div></div>';
     function picked() { var o = []; [].forEach.call(document.querySelectorAll('#labform input[data-t]:checked'), function (c) { o.push(menu[+c.getAttribute('data-t')]); }); return o; }
+    function mode() { var r = document.querySelector('#labform input[name="l-mode"]:checked'); return r ? r.value : 'self'; }
     function riderFee() { var r = rctl && $('l-rider').checked ? rctl.selected() : null; return r ? r.fee : 0; }
     function totals() {
-      var tt = picked().reduce(function (n, t) { return n + (Number(t.p) || 0); }, 0), rf = riderFee(), tech = fee, tot = tt + tech + rf;
+      var tt = picked().reduce(function (n, t) { return n + (Number(t.p) || 0); }, 0), rf = riderFee(), tech = mode() === 'home' ? fee : 0, tot = tt + tech + rf;
       $('l-sum').innerHTML = (tt || tech || rf) ? (tt ? '<div><span>Tests</span><span>' + money(tt) + '</span></div>' : '') + (tech ? '<div><span>Lab technician home visit</span><span>' + money(tech) + '</span></div>' : '') + (rf ? '<div><span>Rider for your sample</span><span>' + money(rf) + '</span></div>' : '') + '<div><span>Total</span><span>' + money(tot) + '</span></div>' : '';
       $('l-sum').style.display = (tt || tech || rf) ? '' : 'none';
       $('l-go').textContent = tot > 0 ? 'Pay ' + money(tot) + ' and send request' : 'Send request';
@@ -157,20 +162,26 @@
     totals();
     [].forEach.call(document.querySelectorAll('#labform input[data-t]'), function (c) { c.onchange = totals; });
     $('l-x').onclick = function () { $('labform').innerHTML = ''; };
+    [].forEach.call(document.querySelectorAll('#labform input[name="l-mode"]'), function (r) {
+      r.onchange = function () { $('l-rider').checked = mode() === 'rider'; $('l-rider').onchange.call($('l-rider')); $('l-addr').placeholder = mode() === 'self' ? 'Address (optional)' : mode() === 'rider' ? 'Where the rider collects your sample' : 'Home address for the visit'; };
+    });
+    $('l-addr').placeholder = mode() === 'self' ? 'Address (optional)' : 'Home address for the visit';
     $('l-rider').onchange = function () { $('l-pick').hidden = !this.checked; if (this.checked && !rctl) rctl = SXDelivery.mountPicker($('l-pick'), { db: db, getAddress: function () { return $('l-addr').value; }, onChange: totals }); totals(); };
     $('labform').scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('l-go').onclick = function () {
       var chosen = picked(), other = $('l-tests').value.trim(), a = $('l-addr').value.trim(), p = $('l-phone').value.trim();
       var t = chosen.map(function (c) { return c.n; }).concat(other ? [other] : []).join(', ').slice(0, 400);
-      if (t.length < 2 || a.length < 5 || p.length < 6) { say('l-msg', 'Choose or type the tests, and add your address and a phone number.', false); return; }
+      var md = mode();
+      if (t.length < 2 || p.length < 6 || (md !== 'self' && a.length < 5)) { say('l-msg', md === 'self' ? 'Choose or type the tests, and add a phone number.' : 'Choose or type the tests, and add your address and a phone number.', false); return; }
+      if (md === 'self' && a.length < 5) a = 'Patient will bring the sample to the lab';
       var pname = $('l-name').value.trim().slice(0, 80), want = $('l-rider').checked, sel = null, tot = totals();
       if (want) { if (!rctl || !rctl.available) { say('l-msg', 'Rider delivery is not available. Untick it to continue.', false); return; } sel = rctl.get(); if (!sel.ok) { say('l-msg', sel.msg, false); return; } }
-      var go = $('l-go'), req = { patientUid: U.uid, patientName: pname, phone: p, address: a, labOrgId: L.id, labName: x.name, tests: t, note: '', preferredDate: $('l-date').value || '', status: 'requested', episodeId: '', episodeOrgId: '', requestedBy: U.uid, requestedByName: '', at: Date.now() };
+      var go = $('l-go'), req = { patientUid: U.uid, patientName: pname, phone: p, address: a, labOrgId: L.id, labName: x.name, tests: t, note: md === 'home' ? 'Collection: lab technician home visit' : md === 'rider' ? 'Collection: rider carries the sample to the lab' : 'Collection: patient brings the sample', preferredDate: $('l-date').value || '', status: 'requested', episodeId: '', episodeOrgId: '', requestedBy: U.uid, requestedByName: '', at: Date.now() };
       function send(payRef) {
         if (payRef) { req.testsTotal = tot.tests; req.collectionFee = tot.tech; req.payStatus = 'paid'; req.payRef = payRef; req.paidAt = Date.now(); req.paidTotal = tot.tests + tot.tech; }
         return db.collection('labRequests').add(req).then(function (ref) {
           $('labform').innerHTML = ''; loadMyLabs();
-          if (!sel || !payRef) return;
+          if (!sel || !payRef || md !== 'rider') return;
           return SXDelivery.dispatch(db, { kind: 'lab', refId: ref.id, uid: U.uid, customerName: pname, phone: p, dropAddress: x.address || x.name, area: sel.area, pickupOrgId: '', pickupName: 'Patient home (sample)', pickupAddress: a, pickupPhone: p, logisticsOrgId: sel.logisticsOrgId, logisticsName: sel.logisticsName, fee: sel.fee, itemNote: 'Lab sample to ' + x.name, payRef: payRef, paidAt: Date.now() });
         });
       }
