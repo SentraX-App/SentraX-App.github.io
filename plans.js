@@ -593,7 +593,7 @@
       if (!st.user || unknown()) q.style.display = 'none';
       else {
         var key = smsKey(), line = (!isPaid() && sosLeft() <= 0 ? '<span>\uD83D\uDD12 Free SOS texts used up. A plan unlocks more.</span>' : '') + '<span>SOS SMS left this month: <b>' + sosLeft() + '</b> of ' + SOS_SMS[key] + '</span>';
-        if (st.alertUsed !== null) line += '<span>Automatic alert SMS left: <b>' + Math.max(0, ALERT_SMS[key] - st.alertUsed) + '</b> of ' + ALERT_SMS[key] + '</span>';
+        if (Number.isFinite(st.alertUsed)) line += '<span>Automatic alert SMS left: <b>' + Math.max(0, ALERT_SMS[key] - st.alertUsed) + '</b> of ' + ALERT_SMS[key] + '</span>';
         q.style.display = 'flex'; q.innerHTML = '<div class="care-meter-lines">' + line + '<small>Email, WhatsApp and the call button are always free.</small></div>' + (isPaid() ? '' : '<button type="button" class="care-meter-link" data-care-go="1">Get more</button>');
       }
     }

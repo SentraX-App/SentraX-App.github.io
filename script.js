@@ -4430,8 +4430,8 @@ window.logOutAndWipe = logOutAndWipe;
 // Help and quick tour: a Help button on the first page (always there), a
 // one-time welcome for brand-new users only, and a guide with a video.
 // =====================================================================
-const SX_HELP_VIDEO = 'help/sentrax-tour.mp4';
-const SX_HELP_POSTER = 'help/sentrax-tour.jpg';
+const SX_HELP_VIDEO = 'help/sentrax-tour.mp4?v=2';
+const SX_HELP_POSTER = 'help/sentrax-tour.jpg?v=2';
 
 // People who were already using the app are marked as having seen the welcome.
 (function sxInitTour() {
@@ -4445,7 +4445,6 @@ const SX_HELP_POSTER = 'help/sentrax-tour.jpg';
 function sxHelpSections() {
   return [
     ['Log a blood pressure reading', ['Open the Vitals tab.', 'Type the top number (Systolic) and the bottom number (Diastolic). Heart rate and weight are optional.', 'Tap Save & Check My Risk. The colour shows your risk level, and the reading is saved in History.']],
-    ['Check your heart rate with the camera', ['In a well-lit place, sit still and tap Check Heart Rate (Camera).', 'Cover the back camera lens with your fingertip and press lightly. You do not need to cover the flash.', 'Hold still for about 20 seconds. Green means a good signal. If it turns amber, press a little lighter.', 'The result goes into the Heart rate box. Pulse varies a little, so take 2 or 3 scans and use the average. It is an estimate, not a medical test. If the camera keeps failing, check your pulse by hand (next section).'], 'camera-pulse'],
     ['Check your pulse by hand', ['Sit and rest for 5 minutes.', 'Place two fingers on the inside of your wrist, just below the thumb. Do not use your thumb or press on your neck.', 'Count the beats for 30 seconds, then multiply by 2.', 'Type the number in the Heart rate box on the Vitals tab.', 'A usual resting pulse is 60 to 100. If yours stays outside that, tell a doctor. If you also feel dizzy, faint or have chest pain, get medical care now.'], 'manual-pulse'],
     ['What the plans include', ['Free for everyone: your first 10 blood pressure logs, medicines and reminders, history, caregivers, Emergency SOS, First Aid, your Passport, the Health Library, Marketplace and Rewards.', 'Free allowance: 5 Health Assistant questions a day, 2 document scans a month, and a monthly number of SMS to your caregivers. Email, WhatsApp and the emergency call button are always free. SOS texts follow your plan\u2019s monthly allowance; when it is used up, SOS still alerts caregivers by email and WhatsApp.', 'Every paid plan adds chat with a doctor, up to 15 Assistant questions a day, up to 5 document scans a month, a printable doctor-ready health report and more caregiver SMS each month.', 'Doctor Care plans, per month: Telemedicine \u20A6550 (doctor appointments only), Basic \u20A610,000, Premium \u20A615,000, Pro \u20A625,000, Advanced \u20A630,000 (for stage 2 hypertension) and Family \u20A685,000 for up to 6 people. Every plan can also be paid yearly. The home-care plans differ in visit length, visits a week and the number of professional home carers. Find them under More, then Doctor Care.'], 'plans-info'],
     ['Medicines and reminders', ['Open the Meds tab and add the name, time and how long you take it.', 'You get a reminder at that time. Tap to mark each dose as taken.', 'If a caregiver is linked, they are alerted only if a dose is still missed after your reminder.']],
@@ -4453,7 +4452,7 @@ function sxHelpSections() {
     ['Emergency SOS', ['On the Vitals tab, the Emergency card has the SOS button. It asks you to confirm, then sends your location to your caregivers by SMS and email and prepares a WhatsApp message.', 'Call Emergency Line shows the number for where you are. Use it for real emergencies only.']],
     ['Assistant, Articles and more', ['Tap More at the bottom to find First Aid, the AI Assistant, Health Trends, the Health Library articles, your Health Passport and more.', 'The Assistant gives general health information. It does not replace a doctor.']],
     ['Your privacy', ['Open the Family tab and scroll to Your data and privacy.', 'There you can change your privacy choices, download your data, or delete your account.']],
-    ['Need help?', ['Email sentraxforteltd@gmail.com or call +234 706 324 3807.']]
+    ['Need help?', ['Email sentraxforteltd@gmail.com or call +234 814 952 4225.']]
   ];
 }
 
@@ -4489,12 +4488,12 @@ function sxHelpCentreCss() {
     '#sx-help .sxh h1{font-size:24px;margin:4px 0 6px;font-weight:800;color:#fff}',
     '#sx-help .sxh .lead{color:#b6c4dc;margin:0 0 14px}',
     '#sx-help .sxh .search{position:relative;margin:0 0 12px}',
-    '#sx-help .sxh .search input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#f1f5f9;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px 14px 46px;outline:none}',
+    '#sx-help .sxh .search input{margin:0;width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#f1f5f9;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px 14px 46px;outline:none}',
     '#sx-help .sxh .search input:focus{border-color:#60a5fa}',
     '#sx-help .sxh .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%)}',
     '#sx-help .sxh .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}',
     '#sx-help .sxh .chips::-webkit-scrollbar{display:none}',
-    '#sx-help .sxh .chip{flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;cursor:pointer}',
+    '#sx-help .sxh .chip{width:auto;margin:0;box-shadow:none;flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;cursor:pointer}',
     '#sx-help .sxh .chip.on{background:#2563eb;border-color:#2563eb;color:#fff}',
     '#sx-help .sxh .cat{margin:18px 0}',
     '#sx-help .sxh .cat h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:0 0 10px;color:#fff}',
@@ -4548,7 +4547,7 @@ function sxLoadHelpCentre(host, sheet) {
     Array.prototype.forEach.call(main.childNodes, function (n) { wrap.appendChild(document.importNode(n, true)); });
     // Never let the copied page's ids (plans, meds, family, q ...) clash with the app's own ids.
     Array.prototype.forEach.call(wrap.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
-    Array.prototype.forEach.call(wrap.querySelectorAll('script'), function (el) { el.remove(); });
+    Array.prototype.forEach.call(wrap.querySelectorAll('script, .tour'), function (el) { el.remove(); });
     host.textContent = '';
     host.appendChild(wrap);
 
@@ -4599,7 +4598,7 @@ function sxOpenHelp(autoplay, jumpTo) {
   sheet.setAttribute('aria-label', 'Help and quick tour');
   sheet.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#0b1220;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 0 40px;';
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:rgba(11,18,32,0.96);border-bottom:1px solid rgba(148,163,184,0.2);';
+  bar.style.cssText = 'position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#0b1220;border-bottom:1px solid rgba(148,163,184,0.2);';
   const title = document.createElement('div');
   title.textContent = 'Help and tour';
   title.style.cssText = 'font-size:18px;font-weight:700;color:#fff;';
@@ -4621,7 +4620,7 @@ function sxOpenHelp(autoplay, jumpTo) {
   v.id = 'sx-help-video';
   v.controls = true; v.setAttribute('playsinline', ''); v.preload = 'none';
   v.poster = SX_HELP_POSTER; v.src = SX_HELP_VIDEO;
-  v.style.cssText = 'width:100%;max-height:70vh;border-radius:12px;background:#000;display:block;';
+  v.style.cssText = 'width:100%;max-height:52vh;border-radius:12px;background:#000;display:block;';
   const vNote = document.createElement('div');
   vNote.style.cssText = 'display:none;font-size:13px;color:#fca5a5;margin-top:8px;line-height:1.45;';
   vNote.textContent = 'The video could not be loaded. Please check your connection. You can still follow the guide below.';
@@ -4710,7 +4709,7 @@ window.sxOpenHelp = sxOpenHelp;
       clearInterval(timer);
       const seen = function () { try { localStorage.setItem('sxTourSeen', '1'); } catch (_e) {} };
       sxModal('Welcome to Sentra-X', [
-        'Take a one-minute tour to see how to log readings, check your heart rate, add a caregiver and use Emergency SOS.',
+        'Take a one-minute tour to see how to log readings, set medicine reminders, add a caregiver and use Emergency SOS.',
         'You can find Help any time at the top right of the screen.'
       ], null, [
         { label: 'Watch the video tour', kind: 'primary', onClick: function (w) { seen(); w.remove(); sxOpenHelp(true); } },
