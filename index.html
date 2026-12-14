@@ -318,6 +318,14 @@
         <input type="number" step="0.1" id="heartrate" placeholder="Heart rate (opt.)">
         <input type="number" id="weight" placeholder="Weight kg (opt.)">
       </div>
+      <div id="sx-pulse">
+        <button type="button" class="ghost" id="sx-pulse-start"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Check Heart Rate</button>
+        <div id="sx-pulse-panel" hidden></div>
+        <details>
+          <summary>How this check works, and its limits</summary>
+          <div>You count your wrist pulse for 30 seconds and we double it. It is an estimate, not a diagnosis. Turn your volume up.</div>
+        </details>
+      </div>
       <button onclick="checkBP()">Save &amp; Check My Risk</button>
       <div id="result"></div>
       <div id="ask-doctor-slot"></div>
@@ -789,5 +797,6 @@
   <script src="dashboard.js"></script>
   <script src="medical-ui.js"></script>
 <script src="page-tools.js"></script>
+  <script src="pulse-timer.js"></script>
 </body>
 </html>
