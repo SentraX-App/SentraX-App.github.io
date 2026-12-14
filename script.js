@@ -3555,6 +3555,10 @@ function refreshAllUI() {
 
 function syncToFirestore(fields) {
   if (typeof firebase === 'undefined' || !firebase.auth().currentUser) return;
+  // A person who is both a patient and a caregiver can land in caregiver view first. Their OWN data is not loaded on the phone yet,
+  // so saving now could replace their real readings/medicines with empty values. Hold all saves until their own data has loaded.
+  if (window.__sxOwnDataPending) return;
+  // Always the signed-in person's OWN document, never a patient they look after (caregivers can only read patients, see firestore.rules).
   firebase.firestore().collection('users').doc(firebase.auth().currentUser.uid)
     .set(fields, { merge: true })
     .catch(function(err) { console.error('Sync failed:', err); });
@@ -4534,7 +4538,9 @@ function sxLoadHelpCentre(host, sheet) {
   loading.textContent = 'Loading help...';
   loading.style.cssText = 'font-size:14px;color:#94a3b8;padding:8px 2px;';
   host.appendChild(loading);
-  fetch('help.html', { cache: 'no-cache' }).then(function (r) {
+  // Always ask the network for the live help.html (cache 'reload' plus a changing address), so an old saved copy can never be shown.
+  // The built-in guide below is used only if the page truly cannot be reached.
+  fetch('help.html?cb=' + Date.now(), { cache: 'reload' }).then(function (r) {
     if (!r.ok) throw new Error('help.html ' + r.status);
     return r.text();
   }).then(function (html) {

@@ -242,7 +242,7 @@
     try {
       var back = Number(localStorage.getItem('sx_module_left') || 0);   // just left Pharmacy / Labs / My care team: do not ask for the PIN again
       if (!(back && Date.now() - back < 600000) && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
-          localStorage.getItem('appLockOff') !== '1' && window.crypto && crypto.subtle) {
+          localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && window.crypto && crypto.subtle) {
         var o = document.getElementById('applock-overlay'); if (o) o.style.display = 'flex';
       }
     } catch (e) { /* no cover */ }

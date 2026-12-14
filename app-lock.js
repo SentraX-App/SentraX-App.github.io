@@ -7,7 +7,8 @@
    - It only CHECKS the PIN on the phone (the same encrypted PIN vault auth.js made). It never signs in or out
      by itself and needs no internet, so it also works offline and if Firebase is slow to load.
    - Signed out? There is nothing to protect, so the lock steps aside and the normal login screen shows.
-   - "Forgot PIN? Sign out" is the way back in: sign out, log in with email and password, set a new PIN.
+   - "Use email & password instead" is the way back in if the PIN is forgotten: it signs out, you log in with email and password,
+     and your PIN is KEPT (it is not reset). To choose a new PIN: More > Set / Change PIN.
    - More > App lock can turn it off, but only after entering the PIN.
 
    Honest limit: this is a screen lock for a phone that is picked up, not encryption of the data stored in the browser. */
@@ -33,7 +34,9 @@
     function store(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
     function pinIsSet() { return store('pinEnrolledOnThisDevice') === 'true' && !!store('pinVaultV1'); }
-    function lockIsOn() { return canCrypto && pinIsSet() && store('appLockOff') !== '1'; }
+    // Set when the person just chose "Use email & password instead" / signed out: the sign-in page must show, not the lock.
+    function skipLockOnce() { try { return sessionStorage.getItem('sx_skip_pin_prompt') === '1'; } catch (e) { return false; } }
+    function lockIsOn() { return canCrypto && pinIsSet() && store('appLockOff') !== '1' && !skipLockOnce(); }
 
     /* ---------- check the PIN against the on-device vault (same recipe as auth.js) ---------- */
     function b64uToBuf(s) {

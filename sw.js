@@ -1,4 +1,5 @@
-const CACHE_NAME = 'sentrax-sw-care-20261215b';
+const CACHE_NAME = 'sentrax-sw-20261215-fresh1';
+const SHELL_NETWORK_WAIT_MS = 3000; // how long the home page waits for the network before using the saved copy
 const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
 
 const CORE_ASSETS = [
@@ -79,6 +80,12 @@ function cleanResponse(response) {
   return response.blob().then(function (body) {
     return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
   });
+}
+
+// Saving a copy happens after the page has already been handed to the app. waitUntil keeps the worker alive for it, and is
+// wrapped so a refusal there can never turn a good page into an error.
+function keepAlive(event, promise) {
+  try { event.waitUntil(promise); } catch (e) { /* the save still runs, it just is not guaranteed to finish */ }
 }
 
 function offlinePage() {
@@ -255,23 +262,27 @@ self.addEventListener('fetch', function (event) {
     const cacheKey = isAppShell ? 'index.html' : (/\/download\/?$/.test(url.pathname) ? 'download.html' : url.pathname.replace(/^\//, ''));
 
     if (isAppShell) {
-      // Stale-while-revalidate: show the cached shell instantly so the app
-      // opens fast every time, then quietly refresh the cache in the
-      // background for the next open. Trade-off: a fresh push may take one
-      // extra app-open to actually appear on screen.
+      // Network first with a short wait. The newest home page is shown whenever the network answers in time, so a new
+      // version appears on the very next open (the old "show the saved copy, refresh it for NEXT time" order made every
+      // change appear one open late). If the network is slow or down, the saved copy opens the app instead, so it still
+      // starts fast offline and on weak signal.
+      const networkFetch = fetch(request).then(function (response) {
+        if (response && response.ok) {
+          const copy = response.clone();
+          keepAlive(event, cleanResponse(copy).then(function (clean) { return caches.open(CACHE_NAME).then(function (cache) { return cache.put(cacheKey, clean); }); }).catch(function () {}));
+        }
+        return response;
+      }).catch(function () { return null; });
+      try { event.waitUntil(networkFetch); } catch (e) { /* respondWith already keeps it alive */ }
+
+      const waited = new Promise(function (resolve) { setTimeout(function () { resolve('slow'); }, SHELL_NETWORK_WAIT_MS); });
       event.respondWith(
-        cachedPage(keys).then(function (cached) {
-          const networkFetch = fetch(request).then(function (response) {
-            if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(function (cache) { cache.put(cacheKey, copy); }); }
-            return response;
-          }).catch(function () { return null; });
-
-          // Keep the service worker alive until the background refresh
-          // actually finishes, so the cache reliably gets updated even
-          // after we've already responded from cache.
-          try { event.waitUntil(networkFetch); } catch (e) { /* respondWith already keeps it alive */ }
-
-          return cached || networkFetch.then(function (r) { return r || offlinePage(); });
+        Promise.race([networkFetch, waited]).then(function (first) {
+          if (first && first !== 'slow' && first.ok) return first;
+          return cachedPage(keys).then(function (cached) {
+            if (cached) return cached;
+            return networkFetch.then(function (r) { return r || offlinePage(); });
+          });
         }).catch(function () { return offlinePage(); })
       );
       return;
@@ -289,6 +300,23 @@ self.addEventListener('fetch', function (event) {
         // page); otherwise show the retry page. Never a bare network error.
         return cachedPage(keys).then(function (cached) { return cached || offlinePage(); });
       }).catch(function () { return offlinePage(); })
+    );
+    return;
+  }
+
+  // The in-app Help sheet reads help.html with a changing address. Always take the live page from the network, and keep ONE
+  // saved copy (under one fixed name) that is used only when there is no connection, so an old copy can never win.
+  if (/\/help(\.html)?$/.test(new URL(request.url).pathname)) {
+    event.respondWith(
+      fetch(request).then(function (response) {
+        if (response && response.ok) {
+          const copy = response.clone();
+          keepAlive(event, cleanResponse(copy).then(function (clean) { return caches.open(CACHE_NAME).then(function (cache) { return cache.put('help.html', clean); }); }).catch(function () {}));
+        }
+        return response;
+      }).catch(function () {
+        return caches.match('help.html', { ignoreSearch: true }).then(function (cached) { return cached || Response.error(); });
+      })
     );
     return;
   }

@@ -182,6 +182,15 @@
       data: bufferToBase64url(ciphertext)
     }));
     localStorage.setItem('pinEnrolledOnThisDevice', 'true');
+    // Remember WHICH account this PIN belongs to, so a different account signing in on this phone can never inherit it.
+    try { const cu = firebase.auth().currentUser; if (cu) localStorage.setItem('pinOwnerUid', cu.uid); } catch (_e) { /* ignore */ }
+  }
+
+  // The PIN no longer matches the account (for example the password was changed): clear it so the person can set a fresh one.
+  function sxDropStalePin() {
+    try { ['pinVaultV1', 'pinEnrolledOnThisDevice', 'pinOwnerUid'].forEach(function (k) { localStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
+    try { sessionStorage.removeItem('quickUnlockEnrollDismissed'); } catch (_e) { /* ignore */ }
+    try { updateAuthScreenQuickUnlockButtons(); } catch (_e) { /* ignore */ }
   }
 
   async function unlockWithPin(pin) {
@@ -197,7 +206,14 @@
     // there's no separate comparison to bypass.
     const plaintextBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ciphertext);
     const creds = JSON.parse(new TextDecoder().decode(plaintextBuf));
-    return firebase.auth().signInWithEmailAndPassword(creds.email, creds.password);
+    return firebase.auth().signInWithEmailAndPassword(creds.email, creds.password).catch(function (e) {
+      // The PIN was right (it decrypted) but the saved password is not accepted any more: it was changed or reset.
+      const c = e && e.code;
+      if (c === 'auth/wrong-password' || c === 'auth/invalid-credential' || c === 'auth/invalid-login-credentials' || c === 'auth/user-not-found' || c === 'auth/user-disabled') {
+        const err = new Error('stale-pin'); err.sxStalePin = true; throw err;
+      }
+      throw e;
+    });
   }
 
   // PIN entry-screen state machine — shared between first-time setup
@@ -336,6 +352,20 @@
         })
         .catch(function(err) {
           console.error('Sentra-X PIN unlock failed:', err && err.message);
+          if (err && err.sxStalePin) {
+            sxDropStalePin();
+            if (errorEl) errorEl.textContent = 'Your password has changed, so this PIN no longer works. Log in with your email and password, then set a new PIN.';
+            pinBuffer = '';
+            updatePinDots();
+            return;
+          }
+          if (err && (err.code === 'auth/network-request-failed' || err.code === 'auth/too-many-requests')) {
+            // Not a wrong PIN: do not count it as a failed try.
+            if (errorEl) errorEl.textContent = err.code === 'auth/too-many-requests' ? 'Too many attempts. Please wait a few minutes, or use email & password.' : 'No connection. Check your signal and try again.';
+            pinBuffer = '';
+            updatePinDots();
+            return;
+          }
           pinFailedAttempts++;
           if (errorEl) {
             errorEl.textContent = pinFailedAttempts >= 5
@@ -508,8 +538,10 @@
       } else {
         console.log('Sentra-X: no saved data yet (normal for a brand new account).');
       }
+      window.__sxOwnDataPending = false;
     }).catch(function(err) {
       console.error('Sentra-X Firestore load failed:', err.message);
+      window.__sxOwnDataPending = false;
     });
   };
 
@@ -524,7 +556,7 @@
     'userName', 'userCondition', 'userState', 'meds', 'medLogs', 'medHistory', 'medPhotoLog', 'vitals', 'waterLogs',
     'streak', 'lastActive', 'cgName', 'cgPhone', 'cgEmail', 'caregivers', 'passport', 'passportPhoto', 'passportRecords',
     'passportRecordPhotos', 'maternalData', 'maternalLog', 'quick_sleep', 'quick_mood', 'quick_activity',
-    'photoProofRequired', 'sentrax-view-mode', 'sentrax-caregiver-patient', 'ai-chat-threads', 'ai-chat-history',
+    'photoProofRequired', 'ai-chat-threads', 'ai-chat-history',
     'aiShareHealth', 'aiConsentV1', 'aiConsentDeclined', 'aiNoticePending', 'mkt-orders', 'mkt-cart', 'rwd-data',
     'hrRecent', 'notified-set', 'final-warned-v1', 'sxcare_draft', 'sxcare_claim', 'sxcare_consent_v1',
     'sxcare_ent_cache', 'sxcare_use_v1', 'sx_pay_pending', 'sx_pay_email', 'sx_refill_name', 'sx_drop_addr',
@@ -544,11 +576,22 @@
     } catch (_e) { /* storage blocked: nothing to clear */ }
   }
   window.sxWipePersonalData = sxWipePersonalData;
-  // Everything that belongs to the signed-in person, including the PIN that unlocks their account on this phone.
-  window.sxWipeDeviceData = function () {
+  // Signing out removes the person's health data from this phone.
+  // The PIN is the person's own quick-unlock choice for this phone, so signing out and logging back in with email must NOT
+  // reset it (that used to force "set a PIN or skip" every time). The data-owner marker is kept with it, so a DIFFERENT account
+  // signing in later still clears the PIN (see sxClaimLocalData). Pass true to erase the PIN too.
+  window.sxWipeDeviceData = function (alsoErasePin) {
     sxWipePersonalData();
-    try { ['pinVaultV1', 'pinEnrolledOnThisDevice', SX_OWNER_KEY, 'sentrax-view-mode', 'sentrax-caregiver-patient'].forEach(function (k) { localStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
+    let keepPin = false;
+    try { keepPin = !alsoErasePin && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && !!localStorage.getItem('pinVaultV1'); } catch (_e) { keepPin = false; }
+    try {
+      const doomed = ['sentrax-view-mode', 'sentrax-caregiver-patient'];
+      if (!keepPin) doomed.push('pinVaultV1', 'pinEnrolledOnThisDevice', 'pinOwnerUid', SX_OWNER_KEY);
+      if (!keepPin) doomed.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (_e) { /* ignore */ }
     try { sessionStorage.clear(); } catch (_e) { /* ignore */ }
+    // They chose to sign out, so the next screen is the email sign-in page (the PIN button is still there), not a PIN keypad.
+    if (keepPin) { try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (_e) { /* ignore */ } }
     window.__lastAuthEmail = null; window.__lastAuthPassword = null; window.__sentraxCaregiverLinks = null;
   };
   // Called once per sign-in, before any of the person's data is loaded or saved.
@@ -558,9 +601,15 @@
     if (owner && owner !== user.uid) {
       sxWipePersonalData();
       // The PIN on this phone unlocks the PREVIOUS account, so it must not carry over to the new one.
-      try { localStorage.removeItem('pinVaultV1'); localStorage.removeItem('pinEnrolledOnThisDevice'); } catch (_e) { /* ignore */ }
+      try { ['pinVaultV1', 'pinEnrolledOnThisDevice', 'pinOwnerUid', 'sentrax-view-mode', 'sentrax-caregiver-patient'].forEach(function (k) { localStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
       try { sessionStorage.removeItem('quickUnlockEnrollDismissed'); } catch (_e) { /* ignore */ }
       window.__sentraxCaregiverLinks = null;
+    } else {
+      // Older installs may not have an owner marker, but a PIN that records its own account is still checked.
+      try {
+        const pinOwner = localStorage.getItem('pinOwnerUid');
+        if (pinOwner && pinOwner !== user.uid) { ['pinVaultV1', 'pinEnrolledOnThisDevice', 'pinOwnerUid'].forEach(function (k) { localStorage.removeItem(k); }); }
+      } catch (_e) { /* ignore */ }
     }
     if (owner !== user.uid) { try { localStorage.setItem(SX_OWNER_KEY, user.uid); } catch (_e) { /* ignore */ } }
   }
@@ -590,6 +639,7 @@
     }
     if (user) {
       console.log('Sentra-X: auth state -> logged in.');
+      try { sessionStorage.removeItem('sx_skip_pin_prompt'); } catch (_e) { /* ignore */ }
       try { sxClaimLocalData(user); } catch (_e) { /* never block login */ }
       window.hideAuthScreen();
       try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && pinScreenMode === 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
@@ -650,7 +700,12 @@
           if (preferredMode !== 'patient') {
             const preferredPatient = localStorage.getItem('sentrax-caregiver-patient');
             const startLink = links.find(function (l) { return l.patientUid === preferredPatient; }) || links[0];
+            // This person's OWN data is not loaded on this phone yet. Until it is, nothing may be saved to their own account
+            // (see syncToFirestore), so opening caregiver view first can never overwrite their own readings or medicines.
+            window.__sxOwnDataPending = true;
             if (typeof window.showCaregiverMode === 'function') window.showCaregiverMode(startLink.patientUid, startLink.id);
+            // A caregiver who is not using a PIN yet should still be offered one.
+            try { maybeOfferQuickUnlockEnroll(); updateHomeQuickUnlockCard(); } catch (_e) { /* optional */ }
             return;
           }
         }
@@ -701,7 +756,9 @@
       const onboarding = document.getElementById('onboarding-overlay');
       if (onboarding) onboarding.style.display = 'none';
       // First check after opening the app and nobody is signed in: offer the PIN keypad if this device has one.
-      if (wasFirstEvent && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(); } catch (_e) { /* ignore */ } }
+      let skipPinKeypad = false;
+      try { skipPinKeypad = sessionStorage.getItem('sx_skip_pin_prompt') === '1'; } catch (_e) { /* ignore */ }
+      if (wasFirstEvent && !skipPinKeypad && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(); } catch (_e) { /* ignore */ } }
     }
   });
 })();
