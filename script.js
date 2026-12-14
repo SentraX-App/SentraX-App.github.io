@@ -4455,6 +4455,137 @@ function sxHelpSections() {
   ];
 }
 
+// Old built-in guide cards. Used only for the by-hand pulse card (opened from the heart-rate scanner)
+// and as a fallback if help.html cannot be loaded at all.
+function sxHelpOldCards(host, onlyKey) {
+  sxHelpSections().forEach(function (sec, i) {
+    if (onlyKey && sec[2] !== onlyKey) return;
+    const card = document.createElement('div');
+    if (sec[2]) card.setAttribute('data-sec', sec[2]);
+    card.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.2);border-radius:16px;padding:14px 16px;margin-bottom:12px;';
+    const h = document.createElement('div');
+    h.textContent = onlyKey ? sec[0] : (i + 1) + '. ' + sec[0];
+    h.style.cssText = 'font-size:15px;font-weight:700;color:#fff;margin-bottom:8px;line-height:1.35;';
+    card.appendChild(h);
+    sec[1].forEach(function (t) {
+      const p = document.createElement('div');
+      p.textContent = t;
+      p.style.cssText = 'font-size:14px;line-height:1.55;color:#cbd5e1;margin:0 0 6px;';
+      card.appendChild(p);
+    });
+    host.appendChild(card);
+  });
+}
+
+// Styles for the Help Centre content shown inside the in-app help sheet (all scoped to #sx-help).
+function sxHelpCentreCss() {
+  if (document.getElementById('sx-help-css')) return;
+  const st = document.createElement('style');
+  st.id = 'sx-help-css';
+  st.textContent = [
+    '#sx-help .sxh{color:#f1f5f9;line-height:1.55;font-family:inherit}',
+    '#sx-help .sxh h1{font-size:24px;margin:4px 0 6px;font-weight:800;color:#fff}',
+    '#sx-help .sxh .lead{color:#b6c4dc;margin:0 0 14px}',
+    '#sx-help .sxh .search{position:relative;margin:0 0 12px}',
+    '#sx-help .sxh .search input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#f1f5f9;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px 16px 14px 46px;outline:none}',
+    '#sx-help .sxh .search input:focus{border-color:#60a5fa}',
+    '#sx-help .sxh .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%)}',
+    '#sx-help .sxh .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}',
+    '#sx-help .sxh .chips::-webkit-scrollbar{display:none}',
+    '#sx-help .sxh .chip{flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;cursor:pointer}',
+    '#sx-help .sxh .chip.on{background:#2563eb;border-color:#2563eb;color:#fff}',
+    '#sx-help .sxh .cat{margin:18px 0}',
+    '#sx-help .sxh .cat h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:0 0 10px;color:#fff}',
+    '#sx-help .sxh .cat h2 i{width:14px;height:14px;border-radius:5px;display:inline-block}',
+    '#sx-help .sxh .q{background:rgba(18,30,54,.85);border:1px solid #243457;border-radius:16px;margin:0 0 9px;overflow:hidden}',
+    '#sx-help .sxh .q summary{cursor:pointer;list-style:none;padding:15px 46px 15px 16px;font-weight:600;font-size:16px;position:relative;color:#f1f5f9}',
+    '#sx-help .sxh .q summary::-webkit-details-marker{display:none}',
+    '#sx-help .sxh .q summary::after{content:"+";position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:24px;color:#60a5fa;font-weight:400}',
+    '#sx-help .sxh .q[open] summary::after{content:"\\2212"}',
+    '#sx-help .sxh .q[open]{border-color:#3b82f6}',
+    '#sx-help .sxh .a{padding:0 16px 16px;color:#cbd5e1;font-size:15px}',
+    '#sx-help .sxh .a a{color:#93c5fd}',
+    '#sx-help .sxh .a b{color:#fff}',
+    '#sx-help .sxh .emerg{margin:0 0 16px;padding:14px 16px;border-radius:16px;background:rgba(127,29,29,.35);border:1px solid #b91c1c;color:#fecaca;font-size:15px}',
+    '#sx-help .sxh .emerg a{color:#fff;font-weight:700}',
+    '#sx-help .sxh .none{display:none;text-align:center;color:#94a3b8;padding:24px 0}',
+    '#sx-help .sxh .contact{margin-top:28px;padding:18px;border-radius:20px;background:rgba(18,30,54,.9);border:1px solid #243457}',
+    '#sx-help .sxh .contact h2{margin:0 0 6px;font-size:20px;color:#fff}',
+    '#sx-help .sxh .contact p{margin:0 0 14px;color:#b6c4dc}',
+    '#sx-help .sxh .btns{display:flex;flex-wrap:wrap;gap:10px}',
+    '#sx-help .sxh .btns a{flex:1 1 150px;text-align:center;text-decoration:none;font-weight:700;padding:13px 16px;border-radius:14px;color:#fff;background:#2563eb}',
+    '#sx-help .sxh .btns a.g{background:#16a34a}',
+    '#sx-help .sxh .btns a.o{background:transparent;border:1px solid #475569;color:#e2e8f0}',
+    '#sx-help .sxh footer{margin-top:20px;color:#94a3b8;font-size:13.5px;text-align:center}',
+    '#sx-help .sxh footer a{color:#94a3b8}'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+
+// Loads the Help Centre (help.html) into the in-app help sheet: same questions, search and topic chips.
+// If help.html cannot be loaded (for example no internet the first time), falls back to the built-in guide.
+function sxLoadHelpCentre(host, sheet) {
+  const fallback = function () {
+    host.textContent = '';
+    sxHelpOldCards(host, null);
+  };
+  const loading = document.createElement('div');
+  loading.textContent = 'Loading help...';
+  loading.style.cssText = 'font-size:14px;color:#94a3b8;padding:8px 2px;';
+  host.appendChild(loading);
+  fetch('help.html', { cache: 'no-cache' }).then(function (r) {
+    if (!r.ok) throw new Error('help.html ' + r.status);
+    return r.text();
+  }).then(function (html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const main = doc.querySelector('main');
+    if (!main || !main.querySelector('.cat')) throw new Error('help.html has no content');
+    sxHelpCentreCss();
+    const wrap = document.createElement('div');
+    wrap.className = 'sxh';
+    Array.prototype.forEach.call(main.childNodes, function (n) { wrap.appendChild(document.importNode(n, true)); });
+    // Never let the copied page's ids (plans, meds, family, q ...) clash with the app's own ids.
+    Array.prototype.forEach.call(wrap.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
+    Array.prototype.forEach.call(wrap.querySelectorAll('script'), function (el) { el.remove(); });
+    host.textContent = '';
+    host.appendChild(wrap);
+
+    const cats = Array.prototype.slice.call(wrap.querySelectorAll('.cat'));
+    const chips = Array.prototype.slice.call(wrap.querySelectorAll('.chip'));
+    const inp = wrap.querySelector('.search input');
+    const none = wrap.querySelector('.none');
+    let cur = 'all';
+    function run() {
+      const t = inp ? inp.value.trim().toLowerCase() : '';
+      let any = false;
+      cats.forEach(function (c) {
+        const show = cur === 'all' || c.getAttribute('data-c') === cur;
+        let n = 0;
+        Array.prototype.forEach.call(c.querySelectorAll('.q'), function (q) {
+          const hit = !t || q.textContent.toLowerCase().indexOf(t) > -1;
+          q.style.display = (show && hit) ? '' : 'none';
+          if (show && hit) n++;
+          if (t && hit && show) q.open = true; else if (!t) q.open = false;
+        });
+        c.style.display = (show && n) ? '' : 'none';
+        if (show && n) any = true;
+      });
+      if (none) none.style.display = any ? 'none' : 'block';
+    }
+    chips.forEach(function (b) {
+      b.addEventListener('click', function () {
+        cur = b.getAttribute('data-c');
+        chips.forEach(function (x) { x.classList.toggle('on', x === b); });
+        run();
+      });
+    });
+    if (inp) inp.addEventListener('input', run);
+  }).catch(function (e) {
+    console.warn('Sentra-X: could not load help.html, showing built-in guide:', e && e.message);
+    fallback();
+  });
+}
+
 function sxOpenHelp(autoplay, jumpTo) {
   const old = document.getElementById('sx-help');
   if (old) old.remove();
@@ -4495,23 +4626,14 @@ function sxOpenHelp(autoplay, jumpTo) {
   v.addEventListener('error', function () { vNote.style.display = 'block'; });
   vCard.appendChild(vh); vCard.appendChild(v); vCard.appendChild(vNote);
   body.appendChild(vCard);
-  // guide
-  sxHelpSections().forEach(function (sec, i) {
-    const card = document.createElement('div');
-    if (sec[2]) card.setAttribute('data-sec', sec[2]);
-    card.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.2);border-radius:16px;padding:14px 16px;margin-bottom:12px;';
-    const h = document.createElement('div');
-    h.textContent = (i + 1) + '. ' + sec[0];
-    h.style.cssText = 'font-size:15px;font-weight:700;color:#fff;margin-bottom:8px;line-height:1.35;';
-    card.appendChild(h);
-    sec[1].forEach(function (t) {
-      const p = document.createElement('div');
-      p.textContent = t;
-      p.style.cssText = 'font-size:14px;line-height:1.55;color:#cbd5e1;margin:0 0 6px;';
-      card.appendChild(p);
-    });
-    body.appendChild(card);
-  });
+  // guide: the text now comes live from help.html, so the app and the Help Centre page always match.
+  // The only extra card is the by-hand pulse guide, shown when the heart-rate scanner sends people here.
+  const guideHost = document.createElement('div');
+  if (jumpTo) sxHelpOldCards(guideHost, jumpTo);
+  const centreHost = document.createElement('div');
+  guideHost.appendChild(centreHost);
+  body.appendChild(guideHost);
+  sxLoadHelpCentre(centreHost, sheet);
   sheet.appendChild(body);
   function close() {
     document.removeEventListener('keydown', onKey);

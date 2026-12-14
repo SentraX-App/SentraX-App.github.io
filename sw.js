@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   'caregiver.html',
   'download.html',
   'privacy.html',
+  'help.html',
   'exergame.html',
   'quest-sync.js',
   'med-final-warning.js',
