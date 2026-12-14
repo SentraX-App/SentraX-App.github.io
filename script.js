@@ -29,7 +29,6 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 function showScreen(name) {
-  if (name !== 'vitals' && typeof cancelHeartRateMeasure === 'function') { try { cancelHeartRateMeasure(); } catch (_e) { /* scanner not loaded */ } }   // leaving Vitals mid-scan must switch the camera and flash off
   expireOldMeds();
 
   // One-time notification prompt for existing users who never got asked.
@@ -824,7 +823,6 @@ function renderTipsScreen() {
 }
 
 function checkBP() {
-  { const hb = document.getElementById('hr-measure-box'); if (hb && (typeof hrStream === 'undefined' || !hrStream)) hb.style.display = 'none'; }   // a finished scan card has done its job once the reading is saved
   const sys = parseInt(document.getElementById('systolic').value);
   const dia = parseInt(document.getElementById('diastolic').value);
   const hr = document.getElementById('heartrate').value;
@@ -4018,7 +4016,11 @@ function cleanAiMarkdown(text) {
     .replace(/^[\-\*]\s+/gm, '')
     .replace(/`([^`]+)`/g, '$1');
 }
-// Camera heart-rate scanner: moved to hr-scanner.js (flash safety limits, camera, live card, result, rate-pattern check).
+// Scrolls to the blood pressure box and puts the cursor in it (used by the Home and alert shortcuts).
+function focusBpFields() {
+  const sysField = document.getElementById('systolic');
+  if (sysField) { sysField.scrollIntoView({ behavior: 'smooth', block: 'center' }); sysField.focus(); }
+}
 
 // =====================================================================
 // Privacy features: consent, data deletion, data download, token for workers
@@ -4444,8 +4446,8 @@ function sxHelpSections() {
   return [
     ['Log a blood pressure reading', ['Open the Vitals tab.', 'Type the top number (Systolic) and the bottom number (Diastolic). Heart rate and weight are optional.', 'Tap Save & Check My Risk. The colour shows your risk level, and the reading is saved in History.']],
     ['Check your heart rate with the camera', ['In a well-lit place, sit still and tap Check Heart Rate (Camera).', 'Cover the back camera lens with your fingertip and press lightly. You do not need to cover the flash.', 'Hold still for about 20 seconds. Green means a good signal. If it turns amber, press a little lighter.', 'The result goes into the Heart rate box. Pulse varies a little, so take 2 or 3 scans and use the average. It is an estimate, not a medical test. If the camera keeps failing, check your pulse by hand (next section).'], 'camera-pulse'],
-    ['Check your pulse by hand (if the camera gives trouble)', ['Sit and rest for 5 minutes.', 'Place two fingers on the inside of your wrist, just below the thumb. Do not use your thumb or press on your neck.', 'Count the beats for 30 seconds, then multiply by 2.', 'Type the number in the Heart rate box on the Vitals tab.', 'A usual resting pulse is 60 to 100. If yours stays outside that, tell a doctor. If you also feel dizzy, faint or have chest pain, get medical care now.'], 'manual-pulse'],
-    ['What the plans include', ['Free for everyone: your first 10 blood pressure logs, the camera heart-rate scan, medicines and reminders, history, caregivers, Emergency SOS, First Aid, your Passport, the Health Library, Marketplace and Rewards.', 'Free allowance: 5 Health Assistant questions a day, 2 document scans a month, and a monthly number of SMS to your caregivers. Email, WhatsApp and the emergency call button are always free. SOS texts follow your plan\u2019s monthly allowance; when it is used up, SOS still alerts caregivers by email and WhatsApp.', 'Every paid plan adds chat with a doctor, up to 15 Assistant questions a day, up to 5 document scans a month, a printable doctor-ready health report and more caregiver SMS each month.', 'Doctor Care plans, per month: Telemedicine \u20A6550 (doctor appointments only), Basic \u20A610,000, Premium \u20A615,000, Pro \u20A625,000, Advanced \u20A630,000 (for stage 2 hypertension) and Family \u20A685,000 for up to 6 people. Every plan can also be paid yearly. The home-care plans differ in visit length, visits a week and the number of professional home carers. Find them under More, then Doctor Care.'], 'plans-info'],
+    ['Check your pulse by hand', ['Sit and rest for 5 minutes.', 'Place two fingers on the inside of your wrist, just below the thumb. Do not use your thumb or press on your neck.', 'Count the beats for 30 seconds, then multiply by 2.', 'Type the number in the Heart rate box on the Vitals tab.', 'A usual resting pulse is 60 to 100. If yours stays outside that, tell a doctor. If you also feel dizzy, faint or have chest pain, get medical care now.'], 'manual-pulse'],
+    ['What the plans include', ['Free for everyone: your first 10 blood pressure logs, medicines and reminders, history, caregivers, Emergency SOS, First Aid, your Passport, the Health Library, Marketplace and Rewards.', 'Free allowance: 5 Health Assistant questions a day, 2 document scans a month, and a monthly number of SMS to your caregivers. Email, WhatsApp and the emergency call button are always free. SOS texts follow your plan\u2019s monthly allowance; when it is used up, SOS still alerts caregivers by email and WhatsApp.', 'Every paid plan adds chat with a doctor, up to 15 Assistant questions a day, up to 5 document scans a month, a printable doctor-ready health report and more caregiver SMS each month.', 'Doctor Care plans, per month: Telemedicine \u20A6550 (doctor appointments only), Basic \u20A610,000, Premium \u20A615,000, Pro \u20A625,000, Advanced \u20A630,000 (for stage 2 hypertension) and Family \u20A685,000 for up to 6 people. Every plan can also be paid yearly. The home-care plans differ in visit length, visits a week and the number of professional home carers. Find them under More, then Doctor Care.'], 'plans-info'],
     ['Medicines and reminders', ['Open the Meds tab and add the name, time and how long you take it.', 'You get a reminder at that time. Tap to mark each dose as taken.', 'If a caregiver is linked, they are alerted only if a dose is still missed after your reminder.']],
     ['Add a caregiver', ['Open the Family tab.', 'Add Caregiver saves a phone number or email so they get SMS and email alerts. Please ask them first.', 'Generate Invite Code lets someone create their own account and see your readings. You can remove their access at any time under Linked caregivers.']],
     ['Emergency SOS', ['On the Vitals tab, the Emergency card has the SOS button. It asks you to confirm, then sends your location to your caregivers by SMS and email and prepares a WhatsApp message.', 'Call Emergency Line shows the number for where you are. Use it for real emergencies only.']],
@@ -4455,7 +4457,7 @@ function sxHelpSections() {
   ];
 }
 
-// Old built-in guide cards. Used only for the by-hand pulse card (opened from the heart-rate scanner)
+// Old built-in guide cards. Used only for the by-hand pulse card 
 // and as a fallback if help.html cannot be loaded at all.
 function sxHelpOldCards(host, onlyKey) {
   sxHelpSections().forEach(function (sec, i) {
@@ -4627,7 +4629,7 @@ function sxOpenHelp(autoplay, jumpTo) {
   vCard.appendChild(vh); vCard.appendChild(v); vCard.appendChild(vNote);
   body.appendChild(vCard);
   // guide: the text now comes live from help.html, so the app and the Help Centre page always match.
-  // The only extra card is the by-hand pulse guide, shown when the heart-rate scanner sends people here.
+  // The only extra card is the by-hand pulse guide, shown when something sends people straight to it.
   const guideHost = document.createElement('div');
   if (jumpTo) sxHelpOldCards(guideHost, jumpTo);
   const centreHost = document.createElement('div');

@@ -458,10 +458,10 @@
       });
   };
 
+  // Logging out removes this person's health data from the phone, then restarts the page so nothing stays in memory.
   window.logOut = function() {
-    firebase.auth().signOut()
-      .then(function() { console.log('Sentra-X: logged out.'); })
-      .catch(function(err) { console.error('Sentra-X log out error:', err.message); });
+    const finish = function () { try { window.sxWipeDeviceData(); } catch (_e) { /* ignore */ } location.reload(); };
+    try { firebase.auth().signOut().then(finish, finish); } catch (_e) { finish(); }
   };
 
   // Sends a password-reset email to the signed-in account rather than
@@ -488,6 +488,7 @@
         if (data.waterLogs) localStorage.setItem('waterLogs', JSON.stringify(data.waterLogs));
         if (data.streak) localStorage.setItem('streak', data.streak);
         if (data.lastActive) localStorage.setItem('lastActive', data.lastActive);
+        if (Array.isArray(data.caregivers)) localStorage.setItem('caregivers', JSON.stringify(data.caregivers));
         if (data.cgName) localStorage.setItem('cgName', data.cgName);
         if (data.cgPhone) localStorage.setItem('cgPhone', data.cgPhone);
         if (data.cgEmail) localStorage.setItem('cgEmail', data.cgEmail);
@@ -503,14 +504,66 @@
         // mark a dose taken, or it's optional (the default). Written by the
         // caregiver dashboard (caregiver.html), read here on every login.
         localStorage.setItem('photoProofRequired', data.photoProofRequired ? '1' : '0');
-        console.log('Sentra-X: Firestore data loaded for user', uid);
+        console.log('Sentra-X: account data loaded.');
       } else {
-        console.log('Sentra-X: no Firestore document yet for user', uid, '(normal for a brand new account)');
+        console.log('Sentra-X: no saved data yet (normal for a brand new account).');
       }
     }).catch(function(err) {
       console.error('Sentra-X Firestore load failed:', err.message);
     });
   };
+
+  // ---- Whose data is on this phone? ---------------------------------------
+  // The app keeps a copy of the signed-in person's health data on the phone (medicines, readings, caregivers,
+  // passport and so on). Signing out leaves that copy in place, so a different account signing in afterwards
+  // used to inherit it: the first person's caregivers, medicines and readings showed up, and could even be saved
+  // into the new account. We now remember which account the copy belongs to and clear it the moment a
+  // different account signs in. The same person signing back in keeps everything, as before.
+  const SX_OWNER_KEY = 'sentrax-data-owner';
+  const SX_PERSONAL_KEYS = [
+    'userName', 'userCondition', 'userState', 'meds', 'medLogs', 'medHistory', 'medPhotoLog', 'vitals', 'waterLogs',
+    'streak', 'lastActive', 'cgName', 'cgPhone', 'cgEmail', 'caregivers', 'passport', 'passportPhoto', 'passportRecords',
+    'passportRecordPhotos', 'maternalData', 'maternalLog', 'quick_sleep', 'quick_mood', 'quick_activity',
+    'photoProofRequired', 'sentrax-view-mode', 'sentrax-caregiver-patient', 'ai-chat-threads', 'ai-chat-history',
+    'aiShareHealth', 'aiConsentV1', 'aiConsentDeclined', 'aiNoticePending', 'mkt-orders', 'mkt-cart', 'rwd-data',
+    'hrRecent', 'notified-set', 'final-warned-v1', 'sxcare_draft', 'sxcare_claim', 'sxcare_consent_v1',
+    'sxcare_ent_cache', 'sxcare_use_v1', 'sx_pay_pending', 'sx_pay_email', 'sx_refill_name', 'sx_drop_addr',
+    'sx_care_name', 'sx_vr_log', 'sentra_vr_last', 'lastKnownLat', 'lastKnownLng', 'lastKnownAt', 'lastKnownLocationAt',
+    'lastKnownAccuracy'
+  ];
+  const SX_PERSONAL_PREFIXES = ['sx_bank_', 'sxcare_bp_'];
+  function sxWipePersonalData() {
+    try {
+      SX_PERSONAL_KEYS.forEach(function (k) { localStorage.removeItem(k); });
+      const doomed = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && SX_PERSONAL_PREFIXES.some(function (p) { return k.indexOf(p) === 0; })) doomed.push(k);
+      }
+      doomed.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (_e) { /* storage blocked: nothing to clear */ }
+  }
+  window.sxWipePersonalData = sxWipePersonalData;
+  // Everything that belongs to the signed-in person, including the PIN that unlocks their account on this phone.
+  window.sxWipeDeviceData = function () {
+    sxWipePersonalData();
+    try { ['pinVaultV1', 'pinEnrolledOnThisDevice', SX_OWNER_KEY, 'sentrax-view-mode', 'sentrax-caregiver-patient'].forEach(function (k) { localStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
+    try { sessionStorage.clear(); } catch (_e) { /* ignore */ }
+    window.__lastAuthEmail = null; window.__lastAuthPassword = null; window.__sentraxCaregiverLinks = null;
+  };
+  // Called once per sign-in, before any of the person's data is loaded or saved.
+  function sxClaimLocalData(user) {
+    let owner = null;
+    try { owner = localStorage.getItem(SX_OWNER_KEY); } catch (_e) { owner = null; }
+    if (owner && owner !== user.uid) {
+      sxWipePersonalData();
+      // The PIN on this phone unlocks the PREVIOUS account, so it must not carry over to the new one.
+      try { localStorage.removeItem('pinVaultV1'); localStorage.removeItem('pinEnrolledOnThisDevice'); } catch (_e) { /* ignore */ }
+      try { sessionStorage.removeItem('quickUnlockEnrollDismissed'); } catch (_e) { /* ignore */ }
+      window.__sentraxCaregiverLinks = null;
+    }
+    if (owner !== user.uid) { try { localStorage.setItem(SX_OWNER_KEY, user.uid); } catch (_e) { /* ignore */ } }
+  }
 
   let firstAuthEvent = true;
   firebase.auth().onAuthStateChanged(function(user) {
@@ -527,6 +580,7 @@
         ask = force || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
       } catch (_e) { ask = false; }
       if (ask) {
+        try { sxWipePersonalData(); } catch (_e) { /* ignore */ }
         firebase.auth().signOut().catch(function () { /* ignore */ });
         // Make sure the sign-in page is what the person sees (and stays), not the last screen they were on.
         const guard = setInterval(function () { if (firebase.auth().currentUser) { clearInterval(guard); return; } window.showAuthScreen(); }, 300);
@@ -535,7 +589,8 @@
       }
     }
     if (user) {
-      console.log('Sentra-X: auth state -> logged in as', user.email);
+      console.log('Sentra-X: auth state -> logged in.');
+      try { sxClaimLocalData(user); } catch (_e) { /* never block login */ }
       window.hideAuthScreen();
       try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && pinScreenMode === 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
 
@@ -569,6 +624,11 @@
           links.push({ id: user.uid, patientUid: legacyDoc.data().patientUid });
         }
 
+        if (links.length === 0) {
+          window.__sentraxCaregiverLinks = null;
+          const sw0 = document.getElementById('nav-caregiver-switch');
+          if (sw0) sw0.style.display = 'none';
+        }
         if (links.length > 0) {
           // Remembered so a dual-role account can switch back into caregiver
           // view on demand later, without a fresh Firestore read each time.
@@ -633,6 +693,9 @@
       window.loadPatientFlow = loadPatientFlow;
     } else {
       console.log('Sentra-X: auth state -> logged out');
+      window.__sentraxCaregiverLinks = null;
+      const sw1 = document.getElementById('nav-caregiver-switch');
+      if (sw1) sw1.style.display = 'none';
       if (typeof window.hideCaregiverMode === 'function') window.hideCaregiverMode();
       window.showAuthScreen();
       const onboarding = document.getElementById('onboarding-overlay');

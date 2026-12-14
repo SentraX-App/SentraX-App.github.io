@@ -146,8 +146,8 @@
     p.catch(function (x) { $('err').textContent = msgOf(x); }).then(function () { $('go').disabled = false; });
   });
   $('forgot').onclick = function () { var em = $('em').value.trim(); if (!em) { $('err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(em).then(function () { toast('Reset link sent. Check your email.'); }).catch(function () { toast('Could not send the reset link.'); }); };
-  $('out').onclick = function () { auth.signOut(); };
-  auth.onAuthStateChanged(function (u) { S = { u: u, admin: false, org: null, orgId: null, role: '', tab: 'overview', invite: null, data: {} }; if (!u) { show('auth'); return; } boot(); });
+  $('out').onclick = function () { auth.signOut().then(function () { location.reload(); }, function () { location.reload(); }); };
+  auth.onAuthStateChanged(function (u) { try { if (S && S.unsub) S.unsub(); } catch (e) { /* ignore */ } if (typeof vpoll !== 'undefined' && vpoll) { clearInterval(vpoll); vpoll = null; } S = { u: u, admin: false, org: null, orgId: null, role: '', tab: 'overview', invite: null, data: {} }; if (!u) { show('auth'); return; } boot(); });
 
   var vpoll = null;
   // The link in the email brings the person back to this portal after verifying (this address must be in Firebase authorised domains).
@@ -473,7 +473,7 @@
           act = '<input type="number" min="0" data-price="' + r.id + '" placeholder="Total \u20A6 for medicines" value="' + esc(priced ? x.drugTotal : priceGuess(x.medName)) + '" style="width:170px;margin:0">' +
             ' <button class="ok" data-rr="' + r.id + '" data-st="ready">' + (home ? 'Confirm price and ask for payment' : 'Ready for pickup') + '</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available</button>';
         } else if (paid && (x.status === 'new' || x.status === 'seen')) {
-          act = '<button class="ok" data-rr="' + r.id + '" data-st="ready">' + (home ? 'Ready: rider can collect' : 'Ready for pickup') + '</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available (refund)</button>';
+          act = '<button class="ok" data-rr="' + r.id + '" data-st="ready">' + (home ? 'Ready: rider can collect' : 'Ready for pickup') + '</button> <button class="ghost" data-rr="' + r.id + '" data-st="unavailable">Not available</button>';
         } else if (paid && x.status === 'ready') {
           act = '<button class="ghost" data-rr="' + r.id + '" data-st="collected">' + (home ? 'Handed to rider' : 'Collected') + '</button>';
         }
@@ -484,7 +484,7 @@
         var pin = document.querySelector('input[data-price="' + id + '"]'), price = pin ? Math.max(0, parseInt(pin.value, 10) || 0) : 0, home = ord && ord.d.fulfilment === 'delivery';
         if (st === 'ready' && home && !price && ord.d.payStatus !== 'paid') { toast('Enter the total price of the medicines first.'); return; }
         if (st === 'ready' && price) upd.drugTotal = price;
-        upd.reply = st === 'ready' ? (price ? (home ? 'Confirmed. Please pay in the app and we will send it.' : 'Ready for pickup. You can pay in the app or at the pharmacy.') : (ord.d.payStatus === 'paid' ? (home ? 'Ready. The rider will collect it.' : 'Ready for pickup') : 'Ready for pickup')) : (st === 'unavailable' ? (ord.d.payStatus === 'paid' ? 'Not available. Sentra-X will refund you.' : 'Not available right now. Please call us.') : (home ? 'Handed to the rider' : 'Collected'));
+        upd.reply = st === 'ready' ? (price ? (home ? 'Confirmed. Please pay in the app and we will send it.' : 'Ready for pickup. You can pay in the app or at the pharmacy.') : (ord.d.payStatus === 'paid' ? (home ? 'Ready. The rider will collect it.' : 'Ready for pickup') : 'Ready for pickup')) : (st === 'unavailable' ? (ord.d.payStatus === 'paid' ? 'Not available. Please contact Sentra-X support and quote your payment reference.' : 'Not available right now. Please call us.') : (home ? 'Handed to the rider' : 'Collected'));
         b.disabled = true;
         db.collection('refillRequests').doc(id).update(upd).then(function () { audit(S.orgId, 'Order ' + st); }).catch(function (e) { b.disabled = false; toast(msgOf(e)); }); }; });
     }

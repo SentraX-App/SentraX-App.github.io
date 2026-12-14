@@ -19,7 +19,6 @@ const CORE_ASSETS = [
   'medical-ui.css',
   'medical-ui.js',
   'script.js',
-  'hr-scanner.js',
   'articles.js',
   'auth.js',
   'app-lock.js',
@@ -238,6 +237,9 @@ self.addEventListener('fetch', function (event) {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
     return;
   }
+
+  // Account and payment checks are never saved on the phone.
+  if (/^\/api\//.test(new URL(request.url).pathname)) return;
 
   // Video is streamed straight from the network. It is large and uses range requests, so it is
   // never copied into the app cache.
