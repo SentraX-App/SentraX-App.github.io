@@ -637,7 +637,7 @@
       '</div>' +
       '<div class="mkt-policy-note">' +
         'Orders are typically delivered within 2–5 business days depending on location. ' +
-        'Damaged, wrong, or defective items can be reported within 48 hours of delivery for a replacement or refund — unopened, unused items in original packaging may be returned within 7 days. ' +
+        'All payments are final and are not refunded. If an item arrives damaged, wrong or defective, report it within 48 hours of delivery and our team will review it. ' +
         'Questions or complaints: <a href="mailto:' + SELLER_EMAIL + '">' + SELLER_EMAIL + '</a>. ' +
         'By placing an order you agree to our Terms & Conditions and Privacy Policy.' +
       '</div>' +

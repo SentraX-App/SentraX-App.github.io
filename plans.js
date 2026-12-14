@@ -66,7 +66,7 @@
     'Unlimited blood pressure logs and more caregiver SMS every month',
     'Share your readings with the doctor, only if you choose'
   ];
-  var STAYS_FREE = ['Blood pressure and camera heart-rate checks', 'Medicines and reminders', 'History, trends and weekly summary', 'Emergency SOS and caregiver alerts',
+  var STAYS_FREE = ['Blood pressure and heart-rate logging', 'Medicines and reminders', 'History, trends and weekly summary', 'Emergency SOS and caregiver alerts',
     'First Aid, Maternal & Child and your Passport', 'Health Library, Marketplace, Move & Play and Rewards'];
 
   var st = { user: null, ent: null, active: false, isOwner: false, promoLeft: 0, pending: null, view: 'home', loaded: false, poll: null, chatUnsub: null, badgeUnsub: null, busy: false, notice: '', cycle: 'monthly' };
@@ -436,7 +436,7 @@
   function askAbout(kind) {
     var text = '';
     try {
-      if (kind === 'pulse') { var hr = (document.getElementById('heartrate') || {}).value; text = 'Hello doctor, my pulse scan read ' + (hr || 'an unusual rate') + ' bpm at rest. Could you advise?'; }
+      if (kind === 'pulse') { var hr = (document.getElementById('heartrate') || {}).value; text = 'Hello doctor, my pulse read ' + (hr || 'an unusual rate') + ' bpm at rest. Could you advise?'; }
       else { var v = JSON.parse(localStorage.getItem('vitals') || '[]')[0]; if (v) text = 'Hello doctor, I just logged a blood pressure of ' + v.sys + '/' + v.dia + (v.hr ? ' with a pulse of ' + v.hr : '') + '. Could you advise?'; }
       if (text) localStorage.setItem('sxcare_draft', text);
     } catch (_e) { /* draft is optional */ }

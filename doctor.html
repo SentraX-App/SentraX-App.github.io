@@ -172,7 +172,7 @@
     if (c === 'auth/user-disabled') return 'This account has been disabled in Firebase.';
     return 'Could not sign in' + (c ? ' (' + c + ')' : '') + '. Please try again.';
   }
-  function signOut() { unsubs.forEach(function (u) { try { u(); } catch (_e) { /* ignore */ } }); unsubs = []; auth.signOut(); }
+  function signOut() { unsubs.forEach(function (u) { try { u(); } catch (_e) { /* ignore */ } }); unsubs = []; auth.signOut().then(function () { location.reload(); }, function () { location.reload(); }); }
   $('out1').onclick = signOut; $('out2').onclick = signOut;
 
   auth.onAuthStateChanged(function (u) {

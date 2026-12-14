@@ -268,7 +268,7 @@
   };
   $('forgot').onclick = function (ev) { ev.preventDefault(); var e = $('em').value.trim(); if (!e) { $('auth-err').textContent = 'Type your email first.'; return; } auth.sendPasswordResetEmail(e).then(function () { $('auth-err').className = 'err okmsg'; $('auth-err').textContent = 'Password reset email sent.'; }).catch(function () { $('auth-err').textContent = 'Could not send the email.'; }); };
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#signout"]'); if (a) { e.preventDefault(); $('out').click(); } });
-  $('out').onclick = function () { clearInterval(S.timer); stopVitals(); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; } auth.signOut(); };
+  $('out').onclick = function () { clearInterval(S.timer); stopVitals(); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; } auth.signOut().then(function () { location.reload(); }, function () { location.reload(); }); };
 
   auth.onAuthStateChanged(function (u) {
     S.u = u; clearInterval(S.timer); if (S.unsub) { try { S.unsub(); } catch (e) { /* ignore */ } S.unsub = null; }

@@ -376,7 +376,7 @@ const consentEl = document.getElementById('cg-join-consent');
 
   function cgLogOut() {
     if (cgUnsub) { cgUnsub(); cgUnsub = null; }
-    firebase.auth().signOut();
+    firebase.auth().signOut().then(function () { location.reload(); }, function () { location.reload(); });
   }
 
   // Combines the two lookup formats (see the long comment in auth.js for

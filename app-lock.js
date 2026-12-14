@@ -140,7 +140,7 @@
       if (purpose === 'disable') { hideOverlay(); purpose = 'open'; buf = ''; return; }
       try {
         if (window.firebase && firebase.auth) {
-          firebase.auth().signOut().then(function () { release(); }).catch(function () { say('Could not sign out right now. Check your connection and try again.'); });
+          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } release(); location.reload(); }).catch(function () { say('Could not sign out right now. Check your connection and try again.'); });
           return;
         }
       } catch (e) { /* fall through */ }

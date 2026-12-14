@@ -324,7 +324,7 @@
     var home = o.fulfilment === 'delivery', paid = o.payStatus === 'paid', priced = Number(o.drugTotal) > 0, st = o.status, ds = d ? d.status : '';
     var tot = (Number(o.drugTotal) || 0) + (home ? Number(o.deliveryFee) || 0 : 0), pre = paid && o.at && o.paidAt && Math.abs(o.paidAt - o.at) < 1800000;   // paid when ordering (the normal way now)
     if (st === 'cancelled') return { say: 'This order was cancelled.', tone: 'r', html: '' };
-    if (st === 'unavailable') return { say: paid ? 'The pharmacy does not have this right now. Sentra-X will refund your payment.' : 'The pharmacy does not have this right now. Please call them or try another pharmacy.', tone: 'r', html: '' };
+    if (st === 'unavailable') return { say: paid ? 'The pharmacy does not have this right now. Please contact Sentra-X support and quote your payment reference.' : 'The pharmacy does not have this right now. Please call them or try another pharmacy.', tone: 'r', html: '' };
     var confirmed = st === 'ready' || st === 'collected' || (paid && !pre);
     var payStep = [paid ? 'Payment received' : 'Payment', paid ? naira(o.paidTotal || tot) + ' \u00B7 ' + (o.payRef || '') : '', paid ? 'done' : (confirmed && priced ? 'now' : 'todo')];
     var steps = pre ? [payStep, ['Pharmacy confirmed', '', confirmed ? 'done' : 'now']] : [['Order sent', '', 'done'], ['Pharmacy confirmed', confirmed && priced ? 'Total ' + naira(tot) : '', confirmed ? 'done' : 'now'], payStep];

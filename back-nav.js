@@ -88,7 +88,6 @@
       { id: 'sos-wa-overlay', close: function (el) { el.remove(); } },
       { id: 'pp-scan-overlay', close: function (el) { if (window.SentraXPassportScan && window.SentraXPassportScan.close) window.SentraXPassportScan.close(); else hide(el); } },
       { id: 'ai-history-overlay', close: hide },
-      { id: 'hr-pattern-alert', close: hide },
       { id: 'care-sheet', close: hide },
       { id: 'quest-overlay', close: function (el) { var b = el.querySelector('#quest-close'); if (b) b.click(); else el.remove(); } },   // Move & Play games
       { id: 'caregiver-patient-picker', close: hide },

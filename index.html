@@ -318,33 +318,6 @@
         <input type="number" step="0.1" id="heartrate" placeholder="Heart rate (opt.)">
         <input type="number" id="weight" placeholder="Weight kg (opt.)">
       </div>
-      <button type="button" class="ghost" onclick="measureHeartRate()">📷 Check Heart Rate (Camera)</button>
-      <details class="hr-about"><summary>How this check works, and its limits</summary><div>
-        <p><b>What it does.</b> Your phone camera looks for tiny colour changes in your fingertip each time your heart beats. This method is called photoplethysmography, or PPG. Sentra-X turns those changes into an estimate of your pulse.</p>
-        <ol><li>Sit still in a bright place.</li><li>Cover the back camera lens with your fingertip and press lightly.</li><li>Hold still for about 20 seconds. The progress bar shows how far along it is.</li></ol>
-        <p><b>Limits.</b> This is an estimate, not a medical measurement, and it is not 100% accurate. Movement, cold fingers, dim light and pressing too hard can change the result. Do not use it to diagnose a problem. If you feel unwell, get medical advice.</p>
-      </div></details>
-      <div id="hr-measure-box" class="hr-line hr-wait" style="display:none;" role="region" aria-label="Camera heart rate scan">
-        <video id="hr-video" class="hr-video" autoplay playsinline muted></video>
-        <div class="hr-row">
-          <span class="hr-dot" aria-hidden="true"></span>
-          <div class="hr-text" role="status" aria-live="polite">
-            <strong id="hr-status" class="hr-title"></strong>
-            <span id="hr-detail" class="hr-detail"></span>
-          </div>
-          <span class="hr-right">
-            <button type="button" id="hr-flash" class="hr-link" style="display:none;" onclick="hrToggleFlash()">Flash on</button>
-            <button type="button" id="hr-cancel" class="hr-link" onclick="cancelHeartRateMeasure()">Cancel</button>
-          </span>
-        </div>
-        <div class="hr-bar" aria-hidden="true"><span id="hr-bar-fill"></span></div>
-        <p id="hr-warm" class="hr-warm" style="display:none;">Lift your finger if the flash feels warm.</p>
-        <div id="hr-actions" class="hr-actions" style="display:none;">
-          <button type="button" id="hr-retry" class="hr-btn hr-btn-main" onclick="measureHeartRate()">Try again</button>
-          <button type="button" id="hr-manual" class="hr-btn" onclick="hrManualEntry()">Enter manually</button>
-        </div>
-        <button type="button" id="hr-help" class="hr-help" style="display:none;" onclick="sxOpenHelp(false, 'manual-pulse')">Trouble with the camera? See how to check your pulse by hand</button>
-      </div>
       <button onclick="checkBP()">Save &amp; Check My Risk</button>
       <div id="result"></div>
       <div id="ask-doctor-slot"></div>
@@ -792,7 +765,6 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <div id="passport-print-area" class="print-only"></div>
-  <script src="hr-scanner.js"></script>
   <script src="care-vitals.js"></script>
   <script src="care-share.js"></script>
   <script src="script.js"></script>
@@ -816,18 +788,6 @@
   <script src="referral.js"></script>
   <script src="dashboard.js"></script>
   <script src="medical-ui.js"></script>
-<div id="hr-pattern-alert" class="modal-backdrop" style="display:none;" role="alertdialog" aria-modal="true" aria-labelledby="hr-pattern-title">
-  <div class="hr-alert-card">
-    <h4 id="hr-pattern-title">Your pulse is outside the usual range</h4>
-    <p id="hr-pattern-text" class="hr-alert-text"></p>
-    <p class="hr-alert-note">This is a camera estimate of pulse rate only. It is not a blood pressure reading or a medical test. If you feel dizzy, faint, short of breath or have chest pain, get medical care now.</p>
-    <div class="hr-alert-actions">
-      <button type="button" class="hr-btn hr-btn-main" onclick="document.getElementById('hr-pattern-alert').style.display='none';focusBpFields()">Check blood pressure now</button>
-      <button type="button" class="hr-btn" onclick="document.getElementById('hr-pattern-alert').style.display='none';SXCare.askAbout('pulse')">Ask a doctor</button>
-      <button type="button" class="hr-btn" onclick="document.getElementById('hr-pattern-alert').style.display='none'">Not now</button>
-    </div>
-  </div>
-</div>
 <script src="page-tools.js"></script>
 </body>
 </html>

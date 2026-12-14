@@ -1048,66 +1048,6 @@ input[type="number"] { -moz-appearance: textfield; }
 
 
 
-/* =====================================================================
-   Camera heart-rate card (one place for every state)
-   Layout: [dot] title + one plain sentence ........ [Flash] [Cancel]
-           progress bar while scanning, or two buttons when it has finished.
-   State class on #hr-measure-box: hr-wait | hr-good | hr-bad | hr-done | hr-fail
-   ===================================================================== */
-.hr-line { --hr-c: #93c5fd; position: relative; margin: 12px 0 10px; padding: 14px; text-align: left; border-radius: 16px;
-  background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.1); transition: border-color .3s; animation: hrIn .25s ease; }
-.hr-line.hr-good, .hr-line.hr-done { --hr-c: #4ade80; border-color: rgba(74,222,128,0.4); }
-.hr-line.hr-bad { --hr-c: #fbbf24; border-color: rgba(251,191,36,0.35); }
-.hr-line.hr-fail { --hr-c: #f87171; border-color: rgba(248,113,113,0.45); }
-.hr-video { position: absolute; width: 16px; height: 16px; opacity: 0.02; pointer-events: none; }
-.hr-row { display: flex; align-items: flex-start; gap: 12px; }
-.hr-dot { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--hr-c); transition: background .3s; }
-.hr-line.hr-good .hr-dot { animation: hrPulse 1s ease-in-out infinite; }
-.hr-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.hr-title { font-size: 15px; line-height: 1.3; font-weight: 700; color: var(--hr-c); overflow-wrap: anywhere; transition: color .3s; }
-.hr-detail { font-size: 13px; line-height: 1.5; font-weight: 400; color: #94a3b8; overflow-wrap: anywhere; }
-.hr-detail:empty { display: none; }
-.hr-right { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.hr-right .hr-link { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 999px;
-  background: rgba(255,255,255,0.08); color: #cbd5e1; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.hr-right .hr-link:active { background: rgba(255,255,255,0.16); }
-.hr-right .hr-link:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-.hr-bar { height: 4px; margin: 12px 0 0; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
-.hr-bar span { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--hr-c); transition: width .4s linear, background .3s; }
-.hr-warm { margin: 10px 0 0; font-size: 12.5px; line-height: 1.45; color: #fbbf24; }
-.hr-actions { display: flex; gap: 8px; margin-top: 14px; }
-.hr-btn { all: unset; box-sizing: border-box; flex: 1 1 0; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center;
-  padding: 0 12px; border-radius: 12px; background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 14px; font-weight: 600; cursor: pointer; }
-.hr-btn:active { background: rgba(255,255,255,0.16); }
-.hr-btn.hr-btn-main { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
-.hr-btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-/* finished states: no progress bar, no Flash/Cancel pills (the two buttons take over) */
-.hr-line.hr-done .hr-bar, .hr-line.hr-fail .hr-bar { display: none; }
-.hr-line.hr-done .hr-right, .hr-line.hr-fail .hr-right { display: inline-flex; }
-.hr-line.hr-done #hr-flash, .hr-line.hr-fail #hr-flash { display: none !important; }
-.hr-right .hr-link.hr-close { width: 34px; min-height: 34px; padding: 0; justify-content: center; font-size: 15px; line-height: 1; color: #e2e8f0; background: rgba(255,255,255,0.10); }
-.hr-line.hr-done .hr-title { font-size: 20px; }
-@keyframes hrIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes hrPulse { 50% { transform: scale(1.5); opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .hr-line, .hr-line.hr-good .hr-dot { animation: none; } .hr-bar span { transition: none; } }
-@media (max-width: 360px) { .hr-row { flex-wrap: wrap; } .hr-right { margin-left: 22px; } }
-
-/* Pulse-pattern popup: sits at the top level of the page so it covers the whole screen, not just the card it was opened from */
-.hr-alert-card { width: 100%; max-width: 340px; padding: 20px; border-radius: 18px; text-align: left;
-  background: linear-gradient(165deg, #2b1f0a, #1a1305); border: 1px solid rgba(251,191,36,0.45); box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
-.hr-alert-card h4 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; color: #fde68a; }
-.hr-alert-text { margin: 0 0 10px; font-size: 14.5px; line-height: 1.55; color: #fef3c7; }
-.hr-alert-note { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: #d6c58f; }
-.hr-alert-actions { display: flex; flex-direction: column; gap: 8px; }
-.hr-alert-actions .hr-btn { flex: none; width: 100%; }
-
-.hr-detail { white-space: pre-line; }
-/* "Trouble with the camera?" link under the buttons of a failed scan */
-.hr-help { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 40px; margin-top: 6px; padding: 6px 8px;
-  text-align: center; font-size: 13px; line-height: 1.4; font-weight: 600; color: #93c5fd; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.hr-help:active { color: #bfdbfe; }
-.hr-help:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; border-radius: 8px; }
-.hr-line.hr-done .hr-detail { margin-top: 2px; }
 
 /* ======================================================================
    Sentra Care: doctor chat and plans (all rules scoped to #care-root and
@@ -1347,15 +1287,6 @@ body[data-screen="vitals"] .sx-greet-sub { display: block; }
 .sx-panel { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.10); font-size: 13.5px; line-height: 1.55; color: #cbd5e1; }
 .sx-panel p { margin: 0 0 8px; } .sx-panel b { color: #f1f5f9; } .sx-panel ul { margin: 0 0 8px; padding-left: 18px; }
 .sx-limit { color: #94a3b8; }
-
-/* camera heart-rate explanation */
-details.hr-about { margin: 10px 0 0; border: 1px solid rgba(255,255,255,0.10); border-radius: 14px; background: rgba(255,255,255,0.03); }
-details.hr-about > summary { list-style: none; cursor: pointer; padding: 13px 14px; min-height: 44px; font-size: 13.5px; font-weight: 700; color: #93c5fd; display: flex; justify-content: space-between; align-items: center; }
-details.hr-about > summary::-webkit-details-marker { display: none; }
-details.hr-about > summary::after { content: "+"; font-size: 18px; font-weight: 600; color: #94a3b8; }
-details.hr-about[open] > summary::after { content: "\2212"; }
-details.hr-about > div { padding: 0 14px 14px; font-size: 13.5px; line-height: 1.55; color: #cbd5e1; }
-details.hr-about p { margin: 0 0 8px; } details.hr-about b { color: #f1f5f9; } details.hr-about ol { margin: 0 0 8px; padding-left: 20px; }
 
 /* bottom bar: easier to read and to tap (the labels were small and low-contrast) */
 nav button { color: #94a3b8; font-size: 12px; min-height: 56px; }
