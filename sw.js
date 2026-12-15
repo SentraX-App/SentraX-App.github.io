@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sentrax-sw-20261215-fresh6';
+const CACHE_NAME = 'sentrax-sw-20261215-fresh7';
 const VIDEO_CACHE = 'sentrax-video-v1';   // kept across app updates (see activate)
 const SHELL_NETWORK_WAIT_MS = 3000; // how long the home page waits for the network before using the saved copy
 const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
@@ -321,12 +321,25 @@ self.addEventListener('fetch', function (event) {
       try { event.waitUntil(networkFetch); } catch (e) { /* respondWith already keeps it alive */ }
 
       const waited = new Promise(function (resolve) { setTimeout(function () { resolve('slow'); }, SHELL_NETWORK_WAIT_MS); });
+      // Coming BACK to the home page from another page of the app (Pharmacy, Lab tests, My care team, ...): open the saved copy at
+      // once, with no waiting for the network, so going back is instant like moving between screens. The network copy above is
+      // still fetched and saved in the background, so the next fresh open has the newest version. A fresh open of the app
+      // (no page of the app before it) keeps the order above.
+      let fromApp = false;
+      try {
+        const ref = request.referrer;
+        if (ref && ref !== 'about:client') { const ru = new URL(ref); fromApp = ru.origin === self.location.origin && !/^\/(index\.html)?$/.test(ru.pathname); }
+      } catch (e) { fromApp = false; }
+      const quick = fromApp ? cachedPage(keys).catch(function () { return null; }) : Promise.resolve(null);
       event.respondWith(
-        Promise.race([networkFetch, waited]).then(function (first) {
-          if (first && first !== 'slow' && first.ok) return first;
-          return cachedPage(keys).then(function (cached) {
-            if (cached) return cached;
-            return networkFetch.then(function (r) { return r || offlinePage(); });
+        quick.then(function (savedCopy) {
+          if (savedCopy) return savedCopy;
+          return Promise.race([networkFetch, waited]).then(function (first) {
+            if (first && first !== 'slow' && first.ok) return first;
+            return cachedPage(keys).then(function (cached) {
+              if (cached) return cached;
+              return networkFetch.then(function (r) { return r || offlinePage(); });
+            });
           });
         }).catch(function () { return offlinePage(); })
       );

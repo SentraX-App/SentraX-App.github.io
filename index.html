@@ -32,17 +32,21 @@
 <link rel="apple-touch-icon" href="icon-192-1.png">
 <meta name="theme-color" content="#0f172a">
 <!-- Cover: when Back returns to this page from Pharmacy, Lab tests or My care team, the phone can paint the page for a moment
-     before its stylesheets have loaded (the unstyled flash). The page stays hidden until the styles are in, then shows normally.
+     before its stylesheets have loaded (the unstyled flash). The page stays hidden only until the styles are in AND the first
+     screen (lock / sign-in / app) has been chosen, which happens within a moment, NOT after every script and the Firebase / Paystack
+     files from other servers have finished loading (waiting for those is what made the page blink for a long time).
      It always lets go after 2.5 seconds, and does nothing if scripts are off. -->
-<style id="sx-boot-css">html.sx-booting{background:#0b1220!important}html.sx-booting body{visibility:hidden!important}</style>
+<style id="sx-boot-css">html.sx-booting{background:#0b1220!important}html.sx-booting.sx-boot-grad{background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%) fixed #0b1220!important}html.sx-booting body{visibility:hidden!important}</style>
 <script>
 (function () {
   try {
     var d = document.documentElement, done = false;
     d.classList.add('sx-booting');
     function go() { if (done) return; done = true; try { requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.remove('sx-booting'); }); }); } catch (e) { d.classList.remove('sx-booting'); } }
-    function styled() { var l = document.querySelectorAll('link[rel="stylesheet"]'); for (var i = 0; i < l.length; i++) if (!l[i].sheet) return false; return true; }
-    function check() { if (done) return; if (styled()) go(); else setTimeout(check, 30); }
+    function styled() { var l = document.querySelectorAll('link[rel="stylesheet"]'); if (!l.length) return false; for (var i = 0; i < l.length; i++) if (!l[i].sheet) return false; return true; }
+    function ready() { return !!document.body && styled() && (window.__sxFirstScreenSet === true || document.readyState !== 'loading'); }
+    function check() { if (done) return; if (ready()) go(); else setTimeout(check, 12); }
+    check();
     document.addEventListener('DOMContentLoaded', check);
     window.addEventListener('pageshow', function (e) { if (e.persisted) go(); });
     setTimeout(go, 2500);
@@ -188,10 +192,11 @@
   <!-- PIN entry keypad — reused for both first-time setup (two steps: enter,
        then confirm) and everyday unlock (one step). pinScreenMode in
        auth.js controls which. -->
-  <div id="pin-screen-overlay" style="display:none;">
+  <div id="pin-screen-overlay" class="pl-look" style="display:none;">
     <div class="box" style="text-align:center;">
-      <h2 id="pin-screen-title">Enter Your PIN</h2>
-      <p id="pin-screen-subtitle" style="color:#94a3b8;font-size:13px;margin-top:0;">Quick unlock for this device</p>
+      <img class="pl-logo" src="icon-192-1.png" alt="" width="60" height="60">
+      <h2 id="pin-screen-title">Sentra-X is locked</h2>
+      <p id="pin-screen-subtitle" style="color:#94a3b8;font-size:13px;margin-top:0;">Enter your PIN to open</p>
       <div id="pin-dots" style="display:flex;justify-content:center;gap:16px;margin:26px 0;">
         <span class="pin-dot" id="pin-dot-0"></span>
         <span class="pin-dot" id="pin-dot-1"></span>
@@ -217,6 +222,23 @@
     </div>
   </div>
 
+<!-- The PIN keypad (log in with PIN) looks exactly like the lock screen below: same logo, wording and spacing, so a PIN screen
+     never looks different from one moment to the next. Creating a PIN (no class) keeps its own look. -->
+<style id="pinlock-look-css">
+#pin-screen-overlay .pl-logo{display:none;}
+#pin-screen-overlay.pl-look{box-sizing:border-box;overflow:auto;-webkit-user-select:none;user-select:none;font-family:-apple-system,Roboto,'Segoe UI',sans-serif;}
+#pin-screen-overlay.pl-look .box{max-width:340px;width:100%;text-align:center;}
+#pin-screen-overlay.pl-look .pl-logo{display:block;width:60px;height:60px;border-radius:16px;margin:0 auto 14px;}
+#pin-screen-overlay.pl-look h2{margin:0 0 4px;font-size:22px;color:#fff;}
+#pin-screen-overlay.pl-look #pin-screen-subtitle{margin:0 !important;color:#93c5fd !important;font-size:14px !important;}
+#pin-screen-overlay.pl-look #pin-dots{display:flex;justify-content:center;gap:16px !important;margin:24px 0 8px !important;}
+#pin-screen-overlay.pl-look .pin-dot{border-color:rgba(201,162,94,.55);}
+#pin-screen-overlay.pl-look .error{min-height:18px;margin:0 0 8px;color:#fca5a5;font-size:13px;}
+#pin-screen-overlay.pl-look #pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:260px;margin:0 auto;}
+#pin-screen-overlay.pl-look .pin-key{width:100%;min-height:0;aspect-ratio:1;border-radius:50%;border:0;background:rgba(255,255,255,.09);color:#fff;font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;margin:0;padding:0;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#pin-screen-overlay.pl-look .pin-key-back{font-size:18px;color:#fca5a5;}
+#pin-screen-overlay.pl-look .switch{display:block;width:auto;min-height:0;margin:12px auto 0;padding:8px;border:0;border-radius:0;background:none;box-shadow:none;color:#93c5fd;font-size:14px;font-weight:500;cursor:pointer;}
+</style>
 <!-- App lock (app-lock.js): PIN screen on every open, and after being away from the app for a short while. -->
 <style id="applock-css">
 #applock-overlay{position:fixed;inset:0;z-index:100001;display:none;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;color:#fff;background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%);-webkit-user-select:none;user-select:none;font-family:-apple-system,Roboto,'Segoe UI',sans-serif;}
@@ -267,22 +289,23 @@
         sxEarlyAuth = true;                                    // just chose "Use email & password instead": straight to the sign-in page
       } else if (sxHint === 'out') {
         sxEarlyAuth = true; sxEarlyPin = pinOn && navigator.onLine !== false;                // signed out: sign-in page, with the PIN keypad on top if this phone has a PIN (same as auth.js does a moment later)
-      } else if (sxHint === 'in' && !pinOn) {
+      } else if ((sxHint === 'in' || sxHint === null) && !pinOn) {   // no PIN: a fresh open / reload always ends at the sign-in page
         var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
         var inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;
         // same test auth.js uses to ask for a fresh login on a reload or a new open
         sxEarlyAuth = sessionStorage.getItem('sx_force_login') === '1' || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
       }
-      if (sxEarlyAuth) { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; }
+      if (sxEarlyAuth) { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; document.documentElement.classList.add('sx-boot-grad'); }
       if (sxEarlyPin) { var po = document.getElementById('pin-screen-overlay'); if (po) po.style.display = 'flex'; }
     } catch (e) { /* ignore */ }
     try {
       var back = Number(localStorage.getItem('sx_module_left') || 0);   // just left Pharmacy / Labs / My care team: do not ask for the PIN again
       if (!(back && Date.now() - back < 600000) && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
           localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && sxHint !== 'out' && window.crypto && crypto.subtle) {
-        var o = document.getElementById('applock-overlay'); if (o) o.style.display = 'flex';
+        var o = document.getElementById('applock-overlay'); if (o) { o.style.display = 'flex'; document.documentElement.classList.add('sx-boot-grad'); }
       }
     } catch (e) { /* no cover */ }
+    window.__sxFirstScreenSet = true;   // the cover above may let go now
   })();
 </script>
 <script src="app-lock.js" defer onerror="var o=document.getElementById('applock-overlay');if(o)o.style.display='none';"></script>

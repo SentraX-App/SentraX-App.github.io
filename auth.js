@@ -240,6 +240,7 @@
   }
 
   window.openPinSetup = function() {
+    try { document.getElementById('pin-screen-overlay').classList.remove('pl-look'); } catch (_e) { /* cosmetic */ }   // creating a PIN keeps its own look
     pinScreenMode = 'setup-enter';
     pinBuffer = '';
     pinFirstEntry = '';
@@ -273,8 +274,9 @@
     if (!requireOnlineOrExplain(document.getElementById('auth-error'))) return;
     pinScreenMode = 'unlock';
     pinBuffer = '';
-    document.getElementById('pin-screen-title').textContent = 'Enter Your PIN';
-    document.getElementById('pin-screen-subtitle').textContent = 'Quick unlock for this device';
+    try { document.getElementById('pin-screen-overlay').classList.add('pl-look'); } catch (_e) { /* cosmetic */ }   // same look as the lock screen
+    document.getElementById('pin-screen-title').textContent = 'Sentra-X is locked';
+    document.getElementById('pin-screen-subtitle').textContent = 'Enter your PIN to open';
     document.getElementById('pin-screen-error').textContent = '';
     document.getElementById('pin-screen-cancel').textContent = 'Use email & password instead';
     updatePinDots();
