@@ -22,9 +22,10 @@
 })();
 </script>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" crossorigin>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" crossorigin>
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js">
 <script async src="https://js.sentry-cdn.com/610f527fbbea6d7402d8bc9cec492ad5.min.js" crossorigin="anonymous"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Sentra-X — Home Care with Preventive Health Built In</title>
@@ -42,6 +43,15 @@
      screen (lock / sign-in / app) has been chosen, which happens within a moment, NOT after every script and the Firebase / Paystack
      files from other servers have finished loading (waiting for those is what made the page blink for a long time).
      It always lets go after 2.5 seconds, and does nothing if scripts are off. -->
+<style id="sx-load-css">
+/* While the app opens: no fade-in on the first screen, and the home screen shows a quiet placeholder until it is fully built
+   (so you never see it drawn in stages). Both are lifted by the script below / dashboard.js. */
+html.sx-noanim .screen.active{animation:none!important}
+html.sx-home-pending #vitals-screen{position:relative;min-height:75vh}
+html.sx-home-pending #vitals-screen>*{visibility:hidden}
+html.sx-home-pending #vitals-screen::before{content:"";position:absolute;left:16px;right:16px;top:18px;height:330px;border-radius:18px;
+  background:linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05)) 0 0/100% 84px no-repeat,linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05)) 0 100px/100% 84px no-repeat,linear-gradient(rgba(255,255,255,.05),rgba(255,255,255,.05)) 0 200px/100% 130px no-repeat}
+</style>
 <style id="sx-first-screen-css">html.sx-fs-auth #auth-overlay,html.sx-fs-pin #pin-screen-overlay,html.sx-fs-lock #applock-overlay{display:flex!important}</style>
 <script>
 /* First screen, decided in the head so it is already on screen at the very first paint (no flash of the app, and no short login card).
@@ -58,6 +68,11 @@
     }
     var back = Number(localStorage.getItem('sx_module_left') || 0);
     if (!(back && Date.now() - back < 600000) && pinOn && localStorage.getItem('pinVaultV1') && localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && hint !== 'out' && window.crypto && crypto.subtle) lock = true;
+    d.classList.add('sx-noanim', 'sx-home-pending');
+    function sxHomeReady() { d.classList.remove('sx-home-pending'); }
+    window.sxHomeReady = sxHomeReady;
+    setTimeout(sxHomeReady, 3000);   // never leave the placeholder up
+    window.addEventListener('load', function () { setTimeout(function () { d.classList.remove('sx-noanim'); }, 400); });
     if (auth) d.classList.add('sx-fs-auth', 'sx-boot-grad');
     if (pin) d.classList.add('sx-fs-pin');
     if (lock) d.classList.add('sx-fs-lock', 'sx-boot-grad');

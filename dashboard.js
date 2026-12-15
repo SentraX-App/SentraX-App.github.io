@@ -261,6 +261,7 @@
     }
     document.body.setAttribute('data-screen', 'vitals');
     render(); fetchCircle(true);
+    try { if (window.sxHomeReady) window.sxHomeReady(); } catch (_e) { /* ignore */ }
     setInterval(function () { if (!document.hidden) render(); }, 60000);   // "due now" changes with the clock
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); fetchCircle(false); } });
     if (typeof firebase !== 'undefined' && firebase.auth) firebase.auth().onAuthStateChanged(function (u) { linked = null; pending = null; lastFetch = 0; if (u) setTimeout(function () { render(); fetchCircle(true); }, 1200); });

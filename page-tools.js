@@ -45,6 +45,7 @@
   if (!h || window.top !== window.self) return;   // the main app and the in-app Quest have their own header
   h.classList.add('sx-page-head');
   if (document.querySelector('.q-tabs')) s.textContent += '.q-tabs{top:58px!important}';
+  if (!h.querySelector('.sx-reload')) {   /* pages that do not carry the buttons in their own markup get them here */
   var b = document.createElement('button'); b.type = 'button'; b.className = 'sx-reload'; b.setAttribute('aria-label', 'Reload');
   b.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
   b.onclick = function () { location.reload(); };
@@ -53,6 +54,7 @@
   help.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Help';
   help.onclick = function () { location.href = '/?help=1'; };
   h.appendChild(help);
+  }
   var logo = h.querySelector('img'), back = h.querySelector('a');
   if (logo) { logo.setAttribute('role', 'button'); logo.setAttribute('aria-label', 'Go back'); logo.onclick = function () { if (back) back.click(); else location.href = '/'; }; }
 })();

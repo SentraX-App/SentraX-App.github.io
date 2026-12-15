@@ -68,10 +68,11 @@
   .payv { font-size:13px; margin:8px 0 0; } .payv.ok { color:#6ee7b7; } .payv.wait { color:#fde68a; } .payv.bad { color:#fecaca; }
   .sxn { position:fixed; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom,0)); z-index:50; padding:14px 16px; border-radius:16px; background:#065f46; border:1px solid #34d399; color:#ecfdf5; font-weight:700; box-shadow:0 10px 30px rgba(0,0,0,.5); } .sxn[hidden] { display:none; }
 </style>
+<style id="sx-head-static">@media (hover:none){nav button:focus-visible .icon{outline:none!important}*:focus,*:focus-visible{outline:none!important}*{-webkit-tap-highlight-color:transparent}}.sx-page-head{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;box-sizing:border-box!important;height:auto!important;min-height:0!important;margin:0!important;padding:8px 14px!important;padding-top:calc(8px + env(safe-area-inset-top,0px))!important;background:linear-gradient(90deg,#1d4ed8,#22b8e0 55%,#f5b942) left bottom/100% 3px no-repeat border-box,#fff!important;border:0!important;border-bottom:1px solid #dbe6f1!important;box-shadow:0 1px 8px rgba(10,23,39,.18)!important}.sx-page-head img{height:40px!important;width:auto!important;display:block;margin:0 auto 0 0!important;padding:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;cursor:pointer}.sx-page-head>a,.sx-page-head>span{display:none!important}.sx-page-head button{flex:0 0 auto!important;height:40px!important;min-height:40px!important;margin:0!important;display:inline-flex!important;align-items:center;justify-content:center;gap:7px;background:linear-gradient(180deg,#f2f7ff,#e0ecff)!important;border:1px solid #bcd3f2!important;color:#1d4ed8!important;box-shadow:none!important;font:700 14px/1 inherit;font-family:inherit!important;letter-spacing:0!important;cursor:pointer}.sx-page-head .sx-reload{width:40px!important;padding:0!important;border-radius:50%!important;margin-right:-2px!important}.sx-page-head .sx-help{width:auto!important;padding:0 14px 0 11px!important;border-radius:999px!important;font-size:14px!important;font-weight:700!important}#sx-help button[class*=close],#sx-help>div:first-child button{width:auto!important;flex:0 0 auto!important;margin:0 0 0 auto!important;padding:10px 20px!important;border-radius:999px!important}.sx-back-bar,.art-reader-back{display:none!important}</style>
+<link rel="preconnect" href="https://www.gstatic.com">
 </head>
 <body>
-<header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
-<script src="page-tools.js"></script>
+<header class="sx-page-head"><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"><button type="button" class="sx-reload" aria-label="Reload" onclick="location.reload()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="sx-help" onclick="location.href='/?help=1'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Help</button></header>
 <main>
   <div class="intro"><h1>My deliveries</h1><p class="sub">Follow every medicine, lab sample and marketplace order that is being brought to you. It updates by itself.</p></div>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
@@ -115,5 +116,6 @@
 })();
 </script>
 <script src="subpage-nav.js"></script>
+<script src="page-tools.js"></script>
 </body>
 </html>
