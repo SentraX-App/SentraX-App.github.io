@@ -26,7 +26,7 @@
   function hideOverlay() { overlay.style.display = 'none'; }
 
   var buf = '', busy = false, locked = false, purpose = 'open', signedIn, waitTimer = 0;
-  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false;
+  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false, leaving = false;   // leaving: "Use email & password instead" is in progress, keep the cover up until the page reloads
 
   try {
     var canCrypto = !!(window.crypto && crypto.subtle && window.TextEncoder);
@@ -143,7 +143,8 @@
       if (purpose === 'disable') { hideOverlay(); purpose = 'open'; buf = ''; return; }
       try {
         if (window.firebase && firebase.auth) {
-          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } release(); location.reload(); }).catch(function () { say('Could not sign out right now. Check your connection and try again.'); });
+          leaving = true;   // the lock stays on screen (no flash of the Vitals page behind it) until the page reloads onto the sign-in screen
+          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ } location.reload(); }).catch(function () { leaving = false; say('Could not sign out right now. Check your connection and try again.'); });
           return;
         }
       } catch (e) { /* fall through */ }
@@ -195,7 +196,7 @@
       if (window.firebase && firebase.auth) {
         firebase.auth().onAuthStateChanged(function (user) {
           signedIn = !!user;
-          if (!user) { if (locked && purpose === 'open') release(); return; }
+          if (!user) { if (locked && purpose === 'open' && !leaving) release(); return; }
           var t = user.metadata && user.metadata.lastSignInTime;
           if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; return; }    // session restored at launch: stay locked
           if (locked && purpose === 'open' && (user.uid !== bootUid || t !== bootSignIn)) release(); // new sign-in this session

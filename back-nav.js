@@ -57,6 +57,34 @@
       scr.insertBefore(bar, scr.firstChild);
     }
 
+    /* ---------- the same quick blink as coming back from My care team, Lab tests and Pharmacy ----------
+       Those pages are separate pages, so Back reloads Home: a very short dark blink, then Vitals fades in.
+       Every other screen used to swap to Vitals with no blink at all. Now returning to Vitals from any screen shows the
+       same kind of subtle blink (a light dip that fades away quickly). Nothing is reloaded and no data or login is touched. */
+    var blinkEl = null, blinkTimer = 0;
+    function startBlink(name, from) {
+      if (name !== 'vitals' || from === 'vitals') return false;
+      try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (_e) { /* ignore */ }
+      if (!blinkEl) {
+        blinkEl = document.createElement('div');
+        blinkEl.id = 'sx-blink';
+        blinkEl.setAttribute('aria-hidden', 'true');
+        blinkEl.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:#0b1220;z-index:900;pointer-events:none;opacity:.45;transition:none;';
+      }
+      clearTimeout(blinkTimer);
+      blinkEl.style.transition = 'none'; blinkEl.style.opacity = '.45';
+      if (!blinkEl.parentNode) document.body.appendChild(blinkEl);
+      return true;
+    }
+    function endBlink() {
+      var el = blinkEl; if (!el) return;
+      clearTimeout(blinkTimer);
+      blinkTimer = setTimeout(function () {            // a light dip (not a dark cover) that fades away quickly
+        try { el.style.transition = 'opacity .16s ease-out'; el.style.opacity = '0'; } catch (_e) { /* ignore */ }
+        blinkTimer = setTimeout(function () { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (_e) { /* ignore */ } }, 220);
+      }, 30);
+    }
+
     /* ---------- screens ---------- */
     var original = window.showScreen;
     window.showScreen = function (name) {
@@ -69,7 +97,10 @@
           stack.push(from); tracked = true;
         }
       } catch (_e) { /* never block navigation */ }
-      var result = original.apply(this, arguments);
+      var blink = false;
+      try { blink = startBlink(name, from); } catch (_e) { blink = false; }
+      var result;
+      try { result = original.apply(this, arguments); } finally { if (blink) { try { endBlink(); } catch (_e) { /* ignore */ } } }
       try { if (MORE_SCREENS.test(name)) ensureBackBar(name); } catch (_e) { /* the screen works without the button */ }
       try {
         if (!restoring && !tracked && name === 'vitals' && stack.length) {   // going home: drop the trail

@@ -258,6 +258,11 @@
   // app-lock.js takes over right after the page has loaded (and removes this cover if it cannot start).
   (function () {
     try {
+      // Just chose "Use email & password instead" (or signed out with a PIN set): go straight to the sign-in page on the reload,
+      // so the Vitals screen never shows for a moment before it. auth.js shows the same page a moment later.
+      if (sessionStorage.getItem('sx_skip_pin_prompt') === '1') { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; }
+    } catch (e) { /* ignore */ }
+    try {
       var back = Number(localStorage.getItem('sx_module_left') || 0);   // just left Pharmacy / Labs / My care team: do not ask for the PIN again
       if (!(back && Date.now() - back < 600000) && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
           localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && window.crypto && crypto.subtle) {
