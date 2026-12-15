@@ -1,4 +1,5 @@
-const CACHE_NAME = 'sentrax-sw-20261215-fresh2';
+const CACHE_NAME = 'sentrax-sw-20261215-fresh3';
+const VIDEO_CACHE = 'sentrax-video-v1';   // kept across app updates (see activate)
 const SHELL_NETWORK_WAIT_MS = 3000; // how long the home page waits for the network before using the saved copy
 const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
 
@@ -108,6 +109,46 @@ function cachedPage(keys) {
   }, Promise.resolve(null)).then(cleanResponse);
 }
 
+// ---------------------------------------------------------------------
+// Video seeking (see the fetch handler). Only does anything when the host answers a range request with the whole file.
+// ---------------------------------------------------------------------
+const videoSaving = {};
+function videoKey(url) { return new Request(url.pathname + url.search); }
+function sliceVideo(cached, rangeHeader) {
+  return cached.blob().then(function (blob) {
+    const size = blob.size, type = cached.headers.get('Content-Type') || 'video/mp4';
+    const m = /bytes=(\d*)-(\d*)/.exec(rangeHeader || '');
+    if (!m || (m[1] === '' && m[2] === '')) {
+      return new Response(blob, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(size), 'Accept-Ranges': 'bytes' } });
+    }
+    let a, b;
+    if (m[1] === '') { a = Math.max(0, size - parseInt(m[2], 10)); b = size - 1; }
+    else { a = parseInt(m[1], 10); b = m[2] === '' ? size - 1 : Math.min(parseInt(m[2], 10), size - 1); }
+    if (a >= size || a > b) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } });
+    return new Response(blob.slice(a, b + 1, type), { status: 206, headers: { 'Content-Type': type, 'Content-Length': String(b - a + 1), 'Content-Range': 'bytes ' + a + '-' + b + '/' + size, 'Accept-Ranges': 'bytes' } });
+  });
+}
+function serveVideo(request) {
+  const url = new URL(request.url), range = request.headers.get('range'), key = videoKey(url), name = url.pathname + url.search;
+  return caches.open(VIDEO_CACHE).then(function (cache) {
+    return cache.match(key).then(function (hit) {
+      if (hit) return sliceVideo(hit, range);
+      if (videoSaving[name]) {   // the full copy is still arriving: wait for it, then answer the jump from it
+        return videoSaving[name].then(function () { return cache.match(key); }).then(function (h) { return h ? sliceVideo(h, range) : fetch(request); });
+      }
+      return fetch(request).then(function (res) {
+        if (!range || res.status !== 200 || !res.ok) return res;   // host supports ranges (206) or no range asked: leave it alone
+        const copy = res.clone();
+        videoSaving[name] = cache.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return cache.delete(k); })); })
+          .then(function () { return cache.put(key, copy); })
+          .catch(function () {})
+          .then(function () { delete videoSaving[name]; });
+        return res;
+      });
+    });
+  });
+}
+
 self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
@@ -127,7 +168,7 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (names) {
       return Promise.all(
-        names.filter(function (n) { return n !== CACHE_NAME; })
+        names.filter(function (n) { return n !== CACHE_NAME && n !== VIDEO_CACHE; })
              .map(function (n) { return caches.delete(n); })
       );
     })
@@ -249,11 +290,15 @@ self.addEventListener('fetch', function (event) {
   // Account and payment checks are never saved on the phone.
   if (/^\/api\//.test(new URL(request.url).pathname)) return;
 
-  // Video is streamed straight from the network. It is large and uses range requests, so it is
-  // never copied into the app cache.
-  if (/\.(mp4|webm)$/i.test(new URL(request.url).pathname) || request.headers.has('range')) {
+  // Video. Normally it is streamed straight from the network (nothing saved, nothing changed). The one exception is a host that
+  // ignores range requests (answers 200 to a request for part of the file): then the phone cannot jump to another point, the video
+  // only plays from the start. In that case the worker keeps one copy of the video and answers the jumps itself, so the
+  // timeline can be dragged forward and back.
+  if (/\.(mp4|webm)$/i.test(new URL(request.url).pathname)) {
+    event.respondWith(serveVideo(request).catch(function () { return fetch(request); }));
     return;
   }
+  if (request.headers.has('range')) return;
 
   if (request.mode === 'navigate') {
     const url = new URL(request.url);
