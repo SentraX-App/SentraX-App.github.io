@@ -59,19 +59,15 @@
       refreshing = true;
       var btn = document.getElementById('sx-refresh-btn');
       if (btn) btn.classList.add('spin');
-      toast('Refreshing…');
+      function done(msg) { setTimeout(function () { refreshing = false; if (btn) btn.classList.remove('spin'); if (msg) toast(msg); }, 600); }
+      // Refreshes in place: no page reload, so nothing goes dark. Fresh data is pulled and the screens redrawn; a new app version is picked up quietly.
       fetch('manifest.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('offline');
-        var jobs = [];
-        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-          jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (x) { return x.unregister(); })); }));
-        }
-        if (window.caches && caches.keys) {
-          jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
-        }
-        return Promise.all(jobs);
-      }).then(function () { window.location.reload(); })
-        .catch(function () { refreshing = false; if (btn) btn.classList.remove('spin'); toast('No connection. Refresh needs internet.'); });
+        try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (g) { if (g) g.update(); }); } catch (_e) { /* ignore */ }
+        if (typeof window.loadPatientFlow === 'function') { window.loadPatientFlow(); }
+        else if (typeof window.refreshAllUI === 'function') window.refreshAllUI();
+        done('Up to date');
+      }).catch(function () { done('No connection. Refresh needs internet.'); });
     }
     window.sxRefreshApp = hardRefresh;
 

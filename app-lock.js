@@ -150,8 +150,11 @@
       if (purpose === 'disable') { hideOverlay(); purpose = 'open'; buf = ''; return; }
       try {
         if (window.firebase && firebase.auth) {
-          leaving = true;   // the lock stays on screen (no flash of the Vitals page behind it) until the page reloads onto the sign-in screen
-          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ } put('sx_auth_hint', 'out'); location.reload(); }).catch(function () { leaving = false; say('Could not sign out right now. Check your connection and try again.'); });
+          leaving = true;
+          try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ }
+          try { if (typeof window.showAuthScreen === 'function') window.showAuthScreen(); var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; } catch (e) { /* ignore */ }
+          hideOverlay();   // the sign-in page is already up underneath, so this shows it at once (no reload, no blank page)
+          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } put('sx_auth_hint', 'out'); leaving = false; }).catch(function () { leaving = false; var ao2 = document.getElementById('auth-overlay'); if (ao2) ao2.style.display = 'none'; overlay.style.display = 'flex'; say('Could not sign out right now. Check your connection and try again.'); });
           return;
         }
       } catch (e) { /* fall through */ }
