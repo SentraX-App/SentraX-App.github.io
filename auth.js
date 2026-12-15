@@ -490,7 +490,9 @@
 
   // Logging out removes this person's health data from the phone, then restarts the page so nothing stays in memory.
   window.logOut = function() {
-    const finish = function () { try { window.sxWipeDeviceData(); } catch (_e) { /* ignore */ } location.reload(); };
+    // Deliberate Sign Out also erases the PIN on this phone (safer if the phone is handed to someone else).
+    // "Use email & password instead" on the lock screen does NOT come through here, so it keeps the PIN.
+    const finish = function () { try { window.sxWipeDeviceData(true); } catch (_e) { /* ignore */ } location.reload(); };
     try { firebase.auth().signOut().then(finish, finish); } catch (_e) { finish(); }
   };
 
