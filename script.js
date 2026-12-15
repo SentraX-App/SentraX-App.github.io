@@ -122,6 +122,27 @@ function sxOpenModule(url) {
   }
   var head = document.querySelector('body > header');
   el.style.top = (head ? Math.round(head.getBoundingClientRect().bottom) : 0) + 'px';
+  // The bottom tabs stay visible under the page, so Vitals (or any tab) is always one tap away, exactly like every other screen.
+  var tabs = document.querySelector('body > nav');
+  el.style.bottom = (tabs ? Math.round(tabs.getBoundingClientRect().height) : 0) + 'px';
+  if (tabs && !tabs.__sxModClose) {
+    tabs.__sxModClose = true;
+    tabs.addEventListener('click', function (e) {          // runs before the tab's own action
+      if (!sxModFrame) return;
+      var b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (b && b.__sxAfterMod) { b.__sxAfterMod = false; return; }   // the repeated tap below: let it through
+      var hadEntry = !!(history.state && history.state.sxOverlay);
+      window.sxCloseModule();                              // the page closes at once; Home underneath is exactly as you left it
+      if (!b || b.id === 'nav-vitals' || !hadEntry) return;
+      // Any other tab: let the page's extra history step settle first (back-nav.js takes it away), then run the tab.
+      e.stopImmediatePropagation(); e.preventDefault();
+      var done = false;
+      function fin() { if (done) return; done = true; window.removeEventListener('popstate', onPop); b.__sxAfterMod = true; try { b.click(); } catch (_e) { b.__sxAfterMod = false; } }
+      function onPop() { setTimeout(fin, 0); }
+      window.addEventListener('popstate', onPop);
+      setTimeout(fin, 500);
+    }, true);
+  }
   var fr = sxModFrame = document.createElement('iframe');
   fr.setAttribute('title', 'Sentra-X');
   fr.style.cssText = 'display:block;border:0;width:100%;height:100%;background:#0b1220;';

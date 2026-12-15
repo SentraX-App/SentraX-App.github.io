@@ -1,6 +1,6 @@
-const CACHE_NAME = 'sentrax-sw-20261215-fresh14';
+const CACHE_NAME = 'sentrax-sw-20261215-fresh15';
 const VIDEO_CACHE = 'sentrax-video-v1';   // kept across app updates (see activate)
-const SHELL_NETWORK_WAIT_MS = 3000; // how long the home page waits for the network before using the saved copy
+const SHELL_NETWORK_WAIT_MS = 1200; // how long the home page waits for the network before using the saved copy
 const OFFLINE_FALLBACK = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentra-X</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f1f5f9;font-family:-apple-system,Roboto,sans-serif;text-align:center;padding:24px;}div{max-width:320px;}h2{margin:0 0 10px;}p{color:#94a3b8;font-size:14px;line-height:1.6;}button{margin-top:18px;background:#3b82f6;color:#fff;border:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;}</style></head><body><div><h2>Sentra-X</h2><p>Couldn\'t connect this time. Check your signal. It will try again by itself, or tap Retry.</p><button onclick="location.reload()">Retry</button></div><script>window.addEventListener("online",function(){location.reload()});setInterval(function(){if(navigator.onLine)location.reload()},12000)</script></body></html>';
 
 const CORE_ASSETS = [
@@ -59,6 +59,8 @@ const CORE_ASSETS = [
   'delete-account.html',
   'voice.js',
   'sw-update.js',
+  'video-seek.js',
+  'forgot-password.js',
   'pulse-timer.js',
   'manifest.json',
   'logo-header.png',
@@ -153,6 +155,10 @@ self.addEventListener('install', function (event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
+      ['app', 'auth', 'firestore'].forEach(function (n) {
+        const u = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-' + n + '-compat.js';
+        fetch(u, { mode: 'no-cors' }).then(function (r) { return cache.put(u, r); }).catch(function () {});
+      });
       return Promise.all(
         CORE_ASSETS.map(function (url) {
           return fetch(url, { cache: 'reload' }).then(function (response) {
@@ -280,8 +286,37 @@ self.addEventListener('notificationclick', function (event) {
   );
 });
 
+const FIREBASE_RE = /^https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/[\w.-]+\.js$/;
+const STATIC_RE = /\.(?:js|css|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf)$/i;
+const NAV_WAIT_MS = 2000;   // how long a page waits for a slow network before the saved copy is used
+
+// Waits for the network, but never longer than `ms`: after that the saved copy is used (the network copy still lands in the cache).
+function networkOrTimeout(promise, ms) {
+  return new Promise(function (resolve) {
+    let settled = false;
+    const t = setTimeout(function () { if (!settled) { settled = true; resolve(null); } }, ms);
+    promise.then(function (r) { if (!settled) { settled = true; clearTimeout(t); resolve(r); } }, function () { if (!settled) { settled = true; clearTimeout(t); resolve(null); } });
+  });
+}
+
 self.addEventListener('fetch', function (event) {
   const request = event.request;
+
+  if (request.method === 'GET' && FIREBASE_RE.test(request.url)) {
+    // Same files every time (the version is in the address): open from the phone straight away, no waiting on the network.
+    event.respondWith(
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(request.url).then(function (hit) {
+          if (hit) return hit;
+          return fetch(request).then(function (res) {
+            if (res && (res.ok || res.type === 'opaque')) { try { cache.put(request.url, res.clone()); } catch (e) { /* ignore */ } }
+            return res;
+          });
+        });
+      }).catch(function () { return fetch(request); })
+    );
+    return;
+  }
 
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
     return;
@@ -346,11 +381,27 @@ self.addEventListener('fetch', function (event) {
       return;
     }
 
+    const refresh = fetch(request).then(function (response) {
+      if (response && response.ok) { const copy = response.clone(); keepAlive(event, cleanResponse(copy).then(function (clean) { return caches.open(CACHE_NAME).then(function (cache) { return cache.put(cacheKey, clean); }); }).catch(function () {})); }
+      return response;
+    });
+    const inApp = request.destination === 'iframe' || /^(pharmacy|labs|mycare|pharmacies)\.html$/.test(keys[0] || '') || /^(pharmacy|labs|mycare|pharmacies)\.html$/.test(keys[1] || '');
+    if (inApp) {
+      // These pages open on top of Home. Show the saved copy at once (their data loads live inside the page) and refresh it in the background.
+      try { event.waitUntil(refresh.catch(function () {})); } catch (e) { /* ignore */ }
+      event.respondWith(
+        cachedPage(keys).catch(function () { return null; }).then(function (cached) {
+          if (cached) return cached;
+          return refresh.then(function (r) { return r; }).catch(function () { return offlinePage(); });
+        })
+      );
+      return;
+    }
     event.respondWith(
-      fetch(request).then(function (response) {
-        if (response && response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(function (cache) { cache.put(cacheKey, copy); }); }
+      networkOrTimeout(refresh, NAV_WAIT_MS).then(function (response) {
+        if (!response) return cachedPage(keys).then(function (cached) { return cached || refresh.catch(function () { return null; }).then(function (r) { return r || offlinePage(); }); });
         // The host itself is struggling (5xx): prefer a saved copy if there is one.
-        if (response && response.status >= 500) return cachedPage(keys).then(function (cached) { return cached || response; });
+        if (response.status >= 500) return cachedPage(keys).then(function (cached) { return cached || response; });
         return response;
       }).catch(function () {
         // Network failed. Any page we have saved is served (a brief signal drop
@@ -375,6 +426,24 @@ self.addEventListener('fetch', function (event) {
       }).catch(function () {
         return caches.match('help.html', { ignoreSearch: true }).then(function (cached) { return cached || Response.error(); });
       })
+    );
+    return;
+  }
+
+  if (STATIC_RE.test(new URL(request.url).pathname) && request.cache !== 'no-store' && request.cache !== 'reload') {   // checks that must see the real network are left alone
+    // Scripts, styles and pictures: open the saved copy straight away (no waiting on a weak signal) and refresh it in the background.
+    // Every new version of the app gets a new CACHE_NAME above, which saves a complete fresh set, so the files always match each other.
+    event.respondWith(
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(request, { ignoreSearch: true }).then(function (cached) {
+          const net = fetch(request).then(function (response) {
+            if (response && response.ok) { const copy = response.clone(); keepAlive(event, cache.put(request, copy).catch(function () {})); }
+            return response;
+          });
+          if (cached) { keepAlive(event, net.catch(function () {})); return cached; }
+          return net.catch(function () { return Response.error(); });
+        });
+      }).catch(function () { return fetch(request); })
     );
     return;
   }
