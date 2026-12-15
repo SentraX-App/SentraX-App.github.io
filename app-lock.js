@@ -108,7 +108,7 @@
       if (!lockIsOn()) { hideOverlay(); return; }
       locked = true; show('open');
     }
-    function release() { locked = false; buf = ''; hideOverlay(); }
+    function release() { locked = false; buf = ''; try { drawDots(); } catch (e) { /* ignore */ } hideOverlay(); }   // dots are emptied too, so the next lock screen never starts with old yellow dots
 
     /* ---------- keypad ---------- */
     function submit() {

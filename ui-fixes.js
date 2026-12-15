@@ -67,6 +67,11 @@
         try { pinOn = localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && !!localStorage.getItem('pinVaultV1'); } catch (_e) { /* ignore */ }
         // Same as opening the app fresh: PIN page if this phone has a PIN, otherwise the sign-in page.
         // That screen is put up first, so there is never a dark page while the app restarts.
+        try {   // the lock screen always starts empty: no old PIN dots, and nothing fades
+          document.documentElement.classList.add('sx-covering');
+          [].forEach.call(document.querySelectorAll('#applock-overlay .al-dot.on, #pin-screen-overlay .pin-dot.filled'), function (d) { d.classList.remove('on', 'filled'); });
+          var ae = document.getElementById('al-error'); if (ae) ae.textContent = '';
+        } catch (_e) { /* ignore */ }
         try { document.documentElement.classList.add('sx-boot-grad'); var ov = document.getElementById(pinOn ? 'applock-overlay' : 'auth-overlay'); if (ov) ov.style.display = 'flex'; } catch (_e) { /* ignore */ }
         try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (g) { if (g) g.update(); }); } catch (_e) { /* ignore */ }
         setTimeout(function () { location.reload(); }, 80);
