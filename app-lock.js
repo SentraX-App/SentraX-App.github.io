@@ -118,6 +118,11 @@
         busy = false;
         if (r === true || r === 'broken') {
           clearFails();
+          // Signed out (or sign-in not restored yet) but this phone has a PIN: auth.js is about to show its own PIN keypad.
+          // Hand it the PIN just typed so the person does not have to enter it a second time.
+          if (purpose === 'open' && r === true && signedIn !== true) {
+            try { window.__sxCarriedPin = { pin: tried, at: Date.now() }; setTimeout(function () { window.__sxCarriedPin = null; }, 20000); } catch (e) { /* ignore */ }
+          }
           if (purpose === 'disable' && r === true) { put('appLockOff', '1'); updateLabel(); hideOverlay(); alert('App lock is off. Turn it back on any time from More > App lock.'); purpose = 'open'; return; }
           release(); return;
         }

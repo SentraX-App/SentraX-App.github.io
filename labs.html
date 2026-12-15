@@ -46,6 +46,14 @@
   .favrow { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; } .favrow:empty { display:none; }
   .favbtn { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--txt); font-weight:700; min-height:40px; padding:8px 14px; border-radius:999px; }
 </style>
+<style id="sx-fast-css">
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
+.sxsk { display:block; padding:4px 0; } .sxsk[hidden] { display:none; }
+.sxsk i { display:block; height:64px; margin:10px 0; border-radius:16px; background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.05) 70%); background-size:200% 100%; animation:sxsh 1.3s linear infinite; }
+@keyframes sxsh { from { background-position:200% 0; } to { background-position:-200% 0; } }
+@media (prefers-reduced-motion:reduce){ .sxsk i{animation:none;} }
+</style>
 </head>
 <body>
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
@@ -58,12 +66,39 @@
     <div class="sect" id="fav-h" hidden>My labs</div>
     <div class="favrow" id="favs"></div>
     <input id="q" type="search" placeholder="Search by lab, state or test" aria-label="Search labs" style="margin-top:12px">
-    <div id="labs"><p class="mut">Loading&hellip;</p></div>
+    <div id="labs"><div class="sxsk" aria-hidden="true"><i></i><i></i></div></div>
     <div id="labform"></div>
     <div id="mylabs"></div><div id="mylabdel"></div>
     <p class="note">Sentra-X does not diagnose anything. Ask your doctor what your results mean. If you feel very unwell, call emergency services (112) or go to the nearest hospital.</p>
   </div>
 </main>
+<script>
+/* Instant open: when the person is already signed in on this phone, show the page straight away (from what it showed last
+   time, in this session) instead of a blank screen until sign-in is re-confirmed. Real data replaces it a moment later. */
+(function () {
+  try {
+    if (localStorage.getItem('sx_auth_hint') !== 'in') return;
+    var P = 'sxc:' + (location.pathname.split('/').pop() || 'x') + ':', ids = ['labs', 'mylabs', 'favs'];
+    var a = document.getElementById('app'); if (a) a.hidden = false;
+    var b = document.getElementById('boot'); if (b) b.hidden = true;
+    ids.forEach(function (id) {
+      var e = document.getElementById(id), v = null; try { v = sessionStorage.getItem(P + id); } catch (_e) { /* ignore */ }
+      if (e && v && (!e.innerHTML.trim() || e.querySelector('.sxsk'))) { e.innerHTML = v; if (id === 'favs') { var h = document.getElementById('fav-h'); if (h) h.hidden = false; } }
+    });
+    function save() {
+      ids.forEach(function (id) {
+        var e = document.getElementById(id); if (!e) return;
+        var h = e.innerHTML;
+        if (!h.trim() || e.querySelector('.sxsk') || /Could not load|taking longer/.test(h)) return;
+        try { sessionStorage.setItem(P + id, h); } catch (_e) { /* ignore */ }
+      });
+    }
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+    setTimeout(save, 5000);
+  } catch (_e) { /* the page still loads normally */ }
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -206,5 +241,19 @@
 </script>
 <script src="subpage-nav.js"></script>
 <script src="page-tools.js"></script>
+<script>
+/* Loading guard: if a list is still on "Loading…" after 10 seconds (slow or lost connection), say so and offer a retry
+   instead of leaving the page looking frozen. It never touches a list that has loaded, and gives way as soon as one does. */
+(function () {
+  setTimeout(function () {
+    try {
+      var stuck = [].filter.call(document.querySelectorAll('.sxsk'), function (p) { return p.offsetParent !== null && p.id !== 'boot'; });
+      stuck.forEach(function (p) {
+        p.className = 'mut'; p.innerHTML = 'This is taking longer than usual. Check your connection. <a href="#" style="color:#93c5fd;text-decoration:underline" onclick="location.reload();return false;">Tap to try again</a>';
+      });
+    } catch (e) { /* cosmetic only */ }
+  }, 10000);
+})();
+</script>
 </body>
 </html>

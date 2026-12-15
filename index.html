@@ -21,7 +21,11 @@
   }
 })();
 </script>
-<script src="https://js.sentry-cdn.com/610f527fbbea6d7402d8bc9cec492ad5.min.js" crossorigin="anonymous"></script>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js" crossorigin>
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" crossorigin>
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js" crossorigin>
+<script async src="https://js.sentry-cdn.com/610f527fbbea6d7402d8bc9cec492ad5.min.js" crossorigin="anonymous"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Sentra-X — Home Care with Preventive Health Built In</title>
 <meta name="description" content="Sentra-X connects home care to your family, with blood pressure tracking, medication reminders and caregiver updates built in. Free health articles available without signing in.">
@@ -61,6 +65,7 @@
      Ads only actually render inside Articles/Marketplace; this script
      tag alone doesn't place any ad anywhere. -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5333717271762861" crossorigin="anonymous"></script>
+<link rel="prefetch" href="pharmacy.html"><link rel="prefetch" href="labs.html"><link rel="prefetch" href="mycare.html">
 </head>
 <body>
 <noscript>
@@ -831,14 +836,14 @@
     }
   }, true);
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <div id="passport-print-area" class="print-only"></div>
   <script src="care-vitals.js"></script>
   <script src="care-share.js"></script>
   <script src="script.js"></script>
   <script src="quest-sync.js"></script>
   <script src="med-final-warning.js"></script>
-  <script src="https://js.paystack.co/v2/inline.js"></script>
+  <script async src="https://js.paystack.co/v2/inline.js"></script>
   <script src="ads.js"></script>
   <script src="articles.js"></script>
   <script src="sx-delivery.js"></script>

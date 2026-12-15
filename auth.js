@@ -49,6 +49,50 @@
     }
   };
 
+  // Log In / Sign Up button: shows it is working and cannot be tapped twice while it is.
+  function authBusy(on) {
+    try {
+      const b = document.getElementById('auth-submit-btn'); if (!b) return;
+      b.disabled = !!on;
+      b.textContent = on ? (authMode === 'signup' ? 'Creating account…' : 'Logging in…') : (authMode === 'signup' ? 'Sign Up' : 'Log In');
+    } catch (_e) { /* cosmetic only */ }
+  }
+  // Plain-English sign-in errors (Firebase's own wording looks like "Firebase: Error (auth/invalid-credential).").
+  function friendlyAuthError(err) {
+    const c = (err && err.code) || '';
+    if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found' || c === 'auth/invalid-login-credentials') return 'Email or password is not right. Please check and try again.';
+    if (c === 'auth/invalid-email') return 'That email address does not look right.';
+    if (c === 'auth/email-already-in-use') return 'An account with this email already exists. Please log in instead.';
+    if (c === 'auth/weak-password') return 'Please use at least 6 characters for your password.';
+    if (c === 'auth/too-many-requests') return 'Too many attempts. Please wait a few minutes, or reset your password.';
+    if (c === 'auth/network-request-failed') return 'No connection. Check your signal and try again.';
+    if (c === 'auth/user-disabled') return 'This account has been disabled. Please contact support.';
+    return 'Something went wrong. Please try again.';
+  }
+  // Right after a fresh sign-in this phone has none of the person's data yet. Without this, the Home screen shows for a moment
+  // as empty ("No readings yet", no name) and then fills in. The cover holds the Sentra-X logo until the data has arrived
+  // (never longer than 6 seconds) and then fades away.
+  function sxSettleOn() {
+    try {
+      if (document.getElementById('sx-settle')) return;
+      const st = document.createElement('style'); st.id = 'sx-settle-css';
+      st.textContent = '@keyframes sxSettlePulse{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}';
+      document.head.appendChild(st);
+      const d = document.createElement('div'); d.id = 'sx-settle'; d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = 'position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%) #0b1220;';
+      d.innerHTML = '<img src="icon-192-1.png" alt="" width="64" height="64" style="border-radius:16px;animation:sxSettlePulse 1.2s ease-in-out infinite">';
+      document.body.appendChild(d);
+      setTimeout(sxSettleOff, 6000);
+    } catch (_e) { /* cosmetic only */ }
+  }
+  function sxSettleOff() {
+    try {
+      const d = document.getElementById('sx-settle'); if (!d) return;
+      d.style.transition = 'opacity .2s ease'; d.style.opacity = '0';
+      setTimeout(function () { try { d.remove(); const s = document.getElementById('sx-settle-css'); if (s) s.remove(); } catch (_e) { /* ignore */ } }, 230);
+    } catch (_e) { /* ignore */ }
+  }
+
   window.submitAuth = function() {
     if (authMode === 'signup') { window.signUp(); } else { window.logIn(); }
   };
@@ -85,15 +129,18 @@
     // prompt it can trigger) firing first and finding nothing here yet.
     window.__lastAuthEmail = email;
     window.__lastAuthPassword = password;
+    authBusy(true);
     firebase.auth().createUserWithEmailAndPassword(email, password)
       .then(function() {
+        setTimeout(function () { authBusy(false); }, 1500);
         console.log('Sentra-X: sign up successful.');
         // Keep a dated record of what the person agreed to (version of the policy and when).
         try { if (typeof syncToFirestore === 'function') syncToFirestore({ consents: { privacy: { version: '2026-11-18', at: Date.now(), ageConfirmed: true } } }); } catch (_e) { /* not critical */ }
       })
       .catch(function(err) {
         console.error('Sentra-X sign up error:', err.code, err.message);
-        errorEl.textContent = err.message;
+        authBusy(false);
+        errorEl.textContent = friendlyAuthError(err);
         window.__lastAuthEmail = null;
         window.__lastAuthPassword = null;
       });
@@ -281,6 +328,14 @@
     document.getElementById('pin-screen-cancel').textContent = 'Use email & password instead';
     updatePinDots();
     document.getElementById('pin-screen-overlay').style.display = 'flex';
+    // The lock screen (app-lock.js) already accepted this PIN a moment ago: use it once instead of asking again.
+    try {
+      var carried = window.__sxCarriedPin; window.__sxCarriedPin = null;
+      if (carried && /^\d{4}$/.test(carried.pin || '') && Date.now() - carried.at < 20000 && pinFailedAttempts < 5) {
+        pinBuffer = carried.pin; updatePinDots();
+        setTimeout(function () { if (pinScreenMode === 'unlock' && pinBuffer.length === 4) handlePinComplete(); }, 120);
+      }
+    } catch (_e) { /* the keypad simply stays open for manual entry */ }
   };
 
   window.cancelPinScreen = function() {
@@ -478,13 +533,16 @@
     // in signUp() above for why this can't wait for the promise to resolve.
     window.__lastAuthEmail = email;
     window.__lastAuthPassword = password;
+    authBusy(true);
     firebase.auth().signInWithEmailAndPassword(email, password)
       .then(function() {
         console.log('Sentra-X: log in successful.');
+        setTimeout(function () { authBusy(false); }, 1500);
       })
       .catch(function(err) {
         console.error('Sentra-X log in error:', err.code, err.message);
-        errorEl.textContent = err.message;
+        authBusy(false);
+        errorEl.textContent = friendlyAuthError(err);
         window.__lastAuthEmail = null;
         window.__lastAuthPassword = null;
       });
@@ -648,6 +706,7 @@
       try { sessionStorage.removeItem('sx_skip_pin_prompt'); } catch (_e) { /* ignore */ }
       try { localStorage.setItem('sx_auth_hint', 'in'); } catch (_e) { /* ignore */ }
       try { sxClaimLocalData(user); } catch (_e) { /* never block login */ }
+      try { if (!localStorage.getItem('userName')) sxSettleOn(); } catch (_e) { /* cosmetic */ }   // fresh sign-in: hold the logo until the data is in
       window.hideAuthScreen();
       try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && (pinScreenMode === 'unlock' || pinScreenMode === null)) window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
 
@@ -713,6 +772,7 @@
             if (typeof window.showCaregiverMode === 'function') window.showCaregiverMode(startLink.patientUid, startLink.id);
             // A caregiver who is not using a PIN yet should still be offered one.
             try { maybeOfferQuickUnlockEnroll(); updateHomeQuickUnlockCard(); } catch (_e) { /* optional */ }
+            sxSettleOff();
             return;
           }
         }
@@ -735,6 +795,7 @@
           } else {
             console.warn('Sentra-X: refreshAllUI() not found — check that script.js loaded before auth.js.');
           }
+          sxSettleOff();
           // Re-sync the push subscription now that auth is actually
           // confirmed. The old call for this lived at the top level of
           // script.js, which runs the instant that file is parsed —
@@ -755,6 +816,8 @@
       window.loadPatientFlow = loadPatientFlow;
     } else {
       console.log('Sentra-X: auth state -> logged out');
+      sxSettleOff();
+      try { Object.keys(sessionStorage).filter(function (k) { return k.indexOf('sxc:') === 0; }).forEach(function (k) { sessionStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
       try { localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) { /* ignore */ }
       window.__sentraxCaregiverLinks = null;
       const sw1 = document.getElementById('nav-caregiver-switch');
