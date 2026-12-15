@@ -266,7 +266,7 @@
       if (sessionStorage.getItem('sx_skip_pin_prompt') === '1') {
         sxEarlyAuth = true;                                    // just chose "Use email & password instead": straight to the sign-in page
       } else if (sxHint === 'out') {
-        sxEarlyAuth = true; sxEarlyPin = pinOn;                // signed out: sign-in page, with the PIN keypad on top if this phone has a PIN (same as auth.js does a moment later)
+        sxEarlyAuth = true; sxEarlyPin = pinOn && navigator.onLine !== false;                // signed out: sign-in page, with the PIN keypad on top if this phone has a PIN (same as auth.js does a moment later)
       } else if (sxHint === 'in' && !pinOn) {
         var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
         var inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;

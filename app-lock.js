@@ -26,7 +26,7 @@
   function hideOverlay() { overlay.style.display = 'none'; }
 
   var buf = '', busy = false, locked = false, purpose = 'open', signedIn, waitTimer = 0;
-  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false, leaving = false, hintOutAtBoot = false;   // leaving: "Use email & password instead" is in progress, keep the cover up until the page reloads
+  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false, leaving = false;   // leaving: "Use email & password instead" is in progress, keep the cover up until the page reloads
 
   try {
     var canCrypto = !!(window.crypto && crypto.subtle && window.TextEncoder);
@@ -179,7 +179,6 @@
     function fromModule() {
       try { var t = Number(store('sx_module_left') || 0); put('sx_module_left', null); return !!t && Date.now() - t < 600000; } catch (e) { return false; }
     }
-    hintOutAtBoot = signedOutHint();
     if (lockIsOn() && !fromModule()) lock(); else hideOverlay();
 
     // 2) Coming back after leaving the app for a while.
@@ -201,7 +200,7 @@
           signedIn = !!user;
           if (!user) { if (locked && purpose === 'open' && !leaving) release(); return; }
           var t = user.metadata && user.metadata.lastSignInTime;
-          if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; if (hintOutAtBoot && !locked && lockIsOn()) lock(); return; }    // session restored at launch: stay locked (or lock now if the phone had wrongly looked signed out)
+          if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; return; }    // session restored at launch: stay locked
           if (locked && purpose === 'open' && (user.uid !== bootUid || t !== bootSignIn)) release(); // new sign-in this session
         });
       }
