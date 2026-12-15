@@ -4434,8 +4434,8 @@ window.logOutAndWipe = logOutAndWipe;
 // Help and quick tour: a Help button on the first page (always there), a
 // one-time welcome for brand-new users only, and a guide with a video.
 // =====================================================================
-const SX_HELP_VIDEO = 'help/sentrax-tour.mp4?v=2';
-const SX_HELP_POSTER = 'help/sentrax-tour.jpg?v=2';
+const SX_HELP_VIDEO = 'help/sentrax-tour.mp4?v=3';
+const SX_HELP_POSTER = 'help/sentrax-tour.jpg?v=3';
 
 // People who were already using the app are marked as having seen the welcome.
 (function sxInitTour() {
@@ -4497,7 +4497,7 @@ function sxHelpCentreCss() {
     '#sx-help .sxh .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%)}',
     '#sx-help .sxh .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}',
     '#sx-help .sxh .chips::-webkit-scrollbar{display:none}',
-    '#sx-help .sxh .chip{width:auto;margin:0;box-shadow:none;flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;cursor:pointer}',
+    '#sx-help .sxh .chip{width:auto!important;min-width:0;max-width:none;margin:0;box-shadow:none;flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;color:#cbd5e1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:9px 14px;cursor:pointer}',
     '#sx-help .sxh .chip.on{background:#2563eb;border-color:#2563eb;color:#fff}',
     '#sx-help .sxh .cat{margin:18px 0}',
     '#sx-help .sxh .cat h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:0 0 10px;color:#fff}',
