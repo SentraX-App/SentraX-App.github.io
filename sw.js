@@ -28,7 +28,6 @@ const CORE_ASSETS = [
   'store.js',
   'plans.js',
   'back-nav.js',
-  'tour-player.js',
   'native-shim.js',
   'ui-fixes.js',
   'ui-fixes.css',

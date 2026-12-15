@@ -4622,21 +4622,17 @@ function sxOpenHelp(autoplay, jumpTo) {
   const vh = document.createElement('div');
   vh.textContent = 'Watch the quick tour';
   vh.style.cssText = 'font-size:15px;font-weight:700;color:#93c5fd;margin:2px 2px 10px;';
-  let tp = null;
-  try { if (typeof window.sxTourPlayer === 'function') tp = window.sxTourPlayer({ id: 'sx-help-video', src: SX_HELP_VIDEO, poster: SX_HELP_POSTER }); } catch (_e) { tp = null; }
-  const v = tp ? tp.video : document.createElement('video');
-  if (!tp) {   // plain video if the player file could not load: still no download, picture-in-picture or cast
-    v.id = 'sx-help-video'; v.controls = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
-    v.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback'); v.disablePictureInPicture = true;
-    v.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    v.poster = SX_HELP_POSTER; v.src = SX_HELP_VIDEO;
-    v.style.cssText = 'width:100%;height:68vh;border-radius:12px;background:#000;display:block;';
-  }
+  const v = document.createElement('video');
+  v.id = 'sx-help-video';
+  v.controls = true; v.setAttribute('playsinline', ''); v.preload = 'none';
+  v.setAttribute('controlsList', 'nodownload');   // removes only the Download option; seek bar, speed and full screen stay
+  v.poster = SX_HELP_POSTER; v.src = SX_HELP_VIDEO;
+  v.style.cssText = 'width:100%;max-height:62vh;border-radius:12px;background:#000;display:block;';
   const vNote = document.createElement('div');
   vNote.style.cssText = 'display:none;font-size:13px;color:#fca5a5;margin-top:8px;line-height:1.45;';
   vNote.textContent = 'The video could not be loaded. Please check your connection. You can still follow the guide below.';
   v.addEventListener('error', function () { vNote.style.display = 'block'; });
-  vCard.appendChild(vh); vCard.appendChild(tp ? tp.el : v); vCard.appendChild(vNote);
+  vCard.appendChild(vh); vCard.appendChild(v); vCard.appendChild(vNote);
   body.appendChild(vCard);
   // guide: the text now comes live from help.html, so the app and the Help Centre page always match.
   // The only extra card is the by-hand pulse guide, shown when something sends people straight to it.
