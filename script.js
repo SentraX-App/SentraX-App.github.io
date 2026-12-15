@@ -4425,7 +4425,7 @@ window.deleteMyAccount = deleteMyAccount;
 // ---- Log out and wipe this phone ----
 function logOutAndWipe() {
   if (!confirm('Log out and erase the Sentra-X data saved on THIS phone? Your cloud account is not deleted. Caregiver contacts saved only on this phone will be removed.')) return;
-  const done = function () { try { localStorage.clear(); sessionStorage.clear(); } catch (_e) {} window.location.href = '/'; };
+  const done = function () { try { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) {} window.location.href = '/'; };
   try { firebase.auth().signOut().then(done, done); } catch (_e) { done(); }
 }
 window.logOutAndWipe = logOutAndWipe;

@@ -594,6 +594,7 @@
     try { sessionStorage.clear(); } catch (_e) { /* ignore */ }
     // They chose to sign out, so the next screen is the email sign-in page (the PIN button is still there), not a PIN keypad.
     if (keepPin) { try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (_e) { /* ignore */ } }
+    try { localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) { /* ignore */ }   // remembered so the next open goes straight to the sign-in page (see index.html)
     window.__lastAuthEmail = null; window.__lastAuthPassword = null; window.__sentraxCaregiverLinks = null;
   };
   // Called once per sign-in, before any of the person's data is loaded or saved.
@@ -631,6 +632,7 @@
         ask = force || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
       } catch (_e) { ask = false; }
       if (ask) {
+        try { localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) { /* ignore */ }
         try { sxWipePersonalData(); } catch (_e) { /* ignore */ }
         firebase.auth().signOut().catch(function () { /* ignore */ });
         // Make sure the sign-in page is what the person sees (and stays), not the last screen they were on.
@@ -642,9 +644,10 @@
     if (user) {
       console.log('Sentra-X: auth state -> logged in.');
       try { sessionStorage.removeItem('sx_skip_pin_prompt'); } catch (_e) { /* ignore */ }
+      try { localStorage.setItem('sx_auth_hint', 'in'); } catch (_e) { /* ignore */ }
       try { sxClaimLocalData(user); } catch (_e) { /* never block login */ }
       window.hideAuthScreen();
-      try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && pinScreenMode === 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
+      try { const po = document.getElementById('pin-screen-overlay'); if (po && po.style.display === 'flex' && (pinScreenMode === 'unlock' || pinScreenMode === null)) window.cancelPinScreen(); } catch (_e) { /* cosmetic */ }
 
       // Check whether this account is a linked caregiver before loading the
       // normal patient flow. Existing patients simply won't have any of
@@ -750,6 +753,7 @@
       window.loadPatientFlow = loadPatientFlow;
     } else {
       console.log('Sentra-X: auth state -> logged out');
+      try { localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) { /* ignore */ }
       window.__sentraxCaregiverLinks = null;
       const sw1 = document.getElementById('nav-caregiver-switch');
       if (sw1) sw1.style.display = 'none';
@@ -761,6 +765,9 @@
       let skipPinKeypad = false;
       try { skipPinKeypad = sessionStorage.getItem('sx_skip_pin_prompt') === '1'; } catch (_e) { /* ignore */ }
       if (wasFirstEvent && !skipPinKeypad && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(); } catch (_e) { /* ignore */ } }
+      // index.html may already be showing the PIN keypad before this point (to avoid a flash). If it could not be opened
+      // (for example offline), take it down again so the sign-in page is usable.
+      if (wasFirstEvent) { try { const po2 = document.getElementById('pin-screen-overlay'); if (po2 && po2.style.display === 'flex' && pinScreenMode !== 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ } }
     }
   });
 })();

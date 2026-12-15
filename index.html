@@ -257,15 +257,29 @@
   // Cover the app straight away on every open/refresh when a PIN is set, so patient details never flash on screen.
   // app-lock.js takes over right after the page has loaded (and removes this cover if it cannot start).
   (function () {
+    // Decide the FIRST screen before Firebase has finished loading, so the Vitals page never flashes and only ONE lock/sign-in
+    // screen shows. 'sx_auth_hint' is what auth.js last saw: 'in' (signed in) or 'out' (signed out). Missing = unknown: nothing changes.
+    var sxHint = null, sxEarlyAuth = false, sxEarlyPin = false;
     try {
-      // Just chose "Use email & password instead" (or signed out with a PIN set): go straight to the sign-in page on the reload,
-      // so the Vitals screen never shows for a moment before it. auth.js shows the same page a moment later.
-      if (sessionStorage.getItem('sx_skip_pin_prompt') === '1') { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; }
+      sxHint = localStorage.getItem('sx_auth_hint');
+      var pinOn = localStorage.getItem('pinEnrolledOnThisDevice') === 'true';
+      if (sessionStorage.getItem('sx_skip_pin_prompt') === '1') {
+        sxEarlyAuth = true;                                    // just chose "Use email & password instead": straight to the sign-in page
+      } else if (sxHint === 'out') {
+        sxEarlyAuth = true; sxEarlyPin = pinOn;                // signed out: sign-in page, with the PIN keypad on top if this phone has a PIN (same as auth.js does a moment later)
+      } else if (sxHint === 'in' && !pinOn) {
+        var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+        var inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;
+        // same test auth.js uses to ask for a fresh login on a reload or a new open
+        sxEarlyAuth = sessionStorage.getItem('sx_force_login') === '1' || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
+      }
+      if (sxEarlyAuth) { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; }
+      if (sxEarlyPin) { var po = document.getElementById('pin-screen-overlay'); if (po) po.style.display = 'flex'; }
     } catch (e) { /* ignore */ }
     try {
       var back = Number(localStorage.getItem('sx_module_left') || 0);   // just left Pharmacy / Labs / My care team: do not ask for the PIN again
       if (!(back && Date.now() - back < 600000) && localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && localStorage.getItem('pinVaultV1') &&
-          localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && window.crypto && crypto.subtle) {
+          localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && sxHint !== 'out' && window.crypto && crypto.subtle) {
         var o = document.getElementById('applock-overlay'); if (o) o.style.display = 'flex';
       }
     } catch (e) { /* no cover */ }

@@ -26,7 +26,7 @@
   function hideOverlay() { overlay.style.display = 'none'; }
 
   var buf = '', busy = false, locked = false, purpose = 'open', signedIn, waitTimer = 0;
-  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false, leaving = false;   // leaving: "Use email & password instead" is in progress, keep the cover up until the page reloads
+  var hiddenAt = 0, bootUid = null, bootSignIn = null, seenUser = false, leaving = false, hintOutAtBoot = false;   // leaving: "Use email & password instead" is in progress, keep the cover up until the page reloads
 
   try {
     var canCrypto = !!(window.crypto && crypto.subtle && window.TextEncoder);
@@ -36,7 +36,9 @@
     function pinIsSet() { return store('pinEnrolledOnThisDevice') === 'true' && !!store('pinVaultV1'); }
     // Set when the person just chose "Use email & password instead" / signed out: the sign-in page must show, not the lock.
     function skipLockOnce() { try { return sessionStorage.getItem('sx_skip_pin_prompt') === '1'; } catch (e) { return false; } }
-    function lockIsOn() { return canCrypto && pinIsSet() && store('appLockOff') !== '1' && !skipLockOnce(); }
+    // Known to be signed out on this phone: there is nothing to protect, and the sign-in page (with its own PIN keypad) shows instead.
+    function signedOutHint() { return store('sx_auth_hint') === 'out'; }
+    function lockIsOn() { return canCrypto && pinIsSet() && store('appLockOff') !== '1' && !skipLockOnce() && !signedOutHint(); }
 
     /* ---------- check the PIN against the on-device vault (same recipe as auth.js) ---------- */
     function b64uToBuf(s) {
@@ -144,7 +146,7 @@
       try {
         if (window.firebase && firebase.auth) {
           leaving = true;   // the lock stays on screen (no flash of the Vitals page behind it) until the page reloads onto the sign-in screen
-          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ } location.reload(); }).catch(function () { leaving = false; say('Could not sign out right now. Check your connection and try again.'); });
+          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ } put('sx_auth_hint', 'out'); location.reload(); }).catch(function () { leaving = false; say('Could not sign out right now. Check your connection and try again.'); });
           return;
         }
       } catch (e) { /* fall through */ }
@@ -177,6 +179,7 @@
     function fromModule() {
       try { var t = Number(store('sx_module_left') || 0); put('sx_module_left', null); return !!t && Date.now() - t < 600000; } catch (e) { return false; }
     }
+    hintOutAtBoot = signedOutHint();
     if (lockIsOn() && !fromModule()) lock(); else hideOverlay();
 
     // 2) Coming back after leaving the app for a while.
@@ -198,7 +201,7 @@
           signedIn = !!user;
           if (!user) { if (locked && purpose === 'open' && !leaving) release(); return; }
           var t = user.metadata && user.metadata.lastSignInTime;
-          if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; return; }    // session restored at launch: stay locked
+          if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; if (hintOutAtBoot && !locked && lockIsOn()) lock(); return; }    // session restored at launch: stay locked (or lock now if the phone had wrongly looked signed out)
           if (locked && purpose === 'open' && (user.uid !== bootUid || t !== bootSignIn)) release(); // new sign-in this session
         });
       }
