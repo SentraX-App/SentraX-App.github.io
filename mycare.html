@@ -56,8 +56,6 @@
   details.card > summary { margin:0; }
 </style>
 <style id="sx-fast-css">
-@view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
 .sxsk { display:block; padding:4px 0; } .sxsk[hidden] { display:none; }
 .sxsk i { display:block; height:64px; margin:10px 0; border-radius:16px; background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.05) 70%); background-size:200% 100%; animation:sxsh 1.3s linear infinite; }
 @keyframes sxsh { from { background-position:200% 0; } to { background-position:-200% 0; } }
@@ -66,11 +64,12 @@
 </head>
 <body>
 <header><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"></header>
+<script src="page-tools.js"></script>
 <main>
   <h1>My care team</h1>
   <p class="sub">Your home care, pharmacies and labs in one place. You can remove any of them at any time.</p>
   <div id="gate" class="card" hidden><h3>Sign in first</h3><p class="mut">Open Sentra-X and sign in, then come back from the More menu.</p><a href="/"><button type="button">Open Sentra-X</button></a></div>
-  <div class="sxsk" id="boot" aria-hidden="true"><i></i><i></i></div>
+  <div class="sxsk" id="boot" aria-hidden="true"><i></i><i></i><i></i></div>
   <div id="app" hidden>
     <h2 class="sect" style="margin-top:20px">Home care <span class="chip danger" id="home-dot" hidden></span></h2>
     <section id="t-home">
@@ -105,14 +104,25 @@
   </div>
 </main>
 <script>
+/* One calm reveal: a page that is not already showing its saved copy stays on a loading placeholder until its first data is in
+   (or 2 seconds at most), then shows once, complete. Nothing pops in at the top and pushes the page down. */
+window.sxReveal = function (tasks) {
+  var done = false;
+  function show() { if (done) return; done = true; var b = document.getElementById('boot'), a = document.getElementById('app'); if (b) b.hidden = true; if (a) a.hidden = false; }
+  var a0 = document.getElementById('app'); if (a0 && !a0.hidden) { done = true; return; }   // the saved copy is already showing
+  var ps = (tasks || []).map(function (t) { return Promise.resolve(t).catch(function () { /* shown anyway */ }); });
+  Promise.all(ps).then(show, show); setTimeout(show, 2000);
+};
+</script>
+<script>
 /* Instant open: when the person is already signed in on this phone, show the page straight away (from what it showed last
    time, in this session) instead of a blank screen until sign-in is re-confirmed. Real data replaces it a moment later. */
 (function () {
   try {
     if (localStorage.getItem('sx_auth_hint') !== 'in') return;
     var P = 'sxc:' + (location.pathname.split('/').pop() || 'x') + ':', ids = ['team', 'fac', 'eps', 'epview', 'waiting', 'mine', 'allow'];
-    var a = document.getElementById('app'); if (a) a.hidden = false;
-    var b = document.getElementById('boot'); if (b) b.hidden = true;
+    var warm = false; try { warm = sessionStorage.getItem(P + 'warm') === '1'; } catch (_e) { /* ignore */ }
+    if (warm) { var a = document.getElementById('app'); if (a) a.hidden = false; var b = document.getElementById('boot'); if (b) b.hidden = true; }
     ids.forEach(function (id) {
       var e = document.getElementById(id), v = null; try { v = sessionStorage.getItem(P + id); } catch (_e) { /* ignore */ }
       if (e && v && (!e.innerHTML.trim() || e.querySelector('.sxsk'))) { e.innerHTML = v; if (id === 'favs') { var h = document.getElementById('fav-h'); if (h) h.hidden = false; } }
@@ -122,7 +132,7 @@
         var e = document.getElementById(id); if (!e) return;
         var h = e.innerHTML;
         if (!h.trim() || e.querySelector('.sxsk') || /Could not load|taking longer/.test(h)) return;
-        try { sessionStorage.setItem(P + id, h); } catch (_e) { /* ignore */ }
+        try { sessionStorage.setItem(P + id, h); if (id === 'eps') sessionStorage.setItem(P + 'warm', '1'); } catch (_e) { /* ignore */ }
       });
     }
     window.addEventListener('pagehide', save);
@@ -153,8 +163,11 @@
   (function () { var h = (location.hash || '').replace('#', ''); if (h === 'pharmacy') location.replace('pharmacy.html'); else if (h === 'labs') location.replace('labs.html'); })();
 
   auth.onAuthStateChanged(function (u) {
-    U = u; $('boot').hidden = true; watchApproval(u); $('gate').hidden = !!u; $('app').hidden = !u;
-    if (u) { loadTeam(); loadAllowance(); loadFacilities(); loadLinks().then(loadEps); }
+    U = u; watchApproval(u); $('gate').hidden = !!u;
+    if (!u) { $('boot').hidden = true; $('app').hidden = true; return; }
+    var t1 = loadTeam(), t2 = loadAllowance(); loadFacilities();
+    var t3 = loadLinks().then(loadEps);
+    window.sxReveal([t1, t2, t3]);
   });
 
   /* ---------- hospitals and clinics that are verified on Sentra-X ---------- */
@@ -213,7 +226,7 @@
   var TIERS = { basic: ['Basic', 10, 2, 1, true], premium: ['Premium', 15, 3, 1], pro: ['Pro', 25, 3, 2], advanced: ['Advanced', 30, 4, 3], familyplus: ['Family', 45, 3, 2] };
   function loadAllowance() {
     var el = $('allow'); if (!el || !U) return;
-    db.collection('entitlements').doc(U.uid).get().then(function (d) {
+    return db.collection('entitlements').doc(U.uid).get().then(function (d) {
       var e = d.exists ? d.data() : null, t = e && TIERS[e.plan]; if (!t) return;
       var live = Number(e.expiresAt || 0) > Date.now();
       el.innerHTML = '<div class="card"><h3 style="margin:0 0 4px">Your plan: ' + esc(t[0]) + (live ? '' : ' (ended)') + '</h3>' +
@@ -234,7 +247,7 @@
     }, function () { /* offline: the reload button still works */ });
   }
   function loadEps() {
-    db.collection('careLinks').where('uid', '==', U.uid).get().then(function (s) {
+    return db.collection('careLinks').where('uid', '==', U.uid).get().then(function (s) {
       var all = s.docs.map(function (d) { return d.data(); }), links = all.filter(function (l) { return l.status === 'approved'; }); EPS_N = links.length;
       var wait = all.filter(function (l) { return l.status !== 'approved'; });
       $('waiting').innerHTML = wait.map(function (l) { return '<div class="card"><b>Waiting for ' + esc(l.orgName) + ' to approve you</b><p class="mut">Ask your care team to tap Approve. You cannot see any record until then.</p><button type="button" class="quiet" data-cancel="' + esc(l.eid) + '">Cancel request</button></div>'; }).join('');
@@ -247,13 +260,13 @@
         $('eps').innerHTML = '<details class="card" id="epsd" open><summary style="cursor:pointer;font-size:17px;font-weight:800">Linked home care (' + eps.length + ')</summary>' + eps.map(function (e) { var a = e.status === 'closed' ? '' : (e.alert || 'ok'); return '<div class="card" style="cursor:pointer" data-open="' + e.id + '" role="button" tabindex="0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>' + esc(e.link.patientName || e.patientName) + '</h3><span class="chip ' + a + '">' + (e.status === 'closed' ? 'Ended' : (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track'))) + '</span></div><div class="mut">' + esc(e.orgName) + (e.condition ? ' \u00B7 ' + esc(e.condition) : '') + '<br>Last reading: ' + V.ago(e.lastVitalsAt) + '</div></div>'; }).join('') + '</details>';
         if (eps.length === 1) $('eps').innerHTML = '';   // one care team: its full view is already open below, so do not show it twice
         [].forEach.call(document.querySelectorAll('[data-open]'), function (c) { c.onclick = function () { openEp(eps.filter(function (e) { return e.id === c.getAttribute('data-open'); })[0]); }; });
-        if (eps.length === 1 && !OPEN) openEp(eps[0]);
+        if (eps.length === 1 && !OPEN) return openEp(eps[0]);
       });
     }).catch(function () { /* nothing linked yet */ });
   }
   function openEp(ep) {
     OPEN = ep.id;
-    Promise.all([db.collection('careEpisodes').doc(ep.id).collection('vitals').get(), db.collection('labRequests').where('episodeId', '==', ep.id).get().catch(function () { return null; })]).then(function (r) {
+    return Promise.all([db.collection('careEpisodes').doc(ep.id).collection('vitals').get(), db.collection('labRequests').where('episodeId', '==', ep.id).get().catch(function () { return null; })]).then(function (r) {
       var vit = V.reassess(r[0].docs.map(function (d) { return d.data(); })), labs = r[1] ? r[1].docs.map(function (d) { return d.data(); }).sort(function (a, b) { return b.at - a.at; }) : [];
       var last = vit.filter(function (e) { return e.kind === 'visit'; })[0], heldA = V.heldAlert({}, vit), a = ep.status === 'closed' ? '' : (heldA ? heldA.level : 'ok'), active = ep.status === 'active';
       var h = (JUST ? '<div class="alert good" role="status"><b>' + esc(JUST) + '</b></div>' : '') + '<div class="card hero"><div class="eh"><div><h3>' + esc(ep.link.patientName || ep.patientName) + '</h3><div class="mut">' + esc(ep.orgName) + (ep.condition ? ' \u00B7 ' + esc(ep.condition) : '') + '</div></div>' + (a ? '<span class="chip ' + a + '">' + (a === 'danger' ? 'Needs attention' : (a === 'watch' ? 'Keep watching' : 'On track')) + '</span>' : '<span class="chip">Ended</span>') + '</div>';
@@ -297,7 +310,7 @@
 
   /* ---------- my pharmacies and labs (favourites) ---------- */
   function loadTeam() {
-    SXFavs.list(db, U.uid).then(function (all) {
+    return SXFavs.list(db, U.uid).then(function (all) {
       $('team').innerHTML = all.length ? all.map(function (f) {
         return '<div class="row"><span><b>' + esc(f.orgName) + '</b><small>' + (f.type === 'lab' ? 'Laboratory' : 'Pharmacy') + '</small></span><span style="display:flex;gap:6px"><a href="' + (f.type === 'lab' ? 'labs.html' : 'pharmacy.html') + '" style="text-decoration:none"><button type="button" class="ghost" style="min-height:36px;padding:6px 12px">Open</button></a><button type="button" class="bad" data-rm="' + esc(f.orgId) + '" style="min-height:36px;padding:6px 12px">Remove</button></span></div>';
       }).join('') : '<div class="empty" style="padding:12px 4px">Nothing here yet. Star a pharmacy or lab you trust and it shows up here.</div>';
@@ -306,7 +319,6 @@
   }
 })();
 </script>
-<script src="page-tools.js"></script>
 <script>
 /* Loading guard: if a list is still on "Loading…" after 10 seconds (slow or lost connection), say so and offer a retry
    instead of leaving the page looking frozen. It never touches a list that has loaded, and gives way as soon as one does. */

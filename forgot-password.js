@@ -5,15 +5,21 @@
     function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
     ready(function () {
       var btn = document.getElementById('auth-submit-btn');
-      if (!btn || document.getElementById('auth-forgot-btn')) return;
+      if (!btn) return;
       var box = btn.parentNode;
-      var sw = box.querySelector('button.switch'); /* the real Sign Up / Log In toggle: never reuse its class */
-      var link = document.createElement('button');
-      link.id = 'auth-forgot-btn';
-      link.type = 'button';
-      link.className = 'auth-forgot';
-      link.textContent = 'Forgot password?';
-            box.insertBefore(link, sw || null);
+      /* The button now lives in index.html so the sign-in card is full size from the first paint; it is only created here on pages that lack it. */
+      var link = document.getElementById('auth-forgot-btn');
+      if (link && link.getAttribute('data-sx-wired')) return;
+      if (!link) {
+        var sw = box.querySelector('button.switch'); /* the real Sign Up / Log In toggle: never reuse its class */
+        link = document.createElement('button');
+        link.id = 'auth-forgot-btn';
+        link.type = 'button';
+        link.className = 'auth-forgot';
+        link.textContent = 'Forgot password?';
+        box.insertBefore(link, sw || null);
+      }
+      link.setAttribute('data-sx-wired', '1');
 
       var heading = document.getElementById('auth-heading');
       function syncVisible() {
@@ -50,7 +56,7 @@
       });
 
       /* Android app only: a PIN made in the web app does not exist here */
-      if (window.__sxNative && !localStorage.getItem('pinEnrolledOnThisDevice')) {
+      if (window.__sxNative && !localStorage.getItem('pinEnrolledOnThisDevice') && !document.getElementById('auth-native-pin-hint')) {
         var sub = document.getElementById('auth-subheading');
         if (sub) {
           var hint = document.createElement('p');

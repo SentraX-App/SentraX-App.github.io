@@ -35,12 +35,37 @@
 <meta name="apple-mobile-web-app-title" content="Sentra-X">
 <link rel="apple-touch-icon" href="icon-192-1.png">
 <meta name="theme-color" content="#0f172a">
-<!-- Cover: when Back returns to this page from Pharmacy, Lab tests or My care team, the phone can paint the page for a moment
+<!-- (The old dark cover that hid the page while it loaded is gone: pages now just load. The stylesheets in the head already
+     hold the first paint until they are in, and the first screen is chosen in the head, so nothing blinks.)
+     Old note: when Back returns to this page from Pharmacy, Lab tests or My care team, the phone can paint the page for a moment
      before its stylesheets have loaded (the unstyled flash). The page stays hidden only until the styles are in AND the first
      screen (lock / sign-in / app) has been chosen, which happens within a moment, NOT after every script and the Firebase / Paystack
      files from other servers have finished loading (waiting for those is what made the page blink for a long time).
      It always lets go after 2.5 seconds, and does nothing if scripts are off. -->
-<style id="sx-boot-css">html.sx-booting{background:#0b1220!important}html.sx-booting.sx-boot-grad{background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%) fixed #0b1220!important}html.sx-booting body{visibility:hidden!important}</style>
+<style id="sx-first-screen-css">html.sx-fs-auth #auth-overlay,html.sx-fs-pin #pin-screen-overlay,html.sx-fs-lock #applock-overlay{display:flex!important}</style>
+<script>
+/* First screen, decided in the head so it is already on screen at the very first paint (no flash of the app, and no short login card).
+   Same rules as the block further down the page, which takes over (inline styles) and then drops these classes. */
+(function () {
+  try {
+    var d = document.documentElement, hint = localStorage.getItem('sx_auth_hint'), pinOn = localStorage.getItem('pinEnrolledOnThisDevice') === 'true', auth = false, pin = false, lock = false;
+    if (sessionStorage.getItem('sx_skip_pin_prompt') === '1') auth = true;
+    else if (hint === 'out') { auth = true; pin = pinOn && navigator.onLine !== false; }
+    else if ((hint === 'in' || hint === null) && !pinOn) {
+      var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+      var inApp = !!document.referrer && new URL(document.referrer).origin === location.origin;
+      auth = sessionStorage.getItem('sx_force_login') === '1' || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
+    }
+    var back = Number(localStorage.getItem('sx_module_left') || 0);
+    if (!(back && Date.now() - back < 600000) && pinOn && localStorage.getItem('pinVaultV1') && localStorage.getItem('appLockOff') !== '1' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && hint !== 'out' && window.crypto && crypto.subtle) lock = true;
+    if (auth) d.classList.add('sx-fs-auth', 'sx-boot-grad');
+    if (pin) d.classList.add('sx-fs-pin');
+    if (lock) d.classList.add('sx-fs-lock', 'sx-boot-grad');
+    setTimeout(function () { d.classList.remove('sx-fs-auth', 'sx-fs-pin', 'sx-fs-lock'); }, 4000);   // safety: never leave a screen stuck
+  } catch (e) { /* the block further down still decides */ }
+})();
+</script>
+<style id="sx-boot-css">html.sx-booting{background:#0b1220!important}html.sx-booting.sx-boot-grad{background:radial-gradient(circle at 30% 20%,#1e40af 0%,#0b1220 70%) fixed #0b1220!important}</style>
 <script>
 (function () {
   try {
@@ -151,6 +176,7 @@
     <div class="box">
       <h2 id="auth-heading">Welcome Back</h2>
       <p id="auth-subheading">Log in or create your Sentra-X account.</p>
+      <p id="auth-native-pin-hint" hidden style="font-size:12.5px;color:#94a3b8;margin:0 0 10px;">A PIN from the web app is not shared with this app. Log in with your email and password, then set a new PIN.</p>
       <label class="auth-lbl" for="auth-email">Email address</label>
       <input type="email" id="auth-email" placeholder="Email address" autocomplete="email">
       <label class="auth-lbl" for="auth-password">Password</label>
@@ -167,6 +193,7 @@
            already set it up (see setupPinUnlock() in auth.js). Both invisible by default; neither ever replaces the
            email/password fields above, which always work regardless. -->
       <button id="auth-pin-btn" onclick="openPinUnlock()" style="display:none;margin-top:8px;background:rgba(201,162,94,0.14);color:#e8cd9a;">🔢 Log In with PIN</button>
+      <button type="button" class="auth-forgot" id="auth-forgot-btn">Forgot password?</button>
       <button class="switch" onclick="toggleAuthMode()">Don't have an account? Sign Up</button>
       <!-- Advertises the feature right on the sign-in page, as requested —
            shown only when this device hasn't set it up yet (once it has,
@@ -301,6 +328,9 @@
         sxEarlyAuth = sessionStorage.getItem('sx_force_login') === '1' || nav.type === 'reload' || (nav.type === 'navigate' && !inApp);
       }
       if (sxEarlyAuth) { var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; document.documentElement.classList.add('sx-boot-grad'); }
+      // The sign-in card must be its full size from the first paint: show the PIN button and the app hint now, not after the Firebase files have downloaded.
+      var pb = document.getElementById('auth-pin-btn'); if (pb && pinOn) pb.style.display = 'block';
+      try { var C = window.Capacitor; var nh = document.getElementById('auth-native-pin-hint'); if (nh && C && typeof C.isNativePlatform === 'function' && C.isNativePlatform() && !pinOn) nh.hidden = false; } catch (e) { /* ignore */ }
       if (sxEarlyPin) { var po = document.getElementById('pin-screen-overlay'); if (po) po.style.display = 'flex'; }
     } catch (e) { /* ignore */ }
     try {
@@ -311,6 +341,7 @@
       }
     } catch (e) { /* no cover */ }
     window.__sxFirstScreenSet = true;   // the cover above may let go now
+    document.documentElement.classList.remove('sx-fs-auth', 'sx-fs-pin', 'sx-fs-lock');   // the inline styles above now hold the first screen
   })();
 </script>
 <script src="app-lock.js" defer onerror="var o=document.getElementById('applock-overlay');if(o)o.style.display='none';"></script>

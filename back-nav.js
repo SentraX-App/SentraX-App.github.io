@@ -63,6 +63,7 @@
        same kind of subtle blink (a light dip that fades away quickly). Nothing is reloaded and no data or login is touched. */
     var blinkEl = null, blinkTimer = 0;
     function startBlink(name, from) {
+      return false;   // the dark dip on returning to Vitals is switched off: screens just show
       if (name !== 'vitals' || from === 'vitals') return false;
       try { if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (_e) { /* ignore */ }
       if (!blinkEl) {

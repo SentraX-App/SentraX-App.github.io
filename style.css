@@ -1318,5 +1318,4 @@ nav button.active .icon { filter: none; }
 #passport-screen .card input, #passport-screen .card select { min-height: 50px; font-size: 16px; }
 #passport-screen #pp-saved-note { font-size: 14px !important; }
 
-@view-transition { navigation: auto; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
+/* (page cross-fade between pages removed: it showed as a dark blink) */
