@@ -1,0 +1,12 @@
+# Files Cloudflare must NOT upload as website files.
+# The deploy was failing because the whole repo folder is uploaded, including the hidden .git folder,
+# whose history file (43 MiB) is over Cloudflare's 25 MiB per-file limit.
+.git
+.github
+node_modules
+bun.lock
+bun.lockb
+package-lock.json
+wrangler.toml
+src
+workers
