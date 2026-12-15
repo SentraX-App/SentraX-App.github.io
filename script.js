@@ -4658,17 +4658,22 @@ function sxOpenHelp(autoplay, jumpTo) {
   const old = document.getElementById('sx-help');
   if (old) old.remove();
   const prevOverflow = document.body.style.overflow;
+  if (!document.getElementById('sx-help-fit')) {
+    const fs = document.createElement('style'); fs.id = 'sx-help-fit';
+    fs.textContent = '#sx-help{font-size:14px}#sx-help *{box-sizing:border-box;max-width:100%}#sx-help .sxh h1{font-size:20px!important}#sx-help .sxh .lead{font-size:13.5px;margin:0 0 10px!important}#sx-help .sxh .search input{font-size:15px!important;padding:11px 12px 11px 42px!important}#sx-help .sxh .chip{font-size:13px!important;padding:7px 12px!important}#sx-help .sxh .cat{margin:14px 0!important}#sx-help .sxh .cat h2{font-size:17px!important}#sx-help .sxh .q summary{font-size:14.5px!important;padding:12px 40px 12px 13px!important}#sx-help .sxh .q summary::after{right:13px!important}#sx-help .sxh .a{font-size:14px!important;padding:0 13px 13px!important}#sx-help .sxh .emerg{font-size:13.5px!important;padding:11px 13px!important}#sx-help .sxh .contact{padding:14px!important;margin-top:22px!important}#sx-help .sxh .contact h2{font-size:18px!important}#sx-help .sxh .btns a{flex:1 1 130px!important;padding:11px 12px!important;font-size:14px}#sx-help img,#sx-help video{height:auto}';
+    document.head.appendChild(fs);
+  }
   const sheet = document.createElement('div');
   sheet.id = 'sx-help';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-label', 'Help and quick tour');
-  sheet.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#0b1220;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 0 40px;';
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#0b1220;overflow:auto;-webkit-overflow-scrolling:touch;padding:0;box-sizing:border-box;overscroll-behavior:contain;';
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:#0b1220;border-bottom:1px solid rgba(148,163,184,0.2);';
+  bar.style.cssText = 'position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:#0b1220;border-bottom:1px solid rgba(148,163,184,0.2);';
   const title = document.createElement('div');
   title.textContent = 'Help and tour';
-  title.style.cssText = 'font-size:18px;font-weight:700;color:#fff;';
+  title.style.cssText = 'font-size:16px;font-weight:700;color:#fff;';
   const x = document.createElement('button');
   x.textContent = 'Close';
   x.setAttribute('aria-label', 'Close help');
@@ -4676,10 +4681,10 @@ function sxOpenHelp(autoplay, jumpTo) {
   bar.appendChild(title); bar.appendChild(x);
   sheet.appendChild(bar);
   const body = document.createElement('div');
-  body.style.cssText = 'max-width:560px;margin:0 auto;padding:16px;';
+  body.style.cssText = 'max-width:560px;margin:0 auto;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;width:100%;overflow-x:hidden;';
   // video
   const vCard = document.createElement('div');
-  vCard.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.25);border-radius:16px;padding:12px;margin-bottom:16px;';
+  vCard.style.cssText = 'background:#0f172a;border:1px solid rgba(148,163,184,0.25);border-radius:16px;padding:10px;margin-bottom:12px;';
   const vh = document.createElement('div');
   vh.textContent = 'Watch the quick tour';
   vh.style.cssText = 'font-size:15px;font-weight:700;color:#93c5fd;margin:2px 2px 10px;';
@@ -4688,7 +4693,7 @@ function sxOpenHelp(autoplay, jumpTo) {
   v.controls = true; v.setAttribute('playsinline', ''); v.preload = 'none';
   v.setAttribute('controlsList', 'nodownload');   // removes only the Download option; seek bar, speed and full screen stay
   v.poster = SX_HELP_POSTER; v.src = SX_HELP_VIDEO;
-  v.style.cssText = 'width:100%;max-height:62vh;border-radius:12px;background:#000;display:block;';
+  v.style.cssText = 'width:100%;max-height:38vh;border-radius:12px;background:#000;display:block;';
   const vNote = document.createElement('div');
   vNote.style.cssText = 'display:none;font-size:13px;color:#fca5a5;margin-top:8px;line-height:1.45;';
   vNote.textContent = 'The video could not be loaded. Please check your connection. You can still follow the guide below.';
