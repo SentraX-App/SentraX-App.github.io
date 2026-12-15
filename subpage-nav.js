@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   var KEY = 'sx_module_left';
-  function stamp() { try { localStorage.setItem(KEY, String(Date.now())); } catch (_e) { /* storage blocked */ } }
+  function stamp() { try { if (window.top !== window.self) return; localStorage.setItem(KEY, String(Date.now())); } catch (_e) { /* storage blocked */ } }   // only when opened as a full page; inside the app the PIN rules never change
   try { window.addEventListener('pagehide', stamp); } catch (_e) { /* ignore */ }
 
   function cameFromApp() {

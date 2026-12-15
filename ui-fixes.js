@@ -59,15 +59,18 @@
       refreshing = true;
       var btn = document.getElementById('sx-refresh-btn');
       if (btn) btn.classList.add('spin');
-      function done(msg) { setTimeout(function () { refreshing = false; if (btn) btn.classList.remove('spin'); if (msg) toast(msg); }, 600); }
-      // Refreshes in place: no page reload, so nothing goes dark. Fresh data is pulled and the screens redrawn; a new app version is picked up quietly.
+      function fail() { refreshing = false; if (btn) btn.classList.remove('spin'); toast('No connection. Refresh needs internet.'); }
       fetch('manifest.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('offline');
+        try { localStorage.removeItem('sx_module_left'); } catch (_e) { /* ignore */ }   // a refresh always asks for the PIN
+        var pinOn = false;
+        try { pinOn = localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && !!localStorage.getItem('pinVaultV1'); } catch (_e) { /* ignore */ }
+        // Same as opening the app fresh: PIN page if this phone has a PIN, otherwise the sign-in page.
+        // That screen is put up first, so there is never a dark page while the app restarts.
+        try { document.documentElement.classList.add('sx-boot-grad'); var ov = document.getElementById(pinOn ? 'applock-overlay' : 'auth-overlay'); if (ov) ov.style.display = 'flex'; } catch (_e) { /* ignore */ }
         try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (g) { if (g) g.update(); }); } catch (_e) { /* ignore */ }
-        if (typeof window.loadPatientFlow === 'function') { window.loadPatientFlow(); }
-        else if (typeof window.refreshAllUI === 'function') window.refreshAllUI();
-        done('Up to date');
-      }).catch(function () { done('No connection. Refresh needs internet.'); });
+        setTimeout(function () { location.reload(); }, 80);
+      }).catch(fail);
     }
     window.sxRefreshApp = hardRefresh;
 

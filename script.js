@@ -156,6 +156,7 @@ function sxOpenModule(url) {
   fr.src = url;
 }
 window.sxCloseModule = function () {
+  try { localStorage.removeItem('sx_module_left'); } catch (_e) { /* ignore */ }
   var el = sxModEl; sxModBusy = false; clearTimeout(sxModTimer);
   if (!el) return;
   el.style.display = 'none';
