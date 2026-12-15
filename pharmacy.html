@@ -73,10 +73,19 @@
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js">
 <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js">
+<style id="sx-frame-css">
+.sxf-back{display:none}
+html.sx-in-frame body>header.sx-page-head{display:none!important}
+html.sx-in-frame .sxf-back{display:block;position:sticky;top:0;z-index:20;margin:0 0 6px;padding:10px 0 6px;background:linear-gradient(#0b1220 70%,rgba(11,18,32,0))}
+html.sx-in-frame .sxf-back button{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:40px;margin:0;padding:8px 16px 8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#cfe0f2;font:700 15px/1 system-ui,-apple-system,sans-serif;box-shadow:none}
+html.sx-in-frame .tabs{top:46px}
+</style>
+<script>try{if(window.top!==window.self)document.documentElement.classList.add('sx-in-frame');}catch(e){}</script>
 </head>
 <body>
 <header class="sx-page-head"><a href="/">&larr; Sentra-X</a><img src="logo-header.png" alt="Sentra-X"><button type="button" class="sx-reload" aria-label="Reload" onclick="location.reload()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button><button type="button" class="sx-help" onclick="location.href='/?help=1'"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Help</button></header>
 <main>
+<div class="sxf-back"><button type="button" onclick="try{parent.sxCloseModule()}catch(e){history.back()}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Back</button></div>
   <div class="intro">
   <h1>Find my medicine</h1>
   <p class="sub">Search for your medicine and see which verified pharmacy has it. A licensed pharmacist checks and prepares every order.</p>
@@ -95,6 +104,19 @@
     <p class="note">Sentra-X does not diagnose anything. Prices and stock are reported by each pharmacy, so confirm with them before you travel. If you feel very unwell, call emergency services (112) or go to the nearest hospital.</p>
   </div>
 </main>
+<script>
+/* Tell the app this page has painted (it is shown inside the app), and keep "open Sentra-X" links inside the app. */
+(function () {
+  try {
+    if (window.top === window.self) return;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { try { parent.postMessage({ sxModReady: 1 }, location.origin); } catch (e) { /* ignore */ } }); });
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href="/"]') : null;
+      if (a) { e.preventDefault(); try { parent.sxCloseModule(); } catch (x) { /* ignore */ } }
+    }, true);
+  } catch (e) { /* the page works without it */ }
+})();
+</script>
 <script>
 /* One calm reveal: a page that is not already showing its saved copy stays on a loading placeholder until its first data is in
    (or 2 seconds at most), then shows once, complete. Nothing pops in at the top and pushes the page down. */

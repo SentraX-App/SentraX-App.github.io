@@ -95,12 +95,52 @@ function toggleMoreMenu() {
 // that starts loading at the same moment, so wait for that step to finish first.
 function sxOpenPage(url) {
   var done = false, had = !!(history.state && history.state.moreSheet);
-  function go() { if (done) return; done = true; window.removeEventListener('popstate', later); window.location.href = url; }
+  function go() { if (done) return; done = true; window.removeEventListener('popstate', later); sxGoTo(url); }
   function later() { setTimeout(go, 0); }
   if (had) { window.addEventListener('popstate', later); setTimeout(go, 600); }
   closeMoreMenu();
   if (!had) go();
 }
+/* Pharmacy, Lab tests and My care team open ON TOP of the home screen (the home screen is never reloaded), so coming back is
+   instant: Vitals is exactly as you left it, with no loading, no blink. If anything about this fails, the page opens the old way. */
+var SX_MODULE_PAGE = /^(pharmacy|labs|mycare)\.html$/;
+var sxModEl = null, sxModFrame = null, sxModTimer = 0, sxModBusy = false;
+function sxGoTo(url) {
+  try {
+    if (SX_MODULE_PAGE.test(url) && window.top === window.self && window.postMessage && !sxModBusy) { sxOpenModule(url); return; }
+  } catch (_e) { /* fall back to the normal page */ }
+  window.location.href = url;
+}
+function sxOpenModule(url) {
+  sxModBusy = true;
+  var el = sxModEl;
+  if (!el) {
+    el = sxModEl = document.createElement('div');
+    el.id = 'sx-module-overlay';
+    el.style.cssText = 'display:none;position:fixed;left:0;right:0;bottom:0;z-index:960;background:#0b1220;overflow:hidden;';
+    document.body.appendChild(el);
+  }
+  var head = document.querySelector('body > header');
+  el.style.top = (head ? Math.round(head.getBoundingClientRect().bottom) : 0) + 'px';
+  var fr = sxModFrame = document.createElement('iframe');
+  fr.setAttribute('title', 'Sentra-X');
+  fr.style.cssText = 'display:block;border:0;width:100%;height:100%;background:#0b1220;';
+  var shown = false;
+  function reveal() { if (shown || sxModFrame !== fr) return; shown = true; clearTimeout(sxModTimer); window.removeEventListener('message', onMsg); el.style.display = 'block'; sxModBusy = false; }
+  function onMsg(e) { if (e.origin === location.origin && e.source === fr.contentWindow && e.data && e.data.sxModReady) reveal(); }
+  window.addEventListener('message', onMsg);
+  sxModTimer = setTimeout(reveal, 2500);   // the page stays on Home until the module has painted; never wait longer than this
+  fr.addEventListener('error', function () { if (!shown) { sxModBusy = false; window.location.href = url; } });
+  el.innerHTML = ''; el.appendChild(fr);
+  fr.src = url;
+}
+window.sxCloseModule = function () {
+  var el = sxModEl; sxModBusy = false; clearTimeout(sxModTimer);
+  if (!el) return;
+  el.style.display = 'none';
+  var fr = sxModFrame; sxModFrame = null;
+  if (fr) { try { fr.src = 'about:blank'; } catch (_e) { /* ignore */ } setTimeout(function () { try { if (fr.parentNode) fr.parentNode.removeChild(fr); } catch (_e) { /* ignore */ } }, 50); }
+};
 function closeMoreMenu() {
   const sheet = document.getElementById('more-sheet');
   if (sheet.style.display === 'block' && history.state && history.state.moreSheet) {

@@ -115,6 +115,7 @@
     function esc() { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
     function hide(el) { el.style.display = 'none'; }
     var POPUPS = [
+      { id: 'sx-module-overlay', close: function (el) { if (window.sxCloseModule) window.sxCloseModule(); else hide(el); } },   // Pharmacy / Labs / My care team opened over Home
       { id: 'sx-modal', close: esc },
       { id: 'sx-help', close: esc },
       { id: 'sos-wa-overlay', close: function (el) { el.remove(); } },
