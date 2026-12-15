@@ -31,6 +31,24 @@
 <meta name="apple-mobile-web-app-title" content="Sentra-X">
 <link rel="apple-touch-icon" href="icon-192-1.png">
 <meta name="theme-color" content="#0f172a">
+<!-- Cover: when Back returns to this page from Pharmacy, Lab tests or My care team, the phone can paint the page for a moment
+     before its stylesheets have loaded (the unstyled flash). The page stays hidden until the styles are in, then shows normally.
+     It always lets go after 2.5 seconds, and does nothing if scripts are off. -->
+<style id="sx-boot-css">html.sx-booting{background:#0b1220!important}html.sx-booting body{visibility:hidden!important}</style>
+<script>
+(function () {
+  try {
+    var d = document.documentElement, done = false;
+    d.classList.add('sx-booting');
+    function go() { if (done) return; done = true; try { requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.remove('sx-booting'); }); }); } catch (e) { d.classList.remove('sx-booting'); } }
+    function styled() { var l = document.querySelectorAll('link[rel="stylesheet"]'); for (var i = 0; i < l.length; i++) if (!l[i].sheet) return false; return true; }
+    function check() { if (done) return; if (styled()) go(); else setTimeout(check, 30); }
+    document.addEventListener('DOMContentLoaded', check);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) go(); });
+    setTimeout(go, 2500);
+  } catch (e) { document.documentElement.classList.remove('sx-booting'); }
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="medical-ui.css">
 <link rel="stylesheet" href="ui-fixes.css">
@@ -773,6 +791,7 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <div id="passport-print-area" class="print-only"></div>
+  <script src="tour-player.js"></script>
   <script src="care-vitals.js"></script>
   <script src="care-share.js"></script>
   <script src="script.js"></script>
