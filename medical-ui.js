@@ -184,7 +184,12 @@
     mail: s('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
     mobile: s('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'),
     steth: s('<path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-1.5"/><circle cx="20" cy="11.5" r="2"/>'),
-    alert: s('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.1"/>')
+    alert: s('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.1"/>'),
+    mic: s('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+    speaker: s('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
+    muted: s('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'),
+    keypad: s('<circle cx="6" cy="6" r="1.2"/><circle cx="12" cy="6" r="1.2"/><circle cx="18" cy="6" r="1.2"/><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/><circle cx="6" cy="18" r="1.2"/><circle cx="12" cy="18" r="1.2"/><circle cx="18" cy="18" r="1.2"/>'),
+    stop: s('<rect x="6" y="6" width="12" height="12" rx="2.5"/>')
   };
   /* emoji (without the variation selector) -> icon */
   var MAP = {
@@ -192,9 +197,10 @@
     '\u{1F5A8}': 'printer', '\u{1F5D1}': 'trash', '\u{1F4AC}': 'chat', '\u{1F551}': 'clock', '\u{1F4C4}': 'doc',
     '\u{1F4F0}': 'news', '\u{1F9BA}': null, '\u{1FA7A}': 'steth', '\u{1F525}': 'flame', '\u{1F3C6}': 'trophy',
     '\u{1F46A}': 'users', '\u{1F4F1}': 'mobile', '\u2709': 'mail', '\u2764': 'heart', '\u{1F48A}': 'pill',
-    '\u{1F4A7}': 'drop', '\u{1F634}': 'moon', '\u{1F3C3}': 'bolt', '\u{1F60A}': 'smile', '\u{1F198}': 'alert'
+    '\u{1F4A7}': 'drop', '\u{1F634}': 'moon', '\u{1F3C3}': 'bolt', '\u{1F60A}': 'smile', '\u{1F198}': 'alert',
+    '\u{1F399}': 'mic', '\u{1F50A}': 'speaker', '\u{1F507}': 'muted', '\u{1F522}': 'keypad', '\u23FA': 'stop'
   };
-  var LEAD = /^\s*([\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2764\u2709])\uFE0F?\u200D?[\u{1F466}\u{1F467}\u{1F468}\u{1F469}]*\uFE0F?\s*/u;
+  var LEAD = /^\s*([\u{1F300}-\u{1FAFF}\u2600-\u27BF\u2764\u2709\u23FA])\uFE0F?\u200D?[\u{1F466}\u{1F467}\u{1F468}\u{1F469}]*\uFE0F?\s*/u;
 
   function swap(el) {
     if (!el || el.__sxei) return;
@@ -216,7 +222,7 @@
   function run() {
     try {
       var q = document.querySelectorAll(
-        'button:not(.quick-btn):not(.sx-qa):not(.sx-row), .badge .emoji, .cg-row > span:first-child, .radar-item .label');
+        'button:not(.quick-btn):not(.sx-qa):not(.sx-row), #ai-screen .ai-head h3, .badge .emoji, .cg-row > span:first-child, .radar-item .label');
       for (var i = 0; i < q.length; i++) swap(q[i]);
     } catch (_e) { /* the emoji simply stay */ }
   }

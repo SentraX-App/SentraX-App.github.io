@@ -113,3 +113,24 @@
 #more-sheet:not([style*="none"]) .more-head button.more-x { width: 36px; height: 36px; min-width: 36px; min-height: 0; margin: 0; padding: 0; flex: 0 0 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.09); color: #cbd5e1; font-size: 15px; border: 0; }
 #more-sheet:not([style*="none"]) .more-label { margin: 16px 4px 2px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 11.5px; }
 #more-sheet:not([style*="none"]) .more-head + .more-label, #more-sheet:not([style*="none"]) .more-head + .more-label[hidden] + .more-label { margin-top: 8px; padding-top: 0; border-top: 0; }
+
+
+/* ===== Screen-recording fixes (Dec 15) ===== */
+
+/* "Check Heart Rate" icon: sized here so it can never balloon, even if pulse-timer.js is slow or cached */
+#sx-pulse svg { width: 18px; height: 18px; flex: none; vertical-align: -3px; margin-right: 8px; }
+
+/* Health Assistant: the question box gets its own full-width line; mic, speaker and Send share the line below,
+   so the placeholder is never cut off on a small phone */
+.ai-send-row { flex-wrap: wrap; }
+.ai-send-row #ai-chat-input { order: -1; flex: 1 1 100%; width: 100%; min-height: 46px; }
+.ai-send-row #ai-send-btn { flex: 1 1 0; min-height: 44px; }
+.ai-send-row .voice-btn { height: 44px; min-height: 44px; }
+.voice-btn .sx-ei { margin: 0; width: 1.3em; height: 1.3em; }
+
+/* The "Good morning" greeting belongs to Home only, not above Health Assistant, First Aid and the other screens */
+body:has(.screen.active:not(#vitals-screen)) #greeting { display: none; }
+
+/* Log in with PIN: same shape as the other login buttons, with a vector keypad icon instead of an emoji */
+#auth-overlay #auth-pin-btn { width: 100%; box-sizing: border-box; min-height: 50px; margin: 10px 0 0; padding: 13px 16px; border-radius: 14px; font-weight: 700; font-size: 15px; border: 1px solid rgba(232,205,154,.40); box-shadow: none; }
+#auth-overlay #auth-pin-btn .sx-ei { margin-right: .5em; }
