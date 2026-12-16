@@ -839,10 +839,14 @@
             const ob0 = document.getElementById('onboarding-overlay'); if (ob0) ob0.style.display = 'none';
             try { if (typeof window.refreshAllUI === 'function') window.refreshAllUI(); } catch (_e) { /* ignore */ }
             sxSettleOff();
+            // Say something only when it is really needed: still failing after a few tries, never on the sign-in page, and it goes away by itself.
             try {
-              let t = document.getElementById('sx-sync-note');
-              if (!t) { t = document.createElement('div'); t.id = 'sx-sync-note'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:9000;background:#0b1220;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);padding:10px 16px;border-radius:14px;font-size:13px;max-width:86%;text-align:center;'; document.body.appendChild(t); }
-              t.textContent = 'Having trouble reaching your account. Retrying…';
+              if (attempt >= 2 && document.visibilityState === 'visible' && firebase.auth().currentUser) {
+                let t = document.getElementById('sx-sync-note');
+                if (!t) { t = document.createElement('div'); t.id = 'sx-sync-note'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:9000;background:#0b1220;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);padding:10px 16px;border-radius:14px;font-size:13px;max-width:86%;text-align:center;'; document.body.appendChild(t); }
+                t.textContent = 'Your account is slow to respond. Still trying…';
+                clearTimeout(window.__sxSyncNoteT); window.__sxSyncNoteT = setTimeout(function () { try { t.remove(); } catch (_e) { /* ignore */ } }, 5000);
+              }
             } catch (_e) { /* ignore */ }
             if (attempt < 6) {
               setTimeout(function () { const cu = firebase.auth().currentUser; if (cu && cu.uid === user.uid) loadPatientFlow(attempt + 1); }, [3000, 6000, 12000, 20000, 30000, 45000][attempt]);
@@ -880,6 +884,7 @@
       window.loadPatientFlow = loadPatientFlow;
     } else {
       console.log('Sentra-X: auth state -> logged out');
+      try { const sn = document.getElementById('sx-sync-note'); if (sn) sn.remove(); } catch (_e) { /* ignore */ }
       sxSettleOff();
       try { Object.keys(sessionStorage).filter(function (k) { return k.indexOf('sxc:') === 0; }).forEach(function (k) { sessionStorage.removeItem(k); }); } catch (_e) { /* ignore */ }
       try { localStorage.setItem('sx_auth_hint', 'out'); } catch (_e) { /* ignore */ }
