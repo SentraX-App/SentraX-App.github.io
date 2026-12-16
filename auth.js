@@ -318,13 +318,12 @@
   };
 
   window.openPinUnlock = function() {
-    if (!requireOnlineOrExplain(document.getElementById('auth-error'))) return;
-    pinScreenMode = 'unlock';
+    pinScreenMode = 'unlock';   // opens even if the phone reports offline for a moment at launch; the note below says what to do, and nothing flips to another screen
     pinBuffer = '';
     try { document.getElementById('pin-screen-overlay').classList.add('pl-look'); } catch (_e) { /* cosmetic */ }   // same look as the lock screen
     document.getElementById('pin-screen-title').textContent = 'Sentra-X is locked';
     document.getElementById('pin-screen-subtitle').textContent = 'Enter your PIN to open';
-    document.getElementById('pin-screen-error').textContent = '';
+    document.getElementById('pin-screen-error').textContent = navigator.onLine === false ? "You're offline. Connect to the internet to log in." : '';
     document.getElementById('pin-screen-cancel').textContent = 'Use email & password instead';
     updatePinDots();
     document.getElementById('pin-screen-overlay').style.display = 'flex';

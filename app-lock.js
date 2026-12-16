@@ -152,9 +152,10 @@
         if (window.firebase && firebase.auth) {
           leaving = true;
           try { sessionStorage.setItem('sx_skip_pin_prompt', '1'); } catch (e) { /* ignore */ }
+          put('sx_auth_hint', 'out');
           try { if (typeof window.showAuthScreen === 'function') window.showAuthScreen(); var ao = document.getElementById('auth-overlay'); if (ao) ao.style.display = 'flex'; } catch (e) { /* ignore */ }
           hideOverlay();   // the sign-in page is already up underneath, so this shows it at once (no reload, no blank page)
-          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } put('sx_auth_hint', 'out'); leaving = false; }).catch(function () { leaving = false; var ao2 = document.getElementById('auth-overlay'); if (ao2) ao2.style.display = 'none'; overlay.style.display = 'flex'; say('Could not sign out right now. Check your connection and try again.'); });
+          firebase.auth().signOut().then(function () { try { if (window.sxWipeDeviceData) window.sxWipeDeviceData(); } catch (e) { /* ignore */ } put('sx_auth_hint', 'out'); leaving = false; }).catch(function () { leaving = false; put('sx_auth_hint', 'in'); var ao2 = document.getElementById('auth-overlay'); if (ao2) ao2.style.display = 'none'; overlay.style.display = 'flex'; say('Could not sign out right now. Check your connection and try again.'); });
           return;
         }
       } catch (e) { /* fall through */ }
@@ -206,7 +207,14 @@
       if (window.firebase && firebase.auth) {
         firebase.auth().onAuthStateChanged(function (user) {
           signedIn = !!user;
-          if (!user) { if (locked && purpose === 'open' && !leaving) release(); return; }
+          if (!user) {
+            if (locked && purpose === 'open' && !leaving) {
+              try { if (localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && typeof window.openPinUnlock === 'function') window.openPinUnlock(); } catch (e) { /* the login page below is the fallback */ }   // same look, so there is no visible change
+              put('sx_auth_hint', 'out');
+              release();
+            }
+            return;
+          }
           var t = user.metadata && user.metadata.lastSignInTime;
           if (!seenUser) { seenUser = true; bootUid = user.uid; bootSignIn = t; return; }    // session restored at launch: stay locked
           if (locked && purpose === 'open' && (user.uid !== bootUid || t !== bootSignIn)) release(); // new sign-in this session
