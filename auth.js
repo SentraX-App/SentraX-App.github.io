@@ -691,6 +691,10 @@
   let firstAuthEvent = true;
   firebase.auth().onAuthStateChanged(function(user) {
     const wasFirstEvent = firstAuthEvent; firstAuthEvent = false;
+    // "Use email & password instead" was just tapped and the sign-out is still finishing: the account is still signed in for a moment,
+    // but the sign-in page must stay up (no flash of the home page). The signed-out event that follows continues as normal.
+    if (user && window.__sxLeavingToLogin) return;
+    if (!user) window.__sxLeavingToLogin = false;
     // Until a PIN is set on this phone, every fresh open or reload of the app starts at the email sign-in page.
     // Moving around inside the app, the phone's Back button and the app's own refresh button do not count.
     // Once a PIN exists, the PIN lock (app-lock.js) takes over and email sign-in stays as the second choice.
