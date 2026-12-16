@@ -635,13 +635,17 @@
         // caregiver dashboard (caregiver.html), read here on every login.
         localStorage.setItem('photoProofRequired', data.photoProofRequired ? '1' : '0');
         console.log('Sentra-X: account data loaded.');
-      } else {
-        console.log('Sentra-X: no saved data yet (normal for a brand new account).');
+        window.__sxOwnDataPending = false;
+        return 'loaded';
       }
+      console.log('Sentra-X: no saved data yet (normal for a brand new account).');
       window.__sxOwnDataPending = false;
+      return 'new';
     }).catch(function(err) {
-      console.error('Sentra-X Firestore load failed:', err.message);
-      window.__sxOwnDataPending = false;
+      // The account could NOT be read (weak signal, timeout). That is not the same as "new account": nothing is shown as new,
+      // and saving stays blocked until a retry succeeds, so nothing on the phone can overwrite the real account data.
+      console.error('Sentra-X Firestore load failed:', err && err.message);
+      return 'failed';
     });
   };
 
@@ -826,8 +830,26 @@
         loadPatientFlow();
       });
 
-      function loadPatientFlow() {
-        window.loadFromFirestore(user.uid).then(function() {
+      function loadPatientFlow(attempt) {
+        attempt = (typeof attempt === 'number') ? attempt : 0;
+        window.__sxOwnDataPending = true;   // nothing is saved to the account until it has been read successfully
+        window.loadFromFirestore(user.uid).then(function(status) {
+          if (status === 'failed') {
+            // Could not reach the account. Show what is on the phone, never the "Welcome / set up" questions, and keep trying quietly.
+            const ob0 = document.getElementById('onboarding-overlay'); if (ob0) ob0.style.display = 'none';
+            try { if (typeof window.refreshAllUI === 'function') window.refreshAllUI(); } catch (_e) { /* ignore */ }
+            sxSettleOff();
+            try {
+              let t = document.getElementById('sx-sync-note');
+              if (!t) { t = document.createElement('div'); t.id = 'sx-sync-note'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:9000;background:#0b1220;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);padding:10px 16px;border-radius:14px;font-size:13px;max-width:86%;text-align:center;'; document.body.appendChild(t); }
+              t.textContent = 'Having trouble reaching your account. Retrying…';
+            } catch (_e) { /* ignore */ }
+            if (attempt < 6) {
+              setTimeout(function () { const cu = firebase.auth().currentUser; if (cu && cu.uid === user.uid) loadPatientFlow(attempt + 1); }, [3000, 6000, 12000, 20000, 30000, 45000][attempt]);
+            }
+            return;
+          }
+          try { const t2 = document.getElementById('sx-sync-note'); if (t2) t2.remove(); } catch (_e) { /* ignore */ }
           const onboarding = document.getElementById('onboarding-overlay');
           if (onboarding) {
             onboarding.style.display = localStorage.getItem('userName') ? 'none' : 'flex';
