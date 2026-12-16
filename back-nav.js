@@ -116,6 +116,7 @@
     function hide(el) { el.style.display = 'none'; }
     var POPUPS = [
       { id: 'sx-module-overlay', close: function (el) { if (window.sxCloseModule) window.sxCloseModule(); else hide(el); } },   // Pharmacy / Labs / My care team opened over Home
+      { id: 'sx-public-overlay', close: function (el) { if (window.sxClosePublicArticles) window.sxClosePublicArticles(); else el.remove(); } },   // free articles opened over the sign-in page
       { id: 'sx-modal', close: esc },
       { id: 'sx-help', close: esc },
       { id: 'sos-wa-overlay', close: function (el) { el.remove(); } },

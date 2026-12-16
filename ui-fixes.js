@@ -145,3 +145,30 @@
     if (document.readyState !== 'loading') init(); else document.addEventListener('DOMContentLoaded', init);
   } catch (e) { /* never break the app */ }
 })();
+
+/* ---- "Just here to read?": the free articles open on top of the sign-in page, so Back returns to it instantly (no reload, no blank page) ---- */
+(function () {
+  'use strict';
+  var box = null;
+  function onMsg(e) { if (e.origin === location.origin && e.data && e.data.type === 'sx-public-close') close(); }
+  function close() { if (!box) return; window.removeEventListener('message', onMsg); box.remove(); box = null; }
+  window.sxClosePublicArticles = close;
+  function open() {
+    if (box) return;
+    box = document.createElement('div'); box.id = 'sx-public-overlay';
+    box.style.cssText = 'position:fixed;inset:0;z-index:11500;background:radial-gradient(120% 80% at 20% 0%,#1e3a8a 0%,#0b1220 60%);visibility:hidden;';
+    var f = document.createElement('iframe'); f.title = 'Free health articles'; f.src = 'articles-public.html?embed=1';
+    f.style.cssText = 'width:100%;height:100%;border:0;background:transparent;display:block;';
+    var shown = false;
+    function reveal() { if (shown || !box) return; shown = true; requestAnimationFrame(function () { requestAnimationFrame(function () { if (box) box.style.visibility = 'visible'; }); }); }
+    f.addEventListener('load', reveal); setTimeout(reveal, 2500);   // the sign-in page stays on screen until the articles have painted
+    box.appendChild(f); document.body.appendChild(box);
+    window.addEventListener('message', onMsg);
+  }
+  function wire() {
+    var a = document.querySelector('a[href="articles-public.html"]');
+    if (!a || a.__sxPub) return; a.__sxPub = true;
+    a.addEventListener('click', function (e) { if (window.top !== window.self) return; e.preventDefault(); open(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+})();
