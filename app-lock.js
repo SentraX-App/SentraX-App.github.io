@@ -209,7 +209,7 @@
           signedIn = !!user;
           if (!user) {
             if (locked && purpose === 'open' && !leaving) {
-              try { if (localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && typeof window.openPinUnlock === 'function') window.openPinUnlock(); } catch (e) { /* the login page below is the fallback */ }   // same look, so there is no visible change
+              try { if (localStorage.getItem('pinEnrolledOnThisDevice') === 'true' && sessionStorage.getItem('sx_skip_pin_prompt') !== '1' && typeof window.openPinUnlock === 'function') window.openPinUnlock(true); } catch (e) { /* the login page below is the fallback */ }   // same look, so there is no visible change
               put('sx_auth_hint', 'out');
               release();
             }

@@ -317,12 +317,14 @@
     };
   };
 
-  window.openPinUnlock = function() {
+  window.openPinUnlock = function(fromLaunch) {
+    if (fromLaunch !== true && !requireOnlineOrExplain(document.getElementById('auth-error'))) return;   // a tap on the button while offline: say so on the login page
     pinScreenMode = 'unlock';   // opens even if the phone reports offline for a moment at launch; the note below says what to do, and nothing flips to another screen
     pinBuffer = '';
     try { document.getElementById('pin-screen-overlay').classList.add('pl-look'); } catch (_e) { /* cosmetic */ }   // same look as the lock screen
     document.getElementById('pin-screen-title').textContent = 'Sentra-X is locked';
     document.getElementById('pin-screen-subtitle').textContent = 'Enter your PIN to open';
+    document.getElementById('pin-screen-error').style.color = '';
     document.getElementById('pin-screen-error').textContent = navigator.onLine === false ? "You're offline. Connect to the internet to log in." : '';
     document.getElementById('pin-screen-cancel').textContent = 'Use email & password instead';
     updatePinDots();
@@ -402,12 +404,20 @@
         return;
       }
       const attemptedPin = pinBuffer;
-      unlockWithPin(attemptedPin)
+      if (navigator.onLine === false) {
+        if (errorEl) errorEl.textContent = "You're offline. Connect to the internet to log in, or try again when you're back online.";
+        pinBuffer = ''; updatePinDots();
+        return;
+      }
+      const unlockTimeout = new Promise(function (_res, rej) { setTimeout(function () { const e = new Error('timeout'); e.code = 'auth/network-request-failed'; rej(e); }, 12000); });
+      if (errorEl) { errorEl.style.color = '#93c5fd'; errorEl.textContent = 'Signing in…'; }   // visible feedback the moment the 4th digit is in
+      Promise.race([unlockWithPin(attemptedPin), unlockTimeout])
         .then(function() {
           window.cancelPinScreen();
           pinFailedAttempts = 0;
         })
         .catch(function(err) {
+          if (errorEl) errorEl.style.color = '';
           console.error('Sentra-X PIN unlock failed:', err && err.message);
           if (err && err.sxStalePin) {
             sxDropStalePin();
@@ -829,7 +839,7 @@
       // First check after opening the app and nobody is signed in: offer the PIN keypad if this device has one.
       let skipPinKeypad = false;
       try { skipPinKeypad = sessionStorage.getItem('sx_skip_pin_prompt') === '1'; } catch (_e) { /* ignore */ }
-      if (wasFirstEvent && !skipPinKeypad && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(); } catch (_e) { /* ignore */ } }
+      if (wasFirstEvent && !skipPinKeypad && localStorage.getItem('pinEnrolledOnThisDevice') === 'true') { try { window.openPinUnlock(true); } catch (_e) { /* ignore */ } }
       // index.html may already be showing the PIN keypad before this point (to avoid a flash). If it could not be opened
       // (for example offline), take it down again so the sign-in page is usable.
       if (wasFirstEvent) { try { const po2 = document.getElementById('pin-screen-overlay'); if (po2 && po2.style.display === 'flex' && pinScreenMode !== 'unlock') window.cancelPinScreen(); } catch (_e) { /* cosmetic */ } }
