@@ -456,23 +456,50 @@
   window.openQuickUnlockSettings = function() {
     const user = firebase.auth().currentUser;
     if (!user) { alert('Please log in first.'); return; }
+    if (document.getElementById('sx-pin-gate')) return;
     const pinEnrolled = localStorage.getItem('pinEnrolledOnThisDevice') === 'true';
-    const msg = pinEnrolled
-      ? 'Change your 4-digit PIN? You\u2019ll need to confirm your password first.'
-      : 'Set up a 4-digit PIN unlock on this device? You\u2019ll need to confirm your password first.';
-    if (confirm(msg)) {
-      const pw = prompt('Enter your password to confirm:');
-      if (!pw) return;
+    // One full-screen step on the app's own background (no browser pop-ups, no page showing behind it, and the password is hidden as you type).
+    const gate = document.createElement('div');
+    gate.id = 'sx-pin-gate';
+    gate.setAttribute('role', 'dialog'); gate.setAttribute('aria-modal', 'true');
+    gate.style.cssText = 'position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:radial-gradient(120% 80% at 20% 0%,#1e3a8a 0%,#0b1220 60%);overflow:auto;';
+    gate.innerHTML =
+      '<div style="width:100%;max-width:380px;background:linear-gradient(180deg,#14284a,#0c1728);border:1px solid rgba(148,163,184,.25);border-radius:22px;padding:26px 22px;color:#fff;box-sizing:border-box;">' +
+      '<h2 style="margin:0 0 8px;font-size:22px;">' + (pinEnrolled ? 'Change your PIN' : 'Set up a PIN') + '</h2>' +
+      '<p style="margin:0 0 16px;color:#93c5fd;font-size:14px;line-height:1.45;">' + (pinEnrolled ? 'Confirm your password first. Then you will choose a new 4-digit PIN.' : 'Confirm your password first. Then you will choose a 4-digit PIN for this phone.') + '</p>' +
+      '<input id="sx-pin-gate-pw" type="password" autocomplete="current-password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid rgba(148,163,184,.35);background:#1e2d4a;color:#fff;font-size:16px;">' +
+      '<div id="sx-pin-gate-err" style="min-height:20px;margin:8px 0 6px;color:#fca5a5;font-size:13px;" role="alert"></div>' +
+      '<button id="sx-pin-gate-ok" type="button" style="width:100%;padding:14px;border:0;border-radius:14px;background:linear-gradient(180deg,#4f9bff,#2f6fe4);color:#fff;font-size:16px;font-weight:700;">Continue</button>' +
+      '<button id="sx-pin-gate-cancel" type="button" style="width:100%;margin-top:10px;padding:13px;border-radius:14px;border:1px solid rgba(148,163,184,.35);background:transparent;color:#cbd5e1;font-size:15px;font-weight:600;">Cancel</button>' +
+      '</div>';
+    document.body.appendChild(gate);
+    const pwEl = gate.querySelector('#sx-pin-gate-pw'), errEl = gate.querySelector('#sx-pin-gate-err'), okEl = gate.querySelector('#sx-pin-gate-ok');
+    function close() { window.__sxPinGateClose = null; if (gate.parentNode) gate.parentNode.removeChild(gate); }
+    window.__sxPinGateClose = close;   // the phone's Back button closes it too (back-nav.js)
+    gate.querySelector('#sx-pin-gate-cancel').addEventListener('click', close);
+    let busy = false;
+    function go() {
+      if (busy) return;
+      const pw = pwEl.value;
+      if (!pw) { errEl.textContent = 'Enter your password.'; return; }
+      if (navigator.onLine === false) { errEl.textContent = "You're offline. Connect to the internet to continue."; return; }
+      busy = true; okEl.disabled = true; okEl.textContent = 'Checking…'; errEl.textContent = '';
       firebase.auth().signInWithEmailAndPassword(user.email, pw)
         .then(function () {
           window.__lastAuthEmail = user.email;
           window.__lastAuthPassword = pw;
+          close();
           window.openPinSetup();
         })
-        .catch(function () {
-          alert('Incorrect password \u2014 please try again from the More menu.');
+        .catch(function (err) {
+          busy = false; okEl.disabled = false; okEl.textContent = 'Continue';
+          errEl.textContent = (err && err.code === 'auth/network-request-failed') ? 'No connection. Check your signal and try again.' : (err && err.code === 'auth/too-many-requests') ? 'Too many attempts. Please wait a few minutes.' : 'Incorrect password. Please try again.';
+          pwEl.value = ''; pwEl.focus();
         });
     }
+    okEl.addEventListener('click', go);
+    pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    setTimeout(function () { try { pwEl.focus(); } catch (_e) { /* ignore */ } }, 50);
   };
 
   // --- Unified enrollment prompt ------------------------------------------

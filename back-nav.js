@@ -228,6 +228,7 @@
     window.__sxBackHint = hint;
     window.__sxHandleBack = function () {
       try {
+        if (typeof window.__sxPinGateClose === 'function') { window.__sxPinGateClose(); return true; }   // the password step before changing the PIN
         var st = history.state, sheet = document.getElementById('more-sheet');
         if (st && (st.sxOverlay || st.sxScreen || ownsEntry(st))) { history.back(); return true; }
         if (openOverlays.length) {

@@ -278,6 +278,7 @@
   var state = { xp: 0, sessions: 0, days: [], safe: false, mode: 'stand', len: 5, motion: false, sound: true, badges: [], blocks: 0, log: [], coins: 0, theme: 0, stepT: 1.6, ts: 0, owned: [0], fam: {}, name: '', lastDay: 0, chestDay: 0 };
   function load() {
     try { var r = localStorage.getItem(KEY); if (r) { var o = JSON.parse(r); for (var k in o) state[k] = o[k]; } } catch (e) {}
+    state.mode = 'stand';   // every visit starts on Standing; Seated is one tap away
   }
   var EMBED = window.parent !== window && /[?&]embed=1/.test(location.search), syncT = null;
   if (EMBED) document.body.classList.add('embed');

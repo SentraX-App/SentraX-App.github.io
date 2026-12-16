@@ -166,6 +166,8 @@ window.sxCloseModule = function () {
 function closeMoreMenu() {
   const sheet = document.getElementById('more-sheet');
   if (sheet.style.display === 'block' && history.state && history.state.moreSheet) {
+    sheet.style.display = 'none';
+    const bdrop = document.getElementById('more-sheet-backdrop'); if (bdrop) bdrop.style.display = 'none';
     history.back();
   } else {
     sheet.style.display = 'none';
