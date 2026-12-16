@@ -78,7 +78,7 @@ html.sx-home-pending #vitals-screen::before{content:"";position:absolute;left:16
     if (pin) d.classList.add('sx-fs-pin');
     if (lock) d.classList.add('sx-fs-lock', 'sx-boot-grad');
     setTimeout(function () { d.classList.remove('sx-fs-auth', 'sx-fs-pin', 'sx-fs-lock'); }, 4000);
-    if (auth) { d.classList.add('sx-auth-pending'); var rel = function () { d.classList.remove('sx-auth-pending'); }; window.addEventListener('load', function () { requestAnimationFrame(function () { requestAnimationFrame(rel); }); }); setTimeout(rel, 1300); }   // safety: never leave a screen stuck
+    if (auth && !pin) { d.classList.add('sx-auth-pending'); var rel = function () { d.classList.remove('sx-auth-pending'); }; window.addEventListener('load', function () { requestAnimationFrame(function () { requestAnimationFrame(rel); }); }); setTimeout(rel, 1300); }   // safety: never leave a screen stuck
   } catch (e) { /* the block further down still decides */ }
 })();
 </script>

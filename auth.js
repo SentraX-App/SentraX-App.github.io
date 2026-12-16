@@ -340,6 +340,7 @@
   };
 
   window.cancelPinScreen = function() {
+    try { document.documentElement.classList.remove('sx-auth-pending'); } catch (_e) { /* ignore */ }
     try { var ao = document.getElementById('auth-overlay'); var cu = window.firebase && firebase.auth && firebase.auth().currentUser; if (ao && !cu && pinScreenMode !== 'setup') ao.style.display = 'flex'; } catch (_e) { /* ignore */ }
     document.getElementById('pin-screen-overlay').style.display = 'none';
     pinScreenMode = null;
