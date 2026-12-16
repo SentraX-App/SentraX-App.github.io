@@ -58,8 +58,8 @@
   function reloadIfSafe() {
     if (!updateWaiting) return;
     if (document.visibilityState === 'hidden') { window.location.reload(); return; }
-    // Visible: only right after the app was opened/returned to (nothing started yet) and nothing is being typed.
-    if (Date.now() - visibleSince < 4000 && !isBusy()) window.location.reload();
+    // Visible: never. A reload a few seconds after opening looked like a glitch (the screen restarted by itself and asked for the PIN again).
+    // The new version is picked up the next time the app is in the background or opened fresh.
   }
 
   function headSig(url) {

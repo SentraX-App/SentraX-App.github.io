@@ -387,12 +387,15 @@ self.addEventListener('fetch', function (event) {
     });
     const inApp = request.destination === 'iframe' || /^(pharmacy|labs|mycare|pharmacies)\.html$/.test(keys[0] || '') || /^(pharmacy|labs|mycare|pharmacies)\.html$/.test(keys[1] || '');
     if (inApp) {
-      // These pages open on top of Home. Show the saved copy at once (their data loads live inside the page) and refresh it in the background.
+      // These pages open on top of Home. The newest copy is used whenever the network answers in time (so an old copy can never
+      // sit beside new scripts); the saved copy is only the fallback for a slow or missing connection.
       try { event.waitUntil(refresh.catch(function () {})); } catch (e) { /* ignore */ }
       event.respondWith(
-        cachedPage(keys).catch(function () { return null; }).then(function (cached) {
-          if (cached) return cached;
-          return refresh.then(function (r) { return r; }).catch(function () { return offlinePage(); });
+        networkOrTimeout(refresh, 1800).then(function (r) {
+          if (r && r.status < 500) return r;
+          return cachedPage(keys).catch(function () { return null; }).then(function (cached) {
+            return cached || refresh.catch(function () { return null; }).then(function (x) { return x || offlinePage(); });
+          });
         })
       );
       return;
@@ -431,17 +434,18 @@ self.addEventListener('fetch', function (event) {
   }
 
   if (STATIC_RE.test(new URL(request.url).pathname) && request.cache !== 'no-store' && request.cache !== 'reload') {   // checks that must see the real network are left alone
-    // Scripts, styles and pictures: open the saved copy straight away (no waiting on a weak signal) and refresh it in the background.
-    // Every new version of the app gets a new CACHE_NAME above, which saves a complete fresh set, so the files always match each other.
+    // Scripts, styles and pictures: the newest file whenever the network answers in time (so pages and scripts always match);
+    // the saved copy only when the connection is slow or down. Either way the saved copy is refreshed for next time.
     event.respondWith(
       caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(request, { ignoreSearch: true }).then(function (cached) {
-          const net = fetch(request).then(function (response) {
-            if (response && response.ok) { const copy = response.clone(); keepAlive(event, cache.put(request, copy).catch(function () {})); }
-            return response;
-          });
-          if (cached) { keepAlive(event, net.catch(function () {})); return cached; }
-          return net.catch(function () { return Response.error(); });
+        const net = fetch(request).then(function (response) {
+          if (response && response.ok) { const copy = response.clone(); keepAlive(event, cache.put(request, copy).catch(function () {})); }
+          return response;
+        });
+        keepAlive(event, net.catch(function () {}));
+        return networkOrTimeout(net, 1800).then(function (r) {
+          if (r) return r;
+          return cache.match(request, { ignoreSearch: true }).then(function (cached) { return cached || net.catch(function () { return Response.error(); }); });
         });
       }).catch(function () { return fetch(request); })
     );
