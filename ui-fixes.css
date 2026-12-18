@@ -13,8 +13,10 @@
 .card p, .card li, .card span, .card div { min-width: 0; }
 
 /* Health Assistant: no big empty gap, the chat grows with the conversation */
-.ai-card { height: auto !important; min-height: 0 !important; }
-#ai-chat-log { flex: none !important; min-height: 140px; max-height: 52vh; }
+/* (Updated) The chat card is one fixed size that fits the screen. New messages scroll inside it, so the question box and Send always stay in view. */
+#ai-screen .ai-card { display: flex !important; flex-direction: column; height: var(--sx-ai-h, calc(100dvh - 230px)) !important; min-height: 320px !important; box-sizing: border-box; overflow: hidden; }
+#ai-screen .ai-card > * { flex: none; }
+#ai-screen .ai-card > #ai-chat-log { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; overflow-y: auto; }
 
 /* Tighter vertical rhythm */
 .screen { padding-top: 10px; padding-bottom: 14px; }

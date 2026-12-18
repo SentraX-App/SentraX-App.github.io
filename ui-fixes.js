@@ -172,3 +172,25 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 })();
+
+/* ---- Health Assistant height: exactly the space between the top bar and the bottom tabs, kept up to date as the screen changes ---- */
+(function () {
+  'use strict';
+  function size() {
+    try {
+      var h = document.querySelector('body > header'), n = document.querySelector('body > nav');
+      var top = h ? h.getBoundingClientRect().bottom : 0;
+      var bottom = n ? n.getBoundingClientRect().height : 0;
+      var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+      var avail = Math.round(vh - top - bottom - 26);
+      if (avail > 260) document.documentElement.style.setProperty('--sx-ai-h', avail + 'px');
+    } catch (_e) { /* the CSS fallback height is used */ }
+  }
+  window.addEventListener('resize', size);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', size);
+  window.addEventListener('load', size);
+  document.addEventListener('DOMContentLoaded', size);
+  setTimeout(size, 600); setTimeout(size, 2000);
+  var oldShow = null;
+  window.addEventListener('pageshow', size);
+})();

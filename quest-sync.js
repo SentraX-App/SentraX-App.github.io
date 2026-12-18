@@ -36,6 +36,7 @@
   function close() { if (!box) return; window.removeEventListener('message', onMsg); box.remove(); box = null; bar = null; }
   window.openQuest = function () {
     if (box) return;
+    try { var qr = localStorage.getItem('sentra_quest_v1'); if (qr) { var qo = JSON.parse(qr); if (qo && qo.mode !== 'stand') { qo.mode = 'stand'; localStorage.setItem('sentra_quest_v1', JSON.stringify(qo)); } } } catch (e) { /* ignore */ }   // every visit starts on Standing
     box = document.createElement('div'); box.id = 'quest-overlay';
     box.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#0f172a;display:flex;flex-direction:column;visibility:hidden;';   // shown only once Quest has painted, so there is no blank page first
     bar = document.createElement('div'); bar.style.cssText = 'display:flex;align-items:center;gap:12px;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:linear-gradient(90deg,#1d4ed8,#22b8e0 55%,#f5b942) left bottom/100% 3px no-repeat border-box,#fff;border-bottom:1px solid #dbe6f1;box-shadow:0 1px 8px rgba(10,23,39,.18);';
