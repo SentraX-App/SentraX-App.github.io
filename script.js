@@ -1249,7 +1249,7 @@ function renderWellnessHistory() {
     const activity = activityStats[d];
     const mood = moodStats[d];
     let rows = '';
-    if (cups !== undefined) rows += '<div class="med-history-row"><span class="med-history-icon">💧</span><span class="med-history-label">Water:</span><span class="med-history-value">' + cups + ' cup' + (cups === 1 ? '' : 's') + '</span></div>';
+    if (cups !== undefined) rows += '<div class="med-history-row"><span class="med-history-icon">💧</span><span class="med-history-label">Water:</span><span class="med-history-value">' + escapeHtml(String(cups)) + ' cup' + (cups === 1 ? '' : 's') + '</span></div>';
     if (sleep) rows += '<div class="med-history-row"><span class="med-history-icon">😴</span><span class="med-history-label">Sleep:</span><span class="' + (sleepTier[sleep] || 'med-history-badge') + '">' + (sleepLabel[sleep] || escapeHtml(sleep)) + '</span></div>';
     if (activity) rows += '<div class="med-history-row"><span class="med-history-icon">🏃</span><span class="med-history-label">Activity:</span><span class="' + (activityTier[activity] || 'med-history-badge') + '">' + (activityLabel[activity] || escapeHtml(activity)) + '</span></div>';
     if (mood) rows += '<div class="med-history-row"><span class="med-history-icon">😊</span><span class="med-history-label">Mood:</span><span class="' + (moodTier[mood] || 'med-history-badge') + '">' + (moodLabel[mood] || escapeHtml(mood)) + '</span></div>';
