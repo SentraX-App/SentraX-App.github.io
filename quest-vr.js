@@ -21,6 +21,7 @@
   var pref = { auto: true, side: 'right', rehab: false, targets: true };
   try { var sv = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (sv && typeof sv === 'object') for (var k in pref) if (typeof sv[k] === typeof pref[k]) pref[k] = sv[k]; } catch (e) { /* defaults */ }
   if (['left', 'right', 'both'].indexOf(pref.side) < 0) pref.side = 'right';
+  pref.rehab = false;   // the rehab demo is switched on per visit, so it can never force Seated at the start
   function savePref() { try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)); } catch (e) { /* storage blocked */ } }
 
   /* ---------- stroke rehab demo moves (seated, gentle). To be reviewed by a physiotherapist before real use. ---------- */

@@ -49,7 +49,7 @@
     box.appendChild(bar); box.appendChild(f); document.body.appendChild(box);
     bar.querySelector('#quest-close').addEventListener('click', close);   // also what the phone's Back button uses
     bar.querySelector('#quest-help').addEventListener('click', function () { if (window.sxOpenHelp) { close(); setTimeout(function () { window.sxOpenHelp(false); }, 300); } });
-    bar.querySelector('#quest-reload').addEventListener('click', function () { try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } });   // reloads Quest only, never the whole app
+    bar.querySelector('#quest-reload').addEventListener('click', function () { if (typeof window.sxRefreshApp === 'function') window.sxRefreshApp(); else location.reload(); });   // same as everywhere else in the app: PIN lock if there is a PIN, otherwise sign-in
     window.addEventListener('message', onMsg);
   };
 })();

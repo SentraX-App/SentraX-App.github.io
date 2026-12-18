@@ -69,6 +69,7 @@
         // That screen is put up first, so there is never a dark page while the app restarts.
         try {   // the lock screen always starts empty: no old PIN dots, and nothing fades
           document.documentElement.classList.add('sx-covering');
+          [].forEach.call(document.querySelectorAll('#quest-overlay, #sx-module-overlay, #sx-public-overlay'), function (o) { o.style.display = 'none'; });   // pages opened over the app must not hide the lock/sign-in cover
           [].forEach.call(document.querySelectorAll('#applock-overlay .al-dot.on, #pin-screen-overlay .pin-dot.filled'), function (d) { d.classList.remove('on', 'filled'); });
           var ae = document.getElementById('al-error'); if (ae) ae.textContent = '';
         } catch (_e) { /* ignore */ }
